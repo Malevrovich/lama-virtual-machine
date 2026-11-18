@@ -27,7 +27,6 @@
       ],
       "settings": {
         "terminal.integrated.defaultProfile.linux": "bash",
-        "cmake.generator": "Ninja",
         "clangd.path": "/usr/bin/clangd-18",
         "clangd.arguments": [
           "--background-index",
@@ -35,9 +34,6 @@
         ],
         "C_Cpp.intelliSenseEngine": "disabled",
         "cmake.configureOnOpen": false,
-        "cmake.configureSettings": {
-          "CMAKE_EXPORT_COMPILE_COMMANDS": true
-        },
         "git.detectSubmodules": true
       }
     }

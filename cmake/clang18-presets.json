@@ -1,0 +1,16 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "clang18",
+      "displayName": "Lama Devcontainer Clang 18",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/clang18/${sourceDirName}",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-18",
+        "CMAKE_CXX_COMPILER": "clang++-18",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": true
+      }
+    }
+  ]
+}

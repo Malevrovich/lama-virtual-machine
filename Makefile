@@ -2,22 +2,29 @@ CC := clang-18
 CXX := clang++-18
 export CC CXX
 
-.PHONY: lama tooling bytecode-dumper configure-bytecode-dumper examples clean-examples
+.PHONY: lama tooling examples clean-examples
+.PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
 
 lama:
 	cd Lama && GNUMAKEFLAGS="CC=$(CC)" opam exec -- dune build --profile=release @install
 	cd Lama && opam exec -- dune install --profile=release
 
 # -B ensures Bear records commands even when objects are up to date.
-tooling: configure-bytecode-dumper
+tooling: configure-bytecode-dumper configure-lama-virtual-machine
 	mkdir -p build/lama
 	bear --output build/lama/compile_commands.json -- $(MAKE) -B -C Lama/virtual_machine CC=$(CC) BUILD_DIR=$(CURDIR)/build/lama/vm TARGET=$(CURDIR)/build/lama/lamavm
 
 configure-bytecode-dumper:
-	cmake -S bytecode-dumper -B build/clang18/bytecode-dumper -G Ninja -DCMAKE_C_COMPILER=$(CC) -DCMAKE_CXX_COMPILER=$(CXX) -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+	cmake --preset clang18 -S bytecode-dumper -DCMAKE_C_COMPILER=$(CC) -DCMAKE_CXX_COMPILER=$(CXX)
 
 bytecode-dumper: configure-bytecode-dumper
 	cmake --build build/clang18/bytecode-dumper
+
+configure-lama-virtual-machine:
+	cmake --preset clang18 -S lama-virtual-machine -DCMAKE_C_COMPILER=$(CC) -DCMAKE_CXX_COMPILER=$(CXX)
+
+lama-virtual-machine: configure-lama-virtual-machine
+	cmake --build build/clang18/lama-virtual-machine
 
 examples:
 	+./examples/dump-bytecode.sh

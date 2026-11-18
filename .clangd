@@ -7,3 +7,8 @@ If:
   PathMatch: bytecode-dumper/.*
 CompileFlags:
   CompilationDatabase: build/clang18/bytecode-dumper
+---
+If:
+  PathMatch: lama-virtual-machine/.*
+CompileFlags:
+  CompilationDatabase: build/clang18/lama-virtual-machine
