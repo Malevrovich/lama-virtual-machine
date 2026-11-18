@@ -2,7 +2,7 @@
 
 #include <filesystem>
 
-#include "bytecode/bytecode_file.h"
+#include "bytecode/bytecode_file.hpp"
 
 namespace lama {
 

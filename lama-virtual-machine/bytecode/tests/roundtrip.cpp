@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "bytecode/bytecode_parser.h"
+#include "bytecode/bytecode_parser.hpp"
 
 namespace {
 

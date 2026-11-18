@@ -1,7 +1,7 @@
 #include <exception>
 #include <iostream>
 
-#include "bytecode/bytecode_parser.h"
+#include "bytecode/bytecode_parser.hpp"
 
 int main(int argc, char* argv[]) {
   if (argc != 2) {

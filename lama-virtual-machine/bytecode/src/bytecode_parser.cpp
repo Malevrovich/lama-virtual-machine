@@ -1,4 +1,4 @@
-#include "bytecode/bytecode_parser.h"
+#include "bytecode/bytecode_parser.hpp"
 
 #include <array>
 #include <cstddef>
