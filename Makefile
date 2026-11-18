@@ -4,6 +4,7 @@ export CC CXX
 
 .PHONY: lama tooling examples clean-examples
 .PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
+.PHONY: test-lama-virtual-machine
 
 lama:
 	cd Lama && GNUMAKEFLAGS="CC=$(CC)" opam exec -- dune build --profile=release @install
@@ -25,6 +26,9 @@ configure-lama-virtual-machine:
 
 lama-virtual-machine: configure-lama-virtual-machine
 	cmake --build build/clang18/lama-virtual-machine
+
+test-lama-virtual-machine: lama-virtual-machine
+	ctest --test-dir build/clang18/lama-virtual-machine --output-on-failure --no-tests=error
 
 examples:
 	+./examples/dump-bytecode.sh

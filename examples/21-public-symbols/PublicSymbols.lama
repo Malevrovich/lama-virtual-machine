@@ -1,0 +1,7 @@
+public exportedValue = 42;
+
+public fun exportedFunction () {
+  exportedValue
+}
+
+write (exportedFunction ())
