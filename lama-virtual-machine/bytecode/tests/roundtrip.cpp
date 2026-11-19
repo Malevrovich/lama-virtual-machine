@@ -32,8 +32,7 @@ void ExpectRoundTrip(const std::filesystem::path& input_path) {
     ASSERT_TRUE(original);
     ASSERT_TRUE(saved);
     using Iterator = std::istreambuf_iterator<char>;
-    ASSERT_TRUE(std::equal(Iterator(original), Iterator(), Iterator(saved),
-                           Iterator()));
+    ASSERT_TRUE(std::equal(Iterator(original), Iterator(), Iterator(saved), Iterator()));
   }
   std::filesystem::remove(output_name);
 }
@@ -43,8 +42,7 @@ TEST(BytecodeRoundTrip, PreservesFileBytesForAllExamples) {
   ASSERT_NE(directory, nullptr) << "Run the bytecode tests via CTest.";
 
   std::vector<std::filesystem::path> inputs;
-  for (const auto& entry :
-       std::filesystem::recursive_directory_iterator(directory)) {
+  for (const auto& entry : std::filesystem::recursive_directory_iterator(directory)) {
     if (entry.is_regular_file() && entry.path().extension() == ".bc") {
       inputs.push_back(entry.path());
     }

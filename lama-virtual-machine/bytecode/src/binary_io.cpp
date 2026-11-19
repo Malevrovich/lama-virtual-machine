@@ -7,9 +7,7 @@
 
 namespace lama::bytecode {
 
-void BinaryFileCloser::operator()(std::FILE* file) const noexcept {
-  std::fclose(file);
-}
+void BinaryFileCloser::operator()(std::FILE* file) const noexcept { std::fclose(file); }
 
 BinaryFile OpenBinaryFile(const std::filesystem::path& path, FileMode mode) {
   const bool reading = mode == FileMode::kRead;
@@ -23,10 +21,8 @@ BinaryFile OpenBinaryFile(const std::filesystem::path& path, FileMode mode) {
 
 BinaryReader::BinaryReader(std::FILE& input) : input_(input) {}
 
-void BinaryReader::ReadBytes(std::span<std::byte> bytes,
-                             std::string_view field) {
-  if (!bytes.empty() &&
-      std::fread(bytes.data(), 1, bytes.size(), &input_) != bytes.size()) {
+void BinaryReader::ReadBytes(std::span<std::byte> bytes, std::string_view field) {
+  if (!bytes.empty() && std::fread(bytes.data(), 1, bytes.size(), &input_) != bytes.size()) {
     throw std::runtime_error(std::format("cannot read {}", field));
   }
 }
@@ -50,11 +46,9 @@ std::int32_t BinaryReader::ReadInt32LE(std::string_view field) {
 
 BinaryWriter::BinaryWriter(std::FILE& output) : output_(output) {}
 
-void BinaryWriter::WriteBytes(std::span<const std::byte> bytes,
-                              std::string_view field) {
+void BinaryWriter::WriteBytes(std::span<const std::byte> bytes, std::string_view field) {
   if (!bytes.empty() &&
-      (std::fwrite(bytes.data(), 1, bytes.size(), &output_) != bytes.size() ||
-       std::ferror(&output_))) {
+      (std::fwrite(bytes.data(), 1, bytes.size(), &output_) != bytes.size() || std::ferror(&output_))) {
     throw std::runtime_error(std::format("cannot write {}", field));
   }
 }

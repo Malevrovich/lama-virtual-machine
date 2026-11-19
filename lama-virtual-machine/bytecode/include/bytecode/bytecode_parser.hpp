@@ -30,7 +30,6 @@ BytecodeFile LoadBytecodeFile(const std::filesystem::path& path);
  * @param file A valid bytecode file to serialize.
  * @throws std::runtime_error On I/O errors.
  */
-void SaveBytecodeFile(const std::filesystem::path& path,
-                      const BytecodeFile& file);
+void SaveBytecodeFile(const std::filesystem::path& path, const BytecodeFile& file);
 
 }  // namespace lama

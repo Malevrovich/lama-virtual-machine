@@ -9,8 +9,7 @@ extern "C" {
 }
 
 int main(int argc, char* argv[]) {
-  if (argc == 2 && (std::string_view(argv[1]) == "--help" ||
-                    std::string_view(argv[1]) == "-h")) {
+  if (argc == 2 && (std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h")) {
     std::cout << std::format("Usage: {} <file.bc>\n", argv[0]);
     return 0;
   }
@@ -20,8 +19,7 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
-  const std::unique_ptr<bytecode, decltype(&bytecode_free)> bc(
-      bytecode_load(argv[1]), &bytecode_free);
+  const std::unique_ptr<bytecode, decltype(&bytecode_free)> bc(bytecode_load(argv[1]), &bytecode_free);
 
   if (!bc) {
     std::cerr << std::format("Failed to load bytecode: {}\n", argv[1]);

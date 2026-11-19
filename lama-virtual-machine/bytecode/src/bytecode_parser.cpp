@@ -17,8 +17,7 @@ namespace {
 constexpr std::size_t kHeaderSize = 24;
 constexpr std::size_t kImportSize = 4;
 constexpr std::size_t kPublicSymbolSize = 9;
-constexpr std::array kMagic{std::byte{'L'}, std::byte{'a'}, std::byte{'M'},
-                            std::byte{'a'}};
+constexpr std::array kMagic{std::byte{'L'}, std::byte{'a'}, std::byte{'M'}, std::byte{'a'}};
 constexpr std::int32_t kVersion = 1;
 constexpr std::byte kEofOpcode{0xff};
 
@@ -35,9 +34,7 @@ std::uint64_t GetFileSizeAndRewind(std::FILE& input) {
   return static_cast<std::uint64_t>(size);
 }
 
-std::vector<std::byte> ReadByteSection(bytecode::BinaryReader& reader,
-                                       std::uint64_t size,
-                                       std::string_view section) {
+std::vector<std::byte> ReadByteSection(bytecode::BinaryReader& reader, std::uint64_t size, std::string_view section) {
   std::vector<std::byte> bytes;
   if (size > bytes.max_size()) {
     throw std::runtime_error(std::format("{} is too large to read", section));
@@ -50,8 +47,7 @@ std::vector<std::byte> ReadByteSection(bytecode::BinaryReader& reader,
 
 void CheckNonNegative(std::int32_t value, std::string_view field) {
   if (value < 0) {
-    throw std::runtime_error(
-        std::format("negative {} in header: {}", field, value));
+    throw std::runtime_error(std::format("negative {} in header: {}", field, value));
   }
 }
 
@@ -64,8 +60,7 @@ BytecodeFile::Header ReadHeader(bytecode::BinaryReader& reader) {
 
   header.version = reader.ReadInt32LE("version");
   if (header.version != kVersion) {
-    throw std::runtime_error(
-        std::format("unsupported bytecode version: {}", header.version));
+    throw std::runtime_error(std::format("unsupported bytecode version: {}", header.version));
   }
 
   header.string_table_size = reader.ReadInt32LE("string_table_size");
@@ -80,25 +75,17 @@ BytecodeFile::Header ReadHeader(bytecode::BinaryReader& reader) {
   return header;
 }
 
-std::uint64_t GetCodeSectionSize(const BytecodeFile::Header& header,
-                                 std::uint64_t remaining) {
-  const auto consume_section = [&remaining](std::uint64_t size,
-                                            std::string_view section) {
+std::uint64_t GetCodeSectionSize(const BytecodeFile::Header& header, std::uint64_t remaining) {
+  const auto consume_section = [&remaining](std::uint64_t size, std::string_view section) {
     if (size > remaining) {
-      throw std::runtime_error(
-          std::format("truncated {} (expected {} bytes, {} remain)", section,
-                      size, remaining));
+      throw std::runtime_error(std::format("truncated {} (expected {} bytes, {} remain)", section, size, remaining));
     }
     remaining -= size;
   };
 
-  consume_section(static_cast<std::uint64_t>(header.string_table_size),
-                  "string table");
-  consume_section(
-      static_cast<std::uint64_t>(header.imports_count) * kImportSize,
-      "imports section");
-  consume_section(static_cast<std::uint64_t>(header.public_symbols_count) *
-                      kPublicSymbolSize,
+  consume_section(static_cast<std::uint64_t>(header.string_table_size), "string table");
+  consume_section(static_cast<std::uint64_t>(header.imports_count) * kImportSize, "imports section");
+  consume_section(static_cast<std::uint64_t>(header.public_symbols_count) * kPublicSymbolSize,
                   "public symbols section");
 
   if (remaining == 0) {
@@ -107,17 +94,13 @@ std::uint64_t GetCodeSectionSize(const BytecodeFile::Header& header,
   return remaining;
 }
 
-void CheckNameOffset(std::int32_t offset, std::int32_t string_table_size,
-                     std::string_view entry, std::int32_t index) {
+void CheckNameOffset(std::int32_t offset, std::int32_t string_table_size, std::string_view entry, std::int32_t index) {
   if (offset < 0 || offset >= string_table_size) {
-    throw std::runtime_error(
-        std::format("{} {} has a name offset outside the string table: {}",
-                    entry, index, offset));
+    throw std::runtime_error(std::format("{} {} has a name offset outside the string table: {}", entry, index, offset));
   }
 }
 
-std::vector<BytecodeFile::Import> ReadImports(
-    bytecode::BinaryReader& reader, const BytecodeFile::Header& header) {
+std::vector<BytecodeFile::Import> ReadImports(bytecode::BinaryReader& reader, const BytecodeFile::Header& header) {
   std::vector<BytecodeFile::Import> imports;
   imports.reserve(static_cast<std::size_t>(header.imports_count));
 
@@ -129,9 +112,8 @@ std::vector<BytecodeFile::Import> ReadImports(
   return imports;
 }
 
-std::vector<BytecodeFile::PublicSymbol> ReadPublicSymbols(
-    bytecode::BinaryReader& reader, const BytecodeFile::Header& header,
-    std::uint64_t code_size) {
+std::vector<BytecodeFile::PublicSymbol> ReadPublicSymbols(bytecode::BinaryReader& reader,
+                                                          const BytecodeFile::Header& header, std::uint64_t code_size) {
   std::vector<BytecodeFile::PublicSymbol> symbols;
   symbols.reserve(static_cast<std::size_t>(header.public_symbols_count));
 
@@ -145,35 +127,28 @@ std::vector<BytecodeFile::PublicSymbol> ReadPublicSymbols(
     const auto flag = static_cast<SymbolFlag>(raw_flag);
     switch (flag) {
       case SymbolFlag::kFunction:
-        if (code_offset < 0 ||
-            static_cast<std::uint64_t>(code_offset) >= code_size - 1) {
-          throw std::runtime_error(std::format(
-              "public symbol {} has a function offset outside the code: {}", i,
-              code_offset));
+        if (code_offset < 0 || static_cast<std::uint64_t>(code_offset) >= code_size - 1) {
+          throw std::runtime_error(
+              std::format("public symbol {} has a function offset outside the code: {}", i, code_offset));
         }
         break;
 
       case SymbolFlag::kGlobal:
         if (code_offset < 0 || code_offset >= header.globals_count) {
-          throw std::runtime_error(
-              std::format("public symbol {} has an invalid global index: {}", i,
-                          code_offset));
+          throw std::runtime_error(std::format("public symbol {} has an invalid global index: {}", i, code_offset));
         }
         break;
 
       default:
-        throw std::runtime_error(
-            std::format("public symbol {} has invalid flag: {}", i, raw_flag));
+        throw std::runtime_error(std::format("public symbol {} has invalid flag: {}", i, raw_flag));
     }
 
-    symbols.push_back(
-        {.name_offset = name_offset, .code_offset = code_offset, .flag = flag});
+    symbols.push_back({.name_offset = name_offset, .code_offset = code_offset, .flag = flag});
   }
   return symbols;
 }
 
-std::vector<std::byte> ReadCodeSection(bytecode::BinaryReader& reader,
-                                       std::uint64_t code_size) {
+std::vector<std::byte> ReadCodeSection(bytecode::BinaryReader& reader, std::uint64_t code_size) {
   auto code = ReadByteSection(reader, code_size, "code section");
   if (code.back() != kEofOpcode) {
     throw std::runtime_error("code section must end with byte 0xFF");
@@ -196,19 +171,15 @@ BytecodeFile LoadBytecodeFile(const std::filesystem::path& path) {
 
   return {
       .header = header,
-      .string_table = ReadByteSection(
-          reader, static_cast<std::uint64_t>(header.string_table_size),
-          "string table"),
+      .string_table = ReadByteSection(reader, static_cast<std::uint64_t>(header.string_table_size), "string table"),
       .imports = ReadImports(reader, header),
       .public_symbols = ReadPublicSymbols(reader, header, code_size),
       .code = ReadCodeSection(reader, code_size),
   };
 }
 
-void SaveBytecodeFile(const std::filesystem::path& path,
-                      const BytecodeFile& file) {
-  const auto output =
-      bytecode::OpenBinaryFile(path, bytecode::FileMode::kWrite);
+void SaveBytecodeFile(const std::filesystem::path& path, const BytecodeFile& file) {
+  const auto output = bytecode::OpenBinaryFile(path, bytecode::FileMode::kWrite);
   bytecode::BinaryWriter writer(*output);
 
   const auto& header = file.header;
@@ -228,8 +199,7 @@ void SaveBytecodeFile(const std::filesystem::path& path,
   for (const auto& symbol : file.public_symbols) {
     writer.WriteInt32LE(symbol.name_offset, "public symbol name offset");
     writer.WriteInt32LE(symbol.code_offset, "public symbol code offset");
-    writer.WriteUint8(static_cast<std::uint8_t>(symbol.flag),
-                      "public symbol flag");
+    writer.WriteUint8(static_cast<std::uint8_t>(symbol.flag), "public symbol flag");
   }
 
   writer.WriteBytes(file.code, "code section");
