@@ -1,4 +1,4 @@
-#include "bytecode/bytecode_parser.hpp"
+#include "bytecode_file.hpp"
 
 #include <array>
 #include <cstddef>
@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "binary_io.hpp"
+#include "opcode.hpp"
 
 namespace lama {
 namespace {
@@ -19,7 +20,6 @@ constexpr std::size_t kImportSize = 4;
 constexpr std::size_t kPublicSymbolSize = 9;
 constexpr std::array kMagic{std::byte{'L'}, std::byte{'a'}, std::byte{'M'}, std::byte{'a'}};
 constexpr std::int32_t kVersion = 1;
-constexpr std::byte kEofOpcode{0xff};
 
 using SymbolFlag = BytecodeFile::PublicSymbol::Flag;
 
@@ -51,27 +51,28 @@ void CheckNonNegative(std::int32_t value, std::string_view field) {
   }
 }
 
-BytecodeFile::Header ReadHeader(bytecode::BinaryReader& reader) {
-  BytecodeFile::Header header;
-  reader.ReadBytes(header.magic, "header magic");
+void ValidateHeader(const BytecodeFile::Header& header) {
   if (header.magic != kMagic) {
     throw std::runtime_error("invalid bytecode magic (expected LaMa)");
   }
-
-  header.version = reader.ReadInt32LE("version");
   if (header.version != kVersion) {
     throw std::runtime_error(std::format("unsupported bytecode version: {}", header.version));
   }
-
-  header.string_table_size = reader.ReadInt32LE("string_table_size");
-  header.globals_count = reader.ReadInt32LE("globals_count");
-  header.imports_count = reader.ReadInt32LE("imports_count");
-  header.public_symbols_count = reader.ReadInt32LE("public_symbols_count");
-
   CheckNonNegative(header.string_table_size, "string_table_size");
   CheckNonNegative(header.globals_count, "globals_count");
   CheckNonNegative(header.imports_count, "imports_count");
   CheckNonNegative(header.public_symbols_count, "public_symbols_count");
+}
+
+BytecodeFile::Header ReadHeader(bytecode::BinaryReader& reader) {
+  BytecodeFile::Header header;
+  reader.ReadBytes(header.magic, "header magic");
+  header.version = reader.ReadInt32LE("version");
+  header.string_table_size = reader.ReadInt32LE("string_table_size");
+  header.globals_count = reader.ReadInt32LE("globals_count");
+  header.imports_count = reader.ReadInt32LE("imports_count");
+  header.public_symbols_count = reader.ReadInt32LE("public_symbols_count");
+  ValidateHeader(header);
   return header;
 }
 
@@ -150,7 +151,7 @@ std::vector<BytecodeFile::PublicSymbol> ReadPublicSymbols(bytecode::BinaryReader
 
 std::vector<std::byte> ReadCodeSection(bytecode::BinaryReader& reader, std::uint64_t code_size) {
   auto code = ReadByteSection(reader, code_size, "code section");
-  if (code.back() != kEofOpcode) {
+  if (code.back() != static_cast<std::byte>(bytecode::Opcode::kEof)) {
     throw std::runtime_error("code section must end with byte 0xFF");
   }
   return code;

@@ -1,7 +1,7 @@
 #include <exception>
 #include <iostream>
 
-#include "bytecode/bytecode_parser.hpp"
+#include "bytecode/bytecode_module.hpp"
 
 int main(int argc, char* argv[]) {
   if (argc != 2) {
@@ -10,8 +10,8 @@ int main(int argc, char* argv[]) {
   }
 
   try {
-    const auto bytecode = lama::LoadBytecodeFile(argv[1]);
-    std::cout << "Loaded " << bytecode.code.size() << " bytes of bytecode.\n";
+    const auto module = lama::LoadBytecodeModule(argv[1]);
+    std::cout << "Loaded " << module.code.ByteSize() << " bytes of bytecode.\n";
   } catch (const std::exception& error) {
     std::cerr << argv[1] << ": " << error.what() << '\n';
     return 1;

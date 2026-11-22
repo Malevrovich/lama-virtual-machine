@@ -25,6 +25,9 @@ if(BUILD_TESTING)
 endif()
 
 add_subdirectory(bytecode)
+if(BUILD_TESTING)
+    add_subdirectory(bytecode/tests)
+endif()
 
 add_executable(lama-virtual-machine main.cpp)
 target_link_libraries(lama-virtual-machine PRIVATE lama-bytecode)
