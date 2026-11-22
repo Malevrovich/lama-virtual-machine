@@ -1,0 +1,11 @@
+fun classify (text) {
+  case text of
+    "" -> 0
+  | "lama" -> 1
+  | _ -> 2
+  esac
+}
+
+write (classify (""));
+write (classify ("lama"));
+write (classify ("lam"))

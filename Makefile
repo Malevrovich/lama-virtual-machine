@@ -2,9 +2,9 @@ CC := clang-18
 CXX := clang++-18
 export CC CXX
 
-.PHONY: lama tooling examples clean-examples
+.PHONY: lama tooling
 .PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
-.PHONY: test-lama-virtual-machine
+.PHONY: test test-lama-virtual-machine update-goldens
 
 lama:
 	cd Lama && GNUMAKEFLAGS="CC=$(CC)" opam exec -- dune build --profile=release @install
@@ -27,11 +27,8 @@ configure-lama-virtual-machine:
 lama-virtual-machine: configure-lama-virtual-machine
 	cmake --build build/clang18/lama-virtual-machine
 
-test-lama-virtual-machine: lama-virtual-machine
+test test-lama-virtual-machine: lama-virtual-machine
 	ctest --test-dir build/clang18/lama-virtual-machine --output-on-failure --no-tests=error
 
-examples:
-	+./examples/dump-bytecode.sh
-
-clean-examples:
-	rm -f examples/*/*.bc examples/*/*.i examples/*/*.dump.txt
+update-goldens:
+	cmake --build build/clang18/lama-virtual-machine --target update-goldens

@@ -16,10 +16,11 @@ if(BUILD_TESTING)
     )
     FetchContent_MakeAvailable(googletest)
 
+    get_filename_component(LAMA_CORPUS_DIR "${PROJECT_SOURCE_DIR}/../corpus" ABSOLUTE)
     set(LAMA_TEST_BYTECODE_DIR "${PROJECT_BINARY_DIR}/test-data/bytecode")
     add_test(NAME prepare-lama-bytecode
         COMMAND bash "${PROJECT_SOURCE_DIR}/tests/prepare-bytecode.sh"
-            "${PROJECT_SOURCE_DIR}/../examples" "${LAMA_TEST_BYTECODE_DIR}"
+            "${LAMA_CORPUS_DIR}" "${LAMA_TEST_BYTECODE_DIR}"
     )
     set_tests_properties(prepare-lama-bytecode PROPERTIES FIXTURES_SETUP lama_bytecode)
 endif()
@@ -27,6 +28,8 @@ endif()
 add_subdirectory(bytecode)
 if(BUILD_TESTING)
     add_subdirectory(bytecode/tests)
+    add_subdirectory(../bytecode-dumper bytecode-dumper)
+    add_subdirectory(../bytecode-dumper/tests bytecode-dumper/tests)
 endif()
 
 add_executable(lama-virtual-machine main.cpp)

@@ -12,4 +12,3 @@ make bytecode-dumper
 ```
 
 Дамп выводится в stdout; для сохранения добавьте `> program.dump.txt`.
-`make examples` создаёт байткод и дампы для всех примеров.

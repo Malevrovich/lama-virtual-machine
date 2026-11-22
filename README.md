@@ -16,9 +16,8 @@ Linux x86_64, Clang 18, C++20.
 | `make tooling` | Обновить `compile_commands.json` для Lama и обоих CMake-проектов |
 | `make bytecode-dumper` | Собрать [дампер](bytecode-dumper/README.md) |
 | `make lama-virtual-machine` | Собрать каркас интерпретатора в `build/clang18/lama-virtual-machine/` |
-| `make test-lama-virtual-machine` | Собрать ВМ и запустить её тесты |
-| `make examples` | Скомпилировать примеры и сохранить `.bc` и `.dump.txt` рядом с `.lama` |
-| `make clean-examples` | Удалить `.bc`, `.i` и `.dump.txt` из папок примеров |
+| `make test` | Собрать ВМ и дампер, прогнать корпус, проверить roundtrip, формат дампа и границы переходов |
+| `make update-goldens` | Принять изменения эталонов дампера из последнего прогона через `dune promote` |
 
 Чтобы загрузить файл байткода и проверить его структуру:
 

@@ -1,0 +1,14 @@
+fun counter (cell) {
+  fun next () {
+    cell[0] := cell[0] + 1;
+    cell[0]
+  }
+  next
+}
+
+var cell = [40];
+var a = counter (cell);
+var b = counter (cell);
+write (a ());
+write (b ());
+write (cell[0])

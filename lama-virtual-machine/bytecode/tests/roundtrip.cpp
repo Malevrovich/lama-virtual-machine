@@ -37,7 +37,7 @@ void ExpectRoundTrip(const std::filesystem::path& input_path) {
   std::filesystem::remove(output_name);
 }
 
-TEST(BytecodeRoundTrip, PreservesFileBytesForAllExamples) {
+TEST(BytecodeRoundTrip, PreservesFileBytesForAllValidCorpusModules) {
   const char* directory = std::getenv("LAMA_TEST_BYTECODE_DIR");
   ASSERT_NE(directory, nullptr) << "Run the bytecode tests via CTest.";
 

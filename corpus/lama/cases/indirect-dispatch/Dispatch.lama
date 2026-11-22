@@ -1,0 +1,11 @@
+fun twice (x) { x * 2 }
+fun square (x) { x * x }
+
+fun dispatch (fs, i, x) {
+  var f = fs[i];
+  f (x)
+}
+
+var fs = [twice, square];
+write (dispatch (fs, 0, 6));
+write (dispatch (fs, 1, 6))

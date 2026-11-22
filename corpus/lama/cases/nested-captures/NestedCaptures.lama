@@ -1,0 +1,12 @@
+fun make (base) {
+  var bias = base + 1;
+  fun middle (delta) {
+    fun inner (x) { bias + delta + x }
+    inner
+  }
+  middle
+}
+
+var middle = make (20);
+var add = middle (11);
+write (add (10))

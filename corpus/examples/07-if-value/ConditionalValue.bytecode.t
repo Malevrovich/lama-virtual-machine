@@ -1,0 +1,51 @@
+  $ "$DUMPER" "$BYTECODE_DIR/examples/07-if-value/ConditionalValue.bc"
+  Version: 1
+  Size of the string table (in bytes): 10
+  Number of global variables: 1
+  Number of imports: 1
+  Number of public symbols: 0
+  Code size: 156
+  String table:
+     0x00000000: "write"
+     0x00000006: "Std"
+  Imports:
+     "Std"
+  Public functions:
+  Public globals:
+  Code:
+  0x00000000:	BEGIN	2 0
+  0x00000009:	CONST	3
+  0x0000000e:	LINE	1
+  0x00000013:	ST_GLO	0
+  0x00000018:	DROP
+  0x00000019:	CONST	100
+  0x0000001e:	LINE	3
+  0x00000023:	LD_GLO	0
+  0x00000028:	CONST	5
+  0x0000002d:	LT
+  0x0000002e:	CJMP_Z	0x0000003d
+  0x00000033:	CONST	10
+  0x00000038:	JMP	0x00000047
+  0x0000003d:	CONST	20
+  0x00000042:	JMP	0x00000047
+  0x00000047:	ADD
+  0x00000048:	CALL	extern "write" 1
+  0x00000051:	DROP
+  0x00000052:	CONST	8
+  0x00000057:	ST_GLO	0
+  0x0000005c:	DROP
+  0x0000005d:	LINE	4
+  0x00000062:	CONST	100
+  0x00000067:	LINE	5
+  0x0000006c:	LD_GLO	0
+  0x00000071:	CONST	5
+  0x00000076:	LT
+  0x00000077:	CJMP_Z	0x00000086
+  0x0000007c:	CONST	10
+  0x00000081:	JMP	0x00000090
+  0x00000086:	CONST	20
+  0x0000008b:	JMP	0x00000090
+  0x00000090:	ADD
+  0x00000091:	CALL	extern "write" 1
+  0x0000009a:	END
+  0x0000009b:	EOF

@@ -1,0 +1,11 @@
+fun unpack (value) {
+  case value of
+    Packet ([x, y]) -> x + y
+  | Packet (_) -> 0
+  | _ -> -1
+  esac
+}
+
+write (unpack (Packet ([20, 22])));
+write (unpack (Packet ([1])));
+write (unpack (Empty))
