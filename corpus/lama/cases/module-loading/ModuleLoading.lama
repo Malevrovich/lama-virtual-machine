@@ -1,0 +1,12 @@
+public label = "adder";
+
+public fun makeAdder (base) {
+  var bias = base + 1;
+  fun identity (x) { x }
+  fun add (x) { x + bias }
+
+  if bias > 0 then add else identity fi
+}
+
+var add = makeAdder (2);
+write (add (3))
