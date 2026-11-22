@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <iosfwd>
 #include <string>
 #include <variant>
 #include <vector>
@@ -29,6 +30,9 @@ struct BytecodeModule {
   std::vector<std::string> imports;
   std::vector<PublicSymbol> public_symbols;
   bytecode::InstructionSequence code;
+
+  /// @brief Writes module metadata, the string table, imports, exports and code.
+  void Dump(std::ostream& out) const;
 };
 
 /**

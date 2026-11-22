@@ -5,6 +5,7 @@ add_library(lama-bytecode STATIC
     src/bytecode_file.hpp
     src/bytecode_module.cpp
     src/bytecode_module_validation.cpp
+    src/bytecode_module_dump.cpp
     src/instruction.cpp
     src/instruction_decoder.cpp
     src/instruction_decoder.hpp

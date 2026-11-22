@@ -1,12 +1,9 @@
-#include <cstdio>
+#include <exception>
 #include <format>
 #include <iostream>
-#include <memory>
 #include <string_view>
 
-extern "C" {
-#include "disasm.h"
-}
+#include "bytecode/bytecode_module.hpp"
 
 int main(int argc, char* argv[]) {
   if (argc == 2 && (std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h")) {
@@ -19,18 +16,16 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
-  const std::unique_ptr<bytecode, decltype(&bytecode_free)> bc(bytecode_load(argv[1]), &bytecode_free);
-
-  if (!bc) {
-    std::cerr << std::format("Failed to load bytecode: {}\n", argv[1]);
+  const auto* path = argv[1];
+  try {
+    lama::LoadBytecodeModule(path).Dump(std::cout);
+    if (!std::cout.flush()) {
+      std::cerr << "Failed to write bytecode dump\n";
+      return 1;
+    }
+  } catch (const std::exception& error) {
+    std::cerr << path << ": " << error.what() << '\n';
     return 1;
   }
-
-  dump_bytecode(stdout, bc.get());
-  if (std::fflush(stdout) == EOF || std::ferror(stdout)) {
-    std::cerr << "Failed to write bytecode dump\n";
-    return 1;
-  }
-
   return 0;
 }
