@@ -1,13 +1,11 @@
 #include "bytecode/bytecode_module.hpp"
 
 #include <algorithm>
-#include <format>
 #include <span>
 #include <stdexcept>
 #include <utility>
 
 #include "bytecode_file.hpp"
-#include "instruction_decoder.hpp"
 
 namespace lama {
 namespace {
@@ -40,31 +38,21 @@ void ReadSymbols(BytecodeModule& module, const BytecodeFile& file) {
     if (symbol.flag == BytecodeFile::PublicSymbol::Flag::kGlobal) {
       entry.target = GlobalSlot{static_cast<std::uint32_t>(symbol.code_offset)};
     } else {
-      const auto it = module.code.FindByOffset(symbol.code_offset);
-      if (it == module.code.end()) {
-        throw std::runtime_error(std::format("public function {} at {} does not point to an instruction boundary",
-                                             entry.name, symbol.code_offset));
-      }
-      entry.target = InstructionIndex{static_cast<std::size_t>(it - module.code.begin())};
+      entry.target = CodeOffset{static_cast<std::uint32_t>(symbol.code_offset)};
     }
     module.public_symbols.push_back(std::move(entry));
   }
 }
 }  // namespace
 
-BytecodeModule DecodeBytecodeModule(const BytecodeFile& file) {
+BytecodeModule LoadBytecodeModule(const std::filesystem::path& path) {
+  auto file = LoadBytecodeFile(path);
   BytecodeModule module;
   module.version = file.header.version;
   module.globals_count = static_cast<std::uint32_t>(file.header.globals_count);
   module.strings = DecodeStringTable(file.string_table);
-  module.code = bytecode::DecodeInstructions(file.code);
+  module.code = std::move(file.code);
   ReadSymbols(module, file);
-  return module;
-}
-
-BytecodeModule LoadBytecodeModule(const std::filesystem::path& path) {
-  auto module = DecodeBytecodeModule(LoadBytecodeFile(path));
-  ValidateBytecodeModule(module);
   return module;
 }
 

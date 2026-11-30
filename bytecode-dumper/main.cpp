@@ -3,7 +3,7 @@
 #include <iostream>
 #include <string_view>
 
-#include "bytecode/bytecode_module.hpp"
+#include "dumper/module.hpp"
 
 int main(int argc, char* argv[]) {
   if (argc == 2 && (std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h")) {
@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
 
   const auto* path = argv[1];
   try {
-    lama::LoadBytecodeModule(path).Dump(std::cout);
+    lama::dumper::LoadModule(path).Dump(std::cout);
     if (!std::cout.flush()) {
       std::cerr << "Failed to write bytecode dump\n";
       return 1;

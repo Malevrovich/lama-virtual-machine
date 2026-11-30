@@ -4,11 +4,10 @@
 #include <stdexcept>
 #include <string_view>
 
-#include "bytecode/bytecode_module.hpp"
+#include "dumper/module.hpp"
 
-namespace lama {
+namespace lama::dumper {
 namespace {
-using namespace bytecode;
 
 std::string Quoted(std::string_view value) {
   std::string result = "\"";
@@ -40,24 +39,24 @@ std::string Quoted(std::string_view value) {
   return result;
 }
 
-std::string FormatString(StringRef ref, const BytecodeModule& module) {
+std::string FormatString(StringRef ref, const Module& module) {
   return Quoted(module.strings.Find(ref.byte_offset).value());
 }
 
-std::string CodeAddress(InstructionIndex target, const BytecodeModule& module) {
+std::string CodeAddress(InstructionIndex target, const Module& module) {
   if (target.index >= static_cast<std::size_t>(module.code.end() - module.code.begin())) {
     throw std::out_of_range("invalid instruction index in module");
   }
   return std::format("0x{:08x}", module.code[target].byte_offset);
 }
 
-std::string FormatFunction(const FunctionRef& ref, const BytecodeModule& module) {
+std::string FormatFunction(const FunctionRef& ref, const Module& module) {
   if (const auto* local = std::get_if<InstructionIndex>(&ref)) return CodeAddress(*local, module);
   return "extern " + FormatString(std::get<ExternalSymbol>(ref).name, module);
 }
 
 struct VariablePrinter {
-  const BytecodeModule& module;
+  const Module& module;
   std::string operator()(GlobalSlot s) const { return std::format("GLO\t{}", s.index); }
   std::string operator()(LocalSlot s) const { return std::format("LOC\t{}", s.index); }
   std::string operator()(ArgumentSlot s) const { return std::format("ARG\t{}", s.index); }
@@ -67,7 +66,7 @@ struct VariablePrinter {
 
 struct InstructionPrinter {
   std::ostream& out;
-  const BytecodeModule& module;
+  const Module& module;
 
   void operator()(const op::Binary& instr) const {
     static constexpr std::array names{"ADD", "SUB", "MUL", "DIV", "MOD", "LT", "LE",
@@ -145,11 +144,11 @@ struct InstructionPrinter {
 };
 }  // namespace
 
-void bytecode::Instruction::Print(std::ostream& out, const BytecodeModule& module) const {
+void Instruction::Print(std::ostream& out, const Module& module) const {
   std::visit(InstructionPrinter{out, module}, operation_);
 }
 
-void BytecodeModule::Dump(std::ostream& out) const {
+void Module::Dump(std::ostream& out) const {
   const auto& entries = strings.Entries();
   const auto string_bytes = entries.empty() ? 0 : entries.back().byte_offset + entries.back().value.size() + 1;
   out << "Version: " << version << "\nSize of the string table (in bytes): " << string_bytes
@@ -163,13 +162,13 @@ void BytecodeModule::Dump(std::ostream& out) const {
   for (const auto& name : imports) out << "   " << Quoted(name) << '\n';
   out << "Public functions:\n";
   for (const auto& symbol : public_symbols) {
-    if (const auto* target = std::get_if<bytecode::InstructionIndex>(&symbol.target)) {
+    if (const auto* target = std::get_if<InstructionIndex>(&symbol.target)) {
       out << "   " << CodeAddress(*target, *this) << ": " << Quoted(symbol.name) << '\n';
     }
   }
   out << "Public globals:\n";
   for (const auto& symbol : public_symbols) {
-    if (const auto* slot = std::get_if<bytecode::GlobalSlot>(&symbol.target)) {
+    if (const auto* slot = std::get_if<GlobalSlot>(&symbol.target)) {
       out << "   " << slot->index << ": " << Quoted(symbol.name) << '\n';
     }
   }
@@ -180,4 +179,4 @@ void BytecodeModule::Dump(std::ostream& out) const {
     out << '\n';
   }
 }
-}  // namespace lama
+}  // namespace lama::dumper

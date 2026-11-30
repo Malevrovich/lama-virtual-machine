@@ -8,8 +8,6 @@
 
 namespace lama {
 
-struct BytecodeModule;
-
 /** @brief Sections of a Lama .bc file with string offsets and encoded instructions. */
 struct BytecodeFile {
   struct Header {
@@ -44,12 +42,5 @@ struct BytecodeFile {
 };
 
 BytecodeFile LoadBytecodeFile(const std::filesystem::path& path);
-
-void SaveBytecodeFile(const std::filesystem::path& path, const BytecodeFile& file);
-
-/// Decodes operands and resolves offsets to instruction indices. Semantic checks belong to @ref
-/// lama::ValidateBytecodeModule.
-/// @pre The file satisfies the structural checks performed by @ref lama::LoadBytecodeFile().
-BytecodeModule DecodeBytecodeModule(const BytecodeFile& file);
 
 }  // namespace lama

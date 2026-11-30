@@ -11,9 +11,9 @@ struct StringRef {
   std::uint32_t byte_offset{};
 };
 
-/// @brief Index of an instruction in the owning @ref lama::bytecode::InstructionSequence.
-struct InstructionIndex {
-  std::size_t index{};
+/** @brief Byte offset from the start of the owning @ref lama::BytecodeModule::code section. */
+struct CodeOffset {
+  std::uint32_t byte_offset{};
 };
 
 struct GlobalSlot {
@@ -36,7 +36,7 @@ struct ExternalSymbol {
   StringRef name;
 };
 
-using FunctionRef = std::variant<InstructionIndex, ExternalSymbol>;
+using FunctionRef = std::variant<CodeOffset, ExternalSymbol>;
 
 using VariableRef = std::variant<GlobalSlot, ExternalSymbol, LocalSlot, ArgumentSlot, CaptureSlot>;
 

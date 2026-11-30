@@ -1,6 +1,17 @@
 CC := clang-18
-CXX := clang++-18
-export CC CXX
+export CC
+
+BUILD_DIR ?= build
+PRESET ?= clang18
+
+ifneq ($(words $(abspath $(BUILD_DIR))),1)
+$(error BUILD_DIR must be a non-empty path without spaces)
+endif
+
+preset_build_dir := $(abspath $(BUILD_DIR))/$(PRESET)
+vm_build_dir := $(preset_build_dir)/lama-virtual-machine
+dumper_build_dir := $(preset_build_dir)/bytecode-dumper
+cmake_testing := $(if $(filter test test-lama-virtual-machine,$(MAKECMDGOALS)),-DBUILD_TESTING=ON)
 
 .PHONY: lama tooling
 .PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
@@ -10,25 +21,27 @@ lama:
 	cd Lama && GNUMAKEFLAGS="CC=$(CC)" opam exec -- dune build --profile=release @install
 	cd Lama && opam exec -- dune install --profile=release
 
-# -B ensures Bear records commands even when objects are up to date.
-tooling: configure-bytecode-dumper configure-lama-virtual-machine
+# Bear needs a full rebuild to record all compile commands.
+tooling:
+	$(MAKE) configure-bytecode-dumper configure-lama-virtual-machine BUILD_DIR=build PRESET=clang18
 	mkdir -p build/lama
-	bear --output build/lama/compile_commands.json -- $(MAKE) -B -C Lama/virtual_machine CC=$(CC) BUILD_DIR=$(CURDIR)/build/lama/vm TARGET=$(CURDIR)/build/lama/lamavm
+	bear --output build/lama/compile_commands.json -- $(MAKE) -B -C Lama/virtual_machine \
+		"CC=$(CC)" BUILD_DIR="$(CURDIR)/build/lama/vm" TARGET="$(CURDIR)/build/lama/lamavm"
 
 configure-bytecode-dumper:
-	cmake --preset clang18 -S bytecode-dumper -DCMAKE_C_COMPILER=$(CC) -DCMAKE_CXX_COMPILER=$(CXX)
+	cmake --preset "$(PRESET)" -S bytecode-dumper -B "$(dumper_build_dir)"
 
 bytecode-dumper: configure-bytecode-dumper
-	cmake --build build/clang18/bytecode-dumper
+	cmake --build "$(dumper_build_dir)"
 
 configure-lama-virtual-machine:
-	cmake --preset clang18 -S lama-virtual-machine -DCMAKE_C_COMPILER=$(CC) -DCMAKE_CXX_COMPILER=$(CXX)
+	cmake --preset "$(PRESET)" -S lama-virtual-machine -B "$(vm_build_dir)" $(cmake_testing)
 
 lama-virtual-machine: configure-lama-virtual-machine
-	cmake --build build/clang18/lama-virtual-machine
+	cmake --build "$(vm_build_dir)"
 
 test test-lama-virtual-machine: lama-virtual-machine
-	ctest --test-dir build/clang18/lama-virtual-machine --output-on-failure --no-tests=error
+	ctest --test-dir "$(vm_build_dir)" --output-on-failure --no-tests=error
 
 update-goldens:
-	cmake --build build/clang18/lama-virtual-machine --target update-goldens
+	cmake --build "$(vm_build_dir)" --target update-goldens

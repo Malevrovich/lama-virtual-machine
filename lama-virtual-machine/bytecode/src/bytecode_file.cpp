@@ -160,7 +160,7 @@ std::vector<std::byte> ReadCodeSection(bytecode::BinaryReader& reader, std::uint
 }  // namespace
 
 BytecodeFile LoadBytecodeFile(const std::filesystem::path& path) {
-  const auto input = bytecode::OpenBinaryFile(path, bytecode::FileMode::kRead);
+  const auto input = bytecode::OpenBinaryFile(path);
   const auto file_size = GetFileSizeAndRewind(*input);
   if (file_size < kHeaderSize) {
     throw std::runtime_error("truncated bytecode header");
@@ -177,34 +177,6 @@ BytecodeFile LoadBytecodeFile(const std::filesystem::path& path) {
       .public_symbols = ReadPublicSymbols(reader, header, code_size),
       .code = ReadCodeSection(reader, code_size),
   };
-}
-
-void SaveBytecodeFile(const std::filesystem::path& path, const BytecodeFile& file) {
-  const auto output = bytecode::OpenBinaryFile(path, bytecode::FileMode::kWrite);
-  bytecode::BinaryWriter writer(*output);
-
-  const auto& header = file.header;
-  writer.WriteBytes(header.magic, "magic");
-  writer.WriteInt32LE(header.version, "version");
-  writer.WriteInt32LE(header.string_table_size, "string_table_size");
-  writer.WriteInt32LE(header.globals_count, "globals_count");
-  writer.WriteInt32LE(header.imports_count, "imports_count");
-  writer.WriteInt32LE(header.public_symbols_count, "public_symbols_count");
-
-  writer.WriteBytes(file.string_table, "string table");
-
-  for (const auto& import : file.imports) {
-    writer.WriteInt32LE(import.name_offset, "import name offset");
-  }
-
-  for (const auto& symbol : file.public_symbols) {
-    writer.WriteInt32LE(symbol.name_offset, "public symbol name offset");
-    writer.WriteInt32LE(symbol.code_offset, "public symbol code offset");
-    writer.WriteUint8(static_cast<std::uint8_t>(symbol.flag), "public symbol flag");
-  }
-
-  writer.WriteBytes(file.code, "code section");
-  writer.Flush();
 }
 
 }  // namespace lama

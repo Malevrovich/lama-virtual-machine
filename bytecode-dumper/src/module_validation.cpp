@@ -3,11 +3,10 @@
 #include <string_view>
 #include <unordered_map>
 
-#include "bytecode/bytecode_module.hpp"
+#include "dumper/module.hpp"
 
-namespace lama {
+namespace lama::dumper {
 namespace {
-using namespace bytecode;
 
 bool IsFunctionEntry(const Instruction& instruction) {
   return instruction.Is<op::Begin>() || instruction.Is<op::BeginClosure>();
@@ -25,7 +24,7 @@ struct FunctionBody {
 
 class CodeValidator {
  public:
-  explicit CodeValidator(const BytecodeModule& module) : module_(module) {}
+  explicit CodeValidator(const Module& module) : module_(module) {}
 
   void Validate() {
     const auto& code = module_.code;
@@ -127,11 +126,11 @@ class CodeValidator {
     }
   }
 
-  const BytecodeModule& module_;
+  const Module& module_;
   std::unordered_map<std::size_t, std::size_t> inferred_captures_;
 };
 
-void ValidateExports(const BytecodeModule& module) {
+void ValidateExports(const Module& module) {
   const auto size = static_cast<std::size_t>(module.code.end() - module.code.begin());
   for (const auto& symbol : module.public_symbols) {
     if (const auto* index = std::get_if<InstructionIndex>(&symbol.target)) {
@@ -145,9 +144,9 @@ void ValidateExports(const BytecodeModule& module) {
 }
 }  // namespace
 
-void ValidateBytecodeModule(const BytecodeModule& module) {
+void ValidateModule(const Module& module) {
   CodeValidator(module).Validate();
   ValidateExports(module);
 }
 
-}  // namespace lama
+}  // namespace lama::dumper

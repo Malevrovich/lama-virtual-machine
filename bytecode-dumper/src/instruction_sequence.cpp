@@ -1,11 +1,11 @@
-#include "bytecode/instruction_sequence.hpp"
+#include "dumper/instruction_sequence.hpp"
 
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
-namespace lama::bytecode {
+namespace lama::dumper {
 
 InstructionSequence::InstructionSequence(std::vector<Entry> entries) : entries_(std::move(entries)) {
   if (entries_.empty()) return;
@@ -48,4 +48,4 @@ InstructionSequence::const_iterator InstructionSequence::begin() const noexcept 
 
 InstructionSequence::const_iterator InstructionSequence::end() const noexcept { return entries_.end(); }
 
-}  // namespace lama::bytecode
+}  // namespace lama::dumper

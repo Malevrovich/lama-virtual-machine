@@ -1,10 +1,9 @@
-#include "instruction_decoder.hpp"
+#include "bytecode/instruction_decoder.hpp"
 
 #include <array>
 #include <bit>
 #include <format>
 #include <stdexcept>
-#include <unordered_map>
 #include <utility>
 
 #include "opcode.hpp"
@@ -36,22 +35,14 @@ static_assert(kPatternKinds.size() == OpcodeDistance(Opcode::kPattStrCmp, Opcode
 
 class InstructionDecoder {
  public:
-  explicit InstructionDecoder(std::span<const std::byte> code) : code_(code) {}
+  InstructionDecoder(std::span<const std::byte> code, std::size_t offset)
+      : code_(code), position_(offset), start_(offset) {}
 
-  InstructionSequence Decode() {
-    while (position_ < code_.size()) {
-      start_ = position_;
-      const auto opcode = static_cast<Opcode>(ReadByte());
-      auto operation = ReadOperation(opcode);
-      indices_.emplace(start_, InstructionIndex{entries_.size()});
-      entries_.push_back({start_, Instruction(std::move(operation))});
-      if (opcode == Opcode::kEof) {
-        if (position_ != code_.size()) Fail("bytes after EOF");
-        ResolveTargets();
-        return InstructionSequence(std::move(entries_));
-      }
-    }
-    throw std::runtime_error("missing EOF instruction");
+  DecodedInstruction Decode() {
+    if (position_ >= code_.size()) Fail("instruction offset outside code section");
+    const auto opcode = static_cast<Opcode>(ReadByte());
+    auto operation = ReadOperation(opcode);
+    return {start_, position_, std::move(operation)};
   }
 
  private:
@@ -99,20 +90,10 @@ class InstructionDecoder {
     }
   }
 
-  struct Target {
-    std::size_t source_index;
-    std::uint32_t byte_offset;
-  };
-
-  InstructionIndex LocalTarget(std::uint32_t offset) {
-    targets_.push_back({entries_.size(), offset});
-    return {};  // Filled once all instruction boundaries are known.
-  }
-
   FunctionRef ReadFunction() {
     const auto value = ReadInt();
     if (value < 0) return External(value);
-    return LocalTarget(static_cast<std::uint32_t>(value));
+    return CodeOffset{static_cast<std::uint32_t>(value)};
   }
 
   op::Closure ReadClosure() {
@@ -126,7 +107,7 @@ class InstructionDecoder {
     return closure;
   }
 
-  Instruction::Operation ReadOperation(Opcode opcode) {
+  Operation ReadOperation(Opcode opcode) {
     if (Opcode::kAdd <= opcode && opcode <= Opcode::kOr) {
       return op::Binary{kBinaryKinds[OpcodeDistance(Opcode::kAdd, opcode)]};
     }
@@ -151,7 +132,7 @@ class InstructionDecoder {
       case Opcode::kSta:
         return op::Sta{};
       case Opcode::kJmp:
-        return op::Jump{Condition::kAlways, LocalTarget(ReadCount("jump target"))};
+        return op::Jump{Condition::kAlways, CodeOffset{ReadCount("jump target")}};
       case Opcode::kEnd:
         return op::End{};
       case Opcode::kDrop:
@@ -163,9 +144,9 @@ class InstructionDecoder {
       case Opcode::kElem:
         return op::Elem{};
       case Opcode::kCjmpZ:
-        return op::Jump{Condition::kZero, LocalTarget(ReadCount("jump target"))};
+        return op::Jump{Condition::kZero, CodeOffset{ReadCount("jump target")}};
       case Opcode::kCjmpNz:
-        return op::Jump{Condition::kNonzero, LocalTarget(ReadCount("jump target"))};
+        return op::Jump{Condition::kNonzero, CodeOffset{ReadCount("jump target")}};
       case Opcode::kBegin:
         return op::Begin{ReadCount("argument count"), ReadCount("local count")};
       case Opcode::kBeginClosure:
@@ -194,34 +175,15 @@ class InstructionDecoder {
     }
   }
 
-  void ResolveTargets() {
-    for (const auto& target : targets_) {
-      auto& source = entries_[target.source_index];
-      const auto it = indices_.find(target.byte_offset);
-      if (it == indices_.end()) {
-        throw std::runtime_error(std::format("code at 0x{:08x}: target 0x{:08x} is not an instruction boundary",
-                                             source.byte_offset, target.byte_offset));
-      }
-      if (auto* jump = source.instruction.TryAs<op::Jump>()) {
-        jump->target = it->second;
-      } else if (auto* call = source.instruction.TryAs<op::Call>()) {
-        call->target = it->second;
-      } else {
-        source.instruction.As<op::Closure>().target = it->second;
-      }
-    }
-  }
-
   std::span<const std::byte> code_;
   std::size_t position_{};
   std::size_t start_{};
-  std::vector<Target> targets_;
-  std::unordered_map<std::size_t, InstructionIndex> indices_;
-  std::vector<InstructionSequence::Entry> entries_;
 };
 
 }  // namespace
 
-InstructionSequence DecodeInstructions(std::span<const std::byte> code) { return InstructionDecoder(code).Decode(); }
+DecodedInstruction DecodeInstruction(std::span<const std::byte> code, std::size_t byte_offset) {
+  return InstructionDecoder(code, byte_offset).Decode();
+}
 
 }  // namespace lama::bytecode

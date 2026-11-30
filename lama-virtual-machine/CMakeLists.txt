@@ -1,13 +1,12 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.26)
 project(lama-virtual-machine LANGUAGES C CXX)
+
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
 if(BUILD_TESTING)
     include(FetchContent)
     include(GoogleTest)
-    if(POLICY CMP0135)
-        cmake_policy(SET CMP0135 NEW)
-    endif()
     set(BUILD_GMOCK OFF)
     set(INSTALL_GTEST OFF)
     FetchContent_Declare(googletest
@@ -34,8 +33,3 @@ endif()
 
 add_executable(lama-virtual-machine main.cpp)
 target_link_libraries(lama-virtual-machine PRIVATE lama-bytecode)
-set_target_properties(lama-virtual-machine PROPERTIES
-    CXX_STANDARD 20
-    CXX_STANDARD_REQUIRED YES
-    CXX_EXTENSIONS NO
-)

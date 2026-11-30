@@ -10,7 +10,7 @@ namespace lama::bytecode::op {
 struct Jump {
   enum class Condition { kAlways, kZero, kNonzero };
   Condition condition{};
-  InstructionIndex target;
+  CodeOffset target;
 };
 
 struct Begin {

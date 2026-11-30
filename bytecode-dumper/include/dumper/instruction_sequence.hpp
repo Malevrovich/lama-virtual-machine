@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <vector>
 
-#include "bytecode/instruction.hpp"
+#include "dumper/instruction.hpp"
 
-namespace lama::bytecode {
+namespace lama::dumper {
 
 /**
  * @brief Immutable sequence of instructions in bytecode order.
@@ -37,7 +37,7 @@ class InstructionSequence {
 
   /**
    * @brief Finds an instruction by its offset from the start of the code section.
-   * @return An iterator to the instruction starting at that offset, or @ref lama::bytecode::InstructionSequence::end().
+   * @return An iterator to the instruction starting at that offset, or @ref lama::dumper::InstructionSequence::end().
    */
   [[nodiscard]] const_iterator FindByOffset(std::size_t byte_offset) const;
 
@@ -51,4 +51,4 @@ class InstructionSequence {
   std::vector<Entry> entries_;
 };
 
-}  // namespace lama::bytecode
+}  // namespace lama::dumper

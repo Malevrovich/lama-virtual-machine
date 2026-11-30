@@ -1,15 +1,13 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
-#include <span>
 #include <stdexcept>
 #include <string_view>
 
-#include "bytecode/bytecode_module.hpp"
-#include "instruction_decoder.hpp"
-#include "opcode.hpp"
+#include "code_bytes.hpp"
+#include "dumper/module.hpp"
 
-namespace lama::bytecode {
+namespace lama::dumper {
 namespace {
 
 void ExpectErrorContaining(auto run, std::string_view reason) {
@@ -23,14 +21,16 @@ void ExpectErrorContaining(auto run, std::string_view reason) {
 
 TEST(InstructionDecoder, JumpMustTargetAnInstructionBoundary) {
   const auto decode = [](std::uint8_t target_offset) {
-    // clang-format off
-    const std::uint8_t code[] = {
-        static_cast<std::uint8_t>(Opcode::kConst), 42, 0, 0, 0,
-        static_cast<std::uint8_t>(Opcode::kJmp), target_offset, 0, 0, 0,
-        static_cast<std::uint8_t>(Opcode::kEof),
-    };
-    // clang-format on
-    return DecodeInstructions(std::as_bytes(std::span(code)));
+    bytecode::test::CodeBytes code;
+    code.Op(bytecode::Opcode::kConst);
+    code.Int32(42);
+    code.Op(bytecode::Opcode::kJmp);
+    code.Int32(target_offset);
+    code.Op(bytecode::Opcode::kEof);
+
+    BytecodeModule raw;
+    raw.code.assign(code.View().begin(), code.View().end());
+    return DecodeModule(raw).code;
   };
 
   const auto code = decode(0);
@@ -43,14 +43,14 @@ TEST(InstructionDecoder, JumpMustTargetAnInstructionBoundary) {
 
 TEST(BytecodeValidator, JumpAcceptsOwnEndAndRejectsNeighborEnd) {
   const auto validate = [](InstructionIndex target) {
-    BytecodeModule module;
+    Module module;
     module.code = InstructionSequence({{0, Instruction{op::Begin{}}},
                                        {9, Instruction{op::Jump{.target = target}}},
                                        {14, Instruction{op::End{}}},
                                        {15, Instruction{op::Begin{}}},
                                        {24, Instruction{op::End{}}},
                                        {25, Instruction{op::Eof{}}}});
-    ValidateBytecodeModule(module);
+    ValidateModule(module);
   };
 
   constexpr InstructionIndex own_end{2};
@@ -60,4 +60,4 @@ TEST(BytecodeValidator, JumpAcceptsOwnEndAndRejectsNeighborEnd) {
 }
 
 }  // namespace
-}  // namespace lama::bytecode
+}  // namespace lama::dumper

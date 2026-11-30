@@ -11,7 +11,7 @@ int main(int argc, char* argv[]) {
 
   try {
     const auto module = lama::LoadBytecodeModule(argv[1]);
-    std::cout << "Loaded " << module.code.ByteSize() << " bytes of bytecode.\n";
+    std::cout << "Loaded " << module.code.size() << " bytes of bytecode.\n";
   } catch (const std::exception& error) {
     std::cerr << argv[1] << ": " << error.what() << '\n';
     return 1;

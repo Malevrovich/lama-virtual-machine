@@ -1,5 +1,9 @@
 {
   "version": 4,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 26
+  },
   "configurePresets": [
     {
       "name": "clang18",
@@ -10,6 +14,15 @@
         "CMAKE_C_COMPILER": "clang-18",
         "CMAKE_CXX_COMPILER": "clang++-18",
         "CMAKE_EXPORT_COMPILE_COMMANDS": true
+      }
+    },
+    {
+      "name": "clang18-release",
+      "displayName": "Lama Devcontainer Clang 18 Release",
+      "inherits": "clang18",
+      "binaryDir": "${sourceDir}/../build/clang18-release/${sourceDirName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
       }
     }
   ]
