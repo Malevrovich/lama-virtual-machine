@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "execution/identifiers.hpp"
-#include "execution/operation.hpp"
+#include "execution/operations/operation.hpp"
 
 namespace lama::execution {
 

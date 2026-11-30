@@ -1,4 +1,4 @@
-#include "execution/operation_registry.hpp"
+#include "execution/operations/operation_registry.hpp"
 
 #include <cstdint>
 #include <limits>
