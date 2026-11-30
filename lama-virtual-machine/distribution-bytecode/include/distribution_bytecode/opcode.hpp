@@ -59,6 +59,4 @@ enum class Opcode : std::uint8_t {
   kEof = 0xff,
 };
 
-enum class VariableKind : std::uint8_t { kGlobal = 0, kLocal = 1, kArgument = 2, kCapture = 3 };
-
 }  // namespace lama::distribution_bytecode

@@ -1,0 +1,82 @@
+#include "operand_reader.hpp"
+
+#include <array>
+#include <bit>
+#include <format>
+#include <stdexcept>
+#include <variant>
+
+namespace lama::distribution_bytecode::detail {
+
+OperandReader::OperandReader(std::span<const std::byte> code, std::size_t offset)
+    : code_(code), position_(offset), start_(offset) {
+  if (offset >= code.size()) Fail("instruction offset outside code section");
+}
+
+std::size_t OperandReader::Position() const noexcept { return position_; }
+
+[[noreturn]] void OperandReader::Fail(std::string_view reason) const {
+  throw std::runtime_error(std::format("code at 0x{:08x}: {}", start_, reason));
+}
+
+std::int32_t OperandReader::ReadInt() {
+  const auto bytes = ReadTrivial<std::array<std::uint8_t, 4>>();
+  if constexpr (std::endian::native == std::endian::little) {
+    return std::bit_cast<std::int32_t>(bytes);
+  } else {
+    const auto bits = static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8) |
+                      (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[3]) << 24);
+    return std::bit_cast<std::int32_t>(bits);
+  }
+}
+
+std::uint32_t OperandReader::ReadCount(std::string_view field) {
+  const auto value = ReadInt();
+  if (value < 0) Fail(std::format("negative {}: {}", field, value));
+  return static_cast<std::uint32_t>(value);
+}
+
+FunctionRef OperandReader::ReadFunction() {
+  const auto value = ReadInt();
+  if (value < 0) return External(value);
+  return CodeOffset{static_cast<std::uint32_t>(value)};
+}
+
+GlobalRef OperandReader::ReadGlobal() {
+  const auto value = ReadInt();
+  if (value < 0) return External(value);
+  return GlobalSlot{static_cast<std::uint32_t>(value)};
+}
+
+ExternalSymbol OperandReader::External(std::int32_t value) {
+  return {StringRef{static_cast<std::uint32_t>(-(value + 1))}};
+}
+
+VariableRef OperandReader::ReadCapture() {
+  const auto kind = ReadTrivial<VariableKind>();
+  switch (kind) {
+    case VariableKind::kGlobal:
+      return std::visit([](auto ref) noexcept(noexcept(VariableRef(ref))) -> VariableRef { return ref; },
+                        Read<GlobalRef>("global"));
+    case VariableKind::kLocal:
+      return Read<LocalSlot>("local");
+    case VariableKind::kArgument:
+      return Read<ArgumentSlot>("argument");
+    case VariableKind::kCapture:
+      return Read<CaptureSlot>("capture");
+    default:
+      Fail(std::format("unknown capture kind {}", static_cast<std::uint8_t>(kind)));
+  }
+}
+
+CaptureList OperandReader::ReadCaptures() {
+  const auto count = ReadCount("capture count");
+  if (count > (code_.size() - position_) / 5) Fail("truncated capture list");
+
+  CaptureList captures;
+  captures.reserve(count);
+  for (std::uint32_t i = 0; i < count; ++i) captures.push_back(ReadCapture());
+  return captures;
+}
+
+}  // namespace lama::distribution_bytecode::detail

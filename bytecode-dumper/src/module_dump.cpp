@@ -1,10 +1,13 @@
 #include "dumper/module.hpp"
 
-#include <array>
 #include <format>
 #include <ostream>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
+#include <variant>
+
+#include <boost/pfr/core.hpp>
 
 namespace lama::dumper {
 namespace {
@@ -50,12 +53,7 @@ std::string CodeAddress(InstructionIndex target, const Module& module) {
   return std::format("0x{:08x}", module.code[target].byte_offset);
 }
 
-std::string FormatFunction(const FunctionRef& ref, const Module& module) {
-  if (const auto* local = std::get_if<InstructionIndex>(&ref)) return CodeAddress(*local, module);
-  return "extern " + FormatString(std::get<ExternalSymbol>(ref).name, module);
-}
-
-struct VariablePrinter {
+struct CapturePrinter {
   const Module& module;
   std::string operator()(GlobalSlot s) const { return std::format("GLO\t{}", s.index); }
   std::string operator()(LocalSlot s) const { return std::format("LOC\t{}", s.index); }
@@ -64,88 +62,51 @@ struct VariablePrinter {
   std::string operator()(ExternalSymbol s) const { return "GLO\textern " + FormatString(s.name, module); }
 };
 
-struct InstructionPrinter {
+struct OperandPrinter {
   std::ostream& out;
   const Module& module;
 
-  void operator()(const op::Binary& instr) const {
-    static constexpr std::array names{"ADD", "SUB", "MUL", "DIV", "MOD", "LT", "LE",
-                                      "GT",  "GE",  "EQ",  "NE",  "AND", "OR"};
-    out << names.at(static_cast<std::size_t>(instr.kind));
+  void operator()(std::int32_t value) const { out << value; }
+  void operator()(std::uint32_t value) const { out << value; }
+  void operator()(StringRef ref) const { out << FormatString(ref, module); }
+  void operator()(InstructionIndex index) const { out << CodeAddress(index, module); }
+  void operator()(ExternalSymbol ref) const { out << "extern " << FormatString(ref.name, module); }
+
+  template <typename... Refs>
+  void operator()(const std::variant<Refs...>& ref) const {
+    std::visit(*this, ref);
   }
 
-  void operator()(const op::pattern::Pattern& instr) const {
-    static constexpr std::array names{"PATT_STR_CMP", "PATT_STRING",  "PATT_ARRAY",  "PATT_SEXP",
-                                      "PATT_BOXED",   "PATT_UNBOXED", "PATT_CLOSURE"};
-    out << names.at(static_cast<std::size_t>(instr.kind));
-  }
-
-  void operator()(op::Sta) const { out << "STA"; }
-  void operator()(op::End) const { out << "END"; }
-  void operator()(op::Drop) const { out << "DROP"; }
-  void operator()(op::Dup) const { out << "DUP"; }
-  void operator()(op::Swap) const { out << "SWAP"; }
-  void operator()(op::Elem) const { out << "ELEM"; }
-  void operator()(op::Eof) const { out << "EOF"; }
-
-  void operator()(const op::Const& instr) const { out << "CONST\t" << instr.value; }
-
-  void operator()(const op::Begin& instr) const {
-    out << "BEGIN\t" << instr.argument_count << ' ' << instr.local_count;
-  }
-
-  void operator()(const op::BeginClosure& instr) const {
-    out << "BEGIN_CLOSURE\t" << instr.argument_count << ' ' << instr.local_count << ' ' << instr.capture_count;
-  }
-
-  void operator()(const op::CallClosure& instr) const { out << "CALLC\t" << instr.argument_count; }
-
-  void operator()(const op::Barray& instr) const { out << "BARRAY\t" << instr.length; }
-
-  void operator()(const op::pattern::Array& instr) const { out << "ARRAY\t" << instr.length; }
-
-  void operator()(const op::Line& instr) const { out << "LINE\t" << instr.number; }
-
-  void operator()(const op::Sexp& instr) const {
-    out << "SEXP\t" << FormatString(instr.tag, module) << ' ' << instr.field_count;
-  }
-
-  void operator()(const op::pattern::Tag& instr) const {
-    out << "TAG\t" << FormatString(instr.tag, module) << ' ' << instr.field_count;
-  }
-
-  void operator()(const op::StringLiteral& instr) const { out << "STRING\t" << FormatString(instr.value, module); }
-
-  void operator()(const op::Load& instr) const { out << "LD_" << std::visit(VariablePrinter{module}, instr.source); }
-
-  void operator()(const op::Store& instr) const {
-    out << "ST_" << std::visit(VariablePrinter{module}, instr.destination);
-  }
-
-  void operator()(const op::Jump& instr) const {
-    static constexpr std::array names{"JMP", "CJMP_Z", "CJMP_NZ"};
-    out << names.at(static_cast<std::size_t>(instr.condition)) << '\t' << CodeAddress(instr.target, module);
-  }
-
-  void operator()(const op::Call& instr) const {
-    out << "CALL\t" << FormatFunction(instr.target, module) << ' ' << instr.argument_count;
-  }
-
-  void operator()(const op::Closure& instr) const {
-    out << "CLOSURE\t" << FormatFunction(instr.target, module) << ' ' << instr.captures.size();
-    for (const auto& capture : instr.captures) {
-      out << ' ' << std::visit(VariablePrinter{module}, capture);
+  void operator()(const CaptureList& captures) const {
+    out << captures.size();
+    for (const auto& capture : captures) {
+      out << ' ' << std::visit(CapturePrinter{module}, capture);
     }
   }
 
-  void operator()(const op::pattern::Fail& instr) const {
-    out << (instr.keep_value ? "FAIL_KEEP" : "FAIL") << '\t' << instr.line << ' ' << instr.column;
+  template <typename T>
+    requires std::is_aggregate_v<T>
+  void operator()(const T& value) const {
+    PrintFields(value, "");
+  }
+
+  template <typename T>
+  void PrintFields(const T& value, std::string_view first_separator) const {
+    auto separator = first_separator;
+    boost::pfr::for_each_field(value, [&](const auto& field) {
+      out << separator;
+      (*this)(field);
+      separator = " ";
+    });
   }
 };
 }  // namespace
 
 void Instruction::Print(std::ostream& out, const Module& module) const {
-  std::visit(InstructionPrinter{out, module}, operation_);
+  Visit([&](const auto& operation) {
+    out << operation.mnemonic;
+    OperandPrinter{out, module}.PrintFields(operation, "\t");
+  });
 }
 
 void Module::Dump(std::ostream& out) const {

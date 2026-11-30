@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "distribution_bytecode/opcode.hpp"
+#include "distribution_bytecode/operands.hpp"
 
 namespace lama::distribution_bytecode::test {
 
-// Builds file bytes without decoding or validating them, so tests can also encode malformed inputs.
 class CodeBytes {
  public:
   void Op(Opcode opcode) { Byte(static_cast<std::uint8_t>(opcode)); }
@@ -26,7 +26,7 @@ class CodeBytes {
     }
   }
 
-  [[nodiscard]] std::span<const std::byte> View() const { return bytes_; }
+  [[nodiscard]] std::span<const std::byte> View() const noexcept { return bytes_; }
 
  private:
   std::vector<std::byte> bytes_;

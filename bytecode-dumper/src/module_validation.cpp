@@ -3,7 +3,12 @@
 #include <format>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
+#include <variant>
+#include <vector>
+
+#include <boost/pfr/core.hpp>
 
 namespace lama::dumper {
 namespace {
@@ -56,74 +61,91 @@ class CodeValidator {
   }
 
  private:
-  void CheckString(StringRef ref, std::size_t offset) const {
+  void CheckOperand(std::int32_t, const FunctionBody&, std::size_t) const noexcept {}
+  void CheckOperand(std::uint32_t, const FunctionBody&, std::size_t) const noexcept {}
+
+  void CheckOperand(StringRef ref, const FunctionBody&, std::size_t offset) const {
     if (!module_.strings.Find(ref.byte_offset))
       FailAt(offset, std::format("invalid string offset {}", ref.byte_offset));
   }
 
-  void CheckVariable(const VariableRef& ref, const op::BeginClosure& frame, std::size_t offset) const {
-    if (const auto* external = std::get_if<ExternalSymbol>(&ref)) {
-      CheckString(external->name, offset);
-    } else if (const auto* global = std::get_if<GlobalSlot>(&ref)) {
-      if (global->index >= module_.globals_count) FailAt(offset, "global slot out of range");
-    } else if (const auto* local = std::get_if<LocalSlot>(&ref)) {
-      if (local->index >= frame.local_count) FailAt(offset, "local slot out of range");
-    } else if (const auto* arg = std::get_if<ArgumentSlot>(&ref)) {
-      if (arg->index >= frame.argument_count) FailAt(offset, "argument slot out of range");
-    } else if (std::get<CaptureSlot>(ref).index >= frame.capture_count) {
-      FailAt(offset, "capture slot out of range");
+  void CheckOperand(GlobalSlot slot, const FunctionBody&, std::size_t offset) const {
+    if (slot.index >= module_.globals_count) FailAt(offset, "global slot out of range");
+  }
+
+  void CheckOperand(LocalSlot slot, const FunctionBody& body, std::size_t offset) const {
+    if (slot.index >= body.frame.local_count) FailAt(offset, "local slot out of range");
+  }
+
+  void CheckOperand(ArgumentSlot slot, const FunctionBody& body, std::size_t offset) const {
+    if (slot.index >= body.frame.argument_count) FailAt(offset, "argument slot out of range");
+  }
+
+  void CheckOperand(CaptureSlot slot, const FunctionBody& body, std::size_t offset) const {
+    if (slot.index >= body.frame.capture_count) FailAt(offset, "capture slot out of range");
+  }
+
+  // A direct instruction index is a branch target; function targets use FunctionRef.
+  void CheckOperand(InstructionIndex target, const FunctionBody& body, std::size_t offset) const {
+    if (target.index <= body.begin || target.index > body.end) {
+      FailAt(offset, "jump target outside function body");
     }
   }
 
-  const Instruction& Target(InstructionIndex index, std::size_t offset) const {
-    if (index.index >= static_cast<std::size_t>(module_.code.end() - module_.code.begin())) {
-      FailAt(offset, "function target index out of range");
+  void CheckOperand(const FunctionRef& ref, const FunctionBody& body, std::size_t offset) const {
+    if (const auto* index = std::get_if<InstructionIndex>(&ref)) {
+      if (index->index >= static_cast<std::size_t>(module_.code.end() - module_.code.begin())) {
+        FailAt(offset, "function target index out of range");
+      }
+    } else {
+      CheckOperand(std::get<ExternalSymbol>(ref), body, offset);
     }
-    return module_.code[index].instruction;
   }
 
-  void CheckClosure(const op::Closure& closure, const FunctionBody& body, std::size_t offset) {
-    for (const auto& ref : closure.captures) CheckVariable(ref, body.frame, offset);
-    if (const auto* external = std::get_if<ExternalSymbol>(&closure.target)) {
-      CheckString(external->name, offset);
-      return;
+  template <typename... Refs>
+  void CheckOperand(const std::variant<Refs...>& ref, const FunctionBody& body, std::size_t offset) const {
+    std::visit([&](const auto& value) { CheckOperand(value, body, offset); }, ref);
+  }
+
+  template <typename T>
+  void CheckOperand(const std::vector<T>& values, const FunctionBody& body, std::size_t offset) const {
+    for (const auto& value : values) CheckOperand(value, body, offset);
+  }
+
+  template <typename T>
+    requires std::is_aggregate_v<T>
+  void CheckOperand(const T& value, const FunctionBody& body, std::size_t offset) const {
+    boost::pfr::for_each_field(value, [&](const auto& field) { CheckOperand(field, body, offset); });
+  }
+
+  template <InstructionOperation Op>
+  void CheckOperation(const Op&, const FunctionBody&, std::size_t) noexcept {}
+
+  // Operand traversal has already checked function-target bounds and external names.
+  void CheckOperation(const op::Call& call, const FunctionBody&, std::size_t offset) {
+    if (const auto* index = std::get_if<InstructionIndex>(&call.target)) {
+      if (!module_.code[*index].instruction.Is<op::Begin>()) FailAt(offset, "CALL target must be BEGIN");
     }
-    const auto index = std::get<InstructionIndex>(closure.target);
-    const auto& target = Target(index, offset);
+  }
+
+  void CheckOperation(const op::Closure& closure, const FunctionBody&, std::size_t offset) {
+    const auto* index = std::get_if<InstructionIndex>(&closure.target);
+    if (!index) return;
+
+    const auto& target = module_.code[*index].instruction;
     if (!IsFunctionEntry(target)) FailAt(offset, "CLOSURE target must be a function entry");
     const auto* begin = target.TryAs<op::BeginClosure>();
     const auto count = closure.captures.size();
     const auto expected =
-        begin ? begin->capture_count : inferred_captures_.try_emplace(index.index, count).first->second;
+        begin ? begin->capture_count : inferred_captures_.try_emplace(index->index, count).first->second;
     if (count != expected) FailAt(offset, "CLOSURE capture count disagrees with its target");
   }
 
   void ValidateInstruction(const InstructionSequence::Entry& entry, const FunctionBody& body) {
-    const auto& instruction = entry.instruction;
-    const auto offset = entry.byte_offset;
-    if (const auto* jump = instruction.TryAs<op::Jump>()) {
-      if (jump->target.index <= body.begin || jump->target.index > body.end) {
-        FailAt(offset, "jump target outside function body");
-      }
-    } else if (const auto* call = instruction.TryAs<op::Call>()) {
-      if (const auto* index = std::get_if<InstructionIndex>(&call->target)) {
-        if (!Target(*index, offset).Is<op::Begin>()) FailAt(offset, "CALL target must be BEGIN");
-      } else {
-        CheckString(std::get<ExternalSymbol>(call->target).name, offset);
-      }
-    } else if (const auto* closure = instruction.TryAs<op::Closure>()) {
-      CheckClosure(*closure, body, offset);
-    } else if (const auto* load = instruction.TryAs<op::Load>()) {
-      CheckVariable(load->source, body.frame, offset);
-    } else if (const auto* store = instruction.TryAs<op::Store>()) {
-      CheckVariable(store->destination, body.frame, offset);
-    } else if (const auto* literal = instruction.TryAs<op::StringLiteral>()) {
-      CheckString(literal->value, offset);
-    } else if (const auto* sexp = instruction.TryAs<op::Sexp>()) {
-      CheckString(sexp->tag, offset);
-    } else if (const auto* tag = instruction.TryAs<op::pattern::Tag>()) {
-      CheckString(tag->tag, offset);
-    }
+    entry.instruction.Visit([&](const auto& operation) {
+      CheckOperand(operation, body, entry.byte_offset);
+      CheckOperation(operation, body, entry.byte_offset);
+    });
   }
 
   const Module& module_;

@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "bytecode_loader/string_table.hpp"
-#include "distribution_bytecode/instructions/operands.hpp"
+#include "distribution_bytecode/operands.hpp"
 
 namespace lama {
 

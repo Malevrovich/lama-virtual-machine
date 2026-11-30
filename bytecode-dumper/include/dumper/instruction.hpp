@@ -1,37 +1,15 @@
 #pragma once
 
-#include <concepts>
 #include <iosfwd>
+#include <type_traits>
+#include <utility>
 #include <variant>
 
-#include "dumper/instructions/control_flow.hpp"
+#include "dumper/operations.hpp"
 
 namespace lama::dumper {
+
 struct Module;
-}  // namespace lama::dumper
-
-namespace lama::dumper {
-namespace detail {
-
-template <typename... Ops>
-struct OperationList {
-  using Variant = std::variant<Ops...>;
-
-  template <typename T>
-  static constexpr bool contains = (std::same_as<T, Ops> || ...);
-};
-
-using InstructionOperations =
-    OperationList<op::Binary, op::pattern::Pattern, op::Sta, op::End, op::Drop, op::Dup, op::Swap, op::Elem, op::Eof,
-                  op::Const, op::StringLiteral, op::Sexp, op::pattern::Tag, op::Load, op::Store, op::Jump, op::Begin,
-                  op::BeginClosure, op::Closure, op::CallClosure, op::Call, op::pattern::Array, op::Barray,
-                  op::pattern::Fail, op::Line>;
-
-}  // namespace detail
-
-/// Matches an exact operation type stored by @ref lama::dumper::Instruction.
-template <typename T>
-concept InstructionOperation = detail::InstructionOperations::contains<T>;
 
 /**
  * @brief Decoded bytecode operation and its operands (with resolved targets).
@@ -43,7 +21,7 @@ class Instruction {
  public:
   using Operation = detail::InstructionOperations::Variant;
 
-  explicit Instruction(Operation operation);
+  explicit Instruction(Operation operation) noexcept(std::is_nothrow_move_constructible_v<Operation>);
 
   template <typename Op>
   [[nodiscard]] bool Is() const noexcept {
@@ -82,6 +60,19 @@ class Instruction {
 
   template <typename Op>
   auto TryAs() const&& = delete;
+
+  template <typename Visitor>
+  decltype(auto) Visit(Visitor&& visitor) & {
+    return std::visit(std::forward<Visitor>(visitor), operation_);
+  }
+
+  template <typename Visitor>
+  decltype(auto) Visit(Visitor&& visitor) const& {
+    return std::visit(std::forward<Visitor>(visitor), operation_);
+  }
+
+  template <typename Visitor>
+  decltype(auto) Visit(Visitor&& visitor) const&& = delete;
 
   /**
    * @brief Writes the mnemonic and operands of one instruction.

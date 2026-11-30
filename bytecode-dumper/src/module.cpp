@@ -2,6 +2,7 @@
 
 #include <format>
 #include <stdexcept>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
@@ -12,7 +13,9 @@ namespace {
 
 class SequenceDecoder {
  public:
-  explicit SequenceDecoder(std::span<const std::byte> code) : code_(code) {}
+  explicit SequenceDecoder(std::span<const std::byte> code) noexcept(
+      std::is_nothrow_default_constructible_v<decltype(indices_)>)
+      : code_(code) {}
 
   InstructionSequence Decode() {
     std::size_t offset = 0;
@@ -51,8 +54,11 @@ class SequenceDecoder {
     return std::get<ExternalSymbol>(ref);
   }
 
-  Instruction Convert(distribution_bytecode::op::Jump operation) {
-    return Instruction{op::Jump{operation.condition, LocalTarget(operation.target)}};
+  template <typename Op>
+    requires requires { Op::condition; }
+  Instruction Convert(Op operation) {
+    using Resolved = typename detail::ResolvedOperation<Op>::Type;
+    return Instruction{Resolved{LocalTarget(operation.target)}};
   }
 
   Instruction Convert(distribution_bytecode::op::Call operation) {
@@ -63,7 +69,11 @@ class SequenceDecoder {
     return Instruction{op::Closure{ConvertFunction(operation.target), std::move(operation.captures)}};
   }
 
-  Instruction Convert(auto operation) { return Instruction{std::move(operation)}; }
+  template <typename Op>
+    requires(!requires { Op::condition; })
+  Instruction Convert(Op operation) noexcept(noexcept(Instruction{std::move(operation)})) {
+    return Instruction{std::move(operation)};
+  }
 
   void ResolveTargets() {
     for (const auto& target : targets_) {
@@ -72,13 +82,11 @@ class SequenceDecoder {
       if (it == indices_.end()) {
         Fail(source.byte_offset, std::format("target 0x{:08x} is not an instruction boundary", target.byte_offset));
       }
-      if (auto* jump = source.instruction.TryAs<op::Jump>()) {
-        jump->target = it->second;
-      } else if (auto* call = source.instruction.TryAs<op::Call>()) {
-        call->target = it->second;
-      } else {
-        source.instruction.As<op::Closure>().target = it->second;
-      }
+      source.instruction.Visit([&](auto& operation) noexcept {
+        if constexpr (requires { operation.target = it->second; }) {
+          operation.target = it->second;
+        }
+      });
     }
   }
 

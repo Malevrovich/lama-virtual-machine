@@ -3,11 +3,12 @@
 #include <cstddef>
 #include <variant>
 
-#include "distribution_bytecode/instructions/operands.hpp"
+#include "distribution_bytecode/operands.hpp"
 
 namespace lama::dumper {
 
 using distribution_bytecode::ArgumentSlot;
+using distribution_bytecode::CaptureList;
 using distribution_bytecode::CaptureSlot;
 using distribution_bytecode::ExternalSymbol;
 using distribution_bytecode::GlobalSlot;
