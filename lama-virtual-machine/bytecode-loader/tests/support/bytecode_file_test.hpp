@@ -1,8 +1,5 @@
 #pragma once
 
-#include <gtest/gtest.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -12,6 +9,9 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unistd.h>
+
+#include <gtest/gtest.h>
 
 #include "bytecode_file.hpp"
 #include "bytecode_file_writer.hpp"

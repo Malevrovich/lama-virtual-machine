@@ -1,10 +1,10 @@
+#include "dumper/module.hpp"
+
 #include <array>
 #include <format>
 #include <ostream>
 #include <stdexcept>
 #include <string_view>
-
-#include "dumper/module.hpp"
 
 namespace lama::dumper {
 namespace {

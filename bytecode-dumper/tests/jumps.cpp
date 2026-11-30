@@ -1,8 +1,8 @@
-#include <gtest/gtest.h>
-
 #include <cstdint>
 #include <stdexcept>
 #include <string_view>
+
+#include <gtest/gtest.h>
 
 #include "code_bytes.hpp"
 #include "dumper/module.hpp"

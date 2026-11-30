@@ -1,9 +1,9 @@
+#include "dumper/module.hpp"
+
 #include <format>
 #include <stdexcept>
 #include <string_view>
 #include <unordered_map>
-
-#include "dumper/module.hpp"
 
 namespace lama::dumper {
 namespace {

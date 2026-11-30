@@ -1,11 +1,11 @@
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <span>
 #include <stdexcept>
 #include <string_view>
+
+#include <gtest/gtest.h>
 
 #include "code_bytes.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
