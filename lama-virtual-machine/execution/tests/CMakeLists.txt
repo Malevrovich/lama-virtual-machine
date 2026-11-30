@@ -1,0 +1,3 @@
+add_executable(execution-unit-tests operation_registry.cpp)
+target_link_libraries(execution-unit-tests PRIVATE lama-execution GTest::gtest_main)
+gtest_discover_tests(execution-unit-tests PROPERTIES LABELS execution)
