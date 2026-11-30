@@ -21,12 +21,12 @@ void ExpectErrorContaining(auto run, std::string_view reason) {
 
 TEST(InstructionDecoder, JumpMustTargetAnInstructionBoundary) {
   const auto decode = [](std::uint8_t target_offset) {
-    bytecode::test::CodeBytes code;
-    code.Op(bytecode::Opcode::kConst);
+    distribution_bytecode::test::CodeBytes code;
+    code.Op(distribution_bytecode::Opcode::kConst);
     code.Int32(42);
-    code.Op(bytecode::Opcode::kJmp);
+    code.Op(distribution_bytecode::Opcode::kJmp);
     code.Int32(target_offset);
-    code.Op(bytecode::Opcode::kEof);
+    code.Op(distribution_bytecode::Opcode::kEof);
 
     BytecodeModule raw;
     raw.code.assign(code.View().begin(), code.View().end());

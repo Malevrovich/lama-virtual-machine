@@ -1,0 +1,115 @@
+#pragma once
+
+#include <gtest/gtest.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <limits>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+#include "bytecode_file.hpp"
+#include "bytecode_file_writer.hpp"
+#include "bytecode_loader/bytecode_module.hpp"
+#include "distribution_bytecode/instruction_decoder.hpp"
+#include "distribution_bytecode/opcode.hpp"
+
+namespace lama::bytecode_loader::test {
+
+using SymbolFlag = BytecodeFile::PublicSymbol::Flag;
+
+class BytecodeFileTest : public testing::Test {
+ protected:
+  BytecodeFile file;
+  BytecodeModule module;
+
+  void SetUp() override {
+    const char* root = std::getenv("LAMA_TEST_BYTECODE_DIR");
+    ASSERT_NE(root, nullptr);
+    const auto seed = std::filesystem::path(root) / "lama/cases/module-loading/ModuleLoading.bc";
+    module = LoadBytecodeModule(seed);
+    file = LoadBytecodeFile(seed);
+
+    auto name = (std::filesystem::temp_directory_path() / "lama-malformed-XXXXXX").string();
+    const int fd = mkstemp(name.data());
+    ASSERT_NE(fd, -1);
+    output_ = name;
+    ASSERT_EQ(close(fd), 0);
+  }
+
+  void TearDown() override {
+    if (!output_.empty()) std::filesystem::remove(output_);
+  }
+
+  // Locate instructions in the seed before changing its layout.
+  std::size_t Offset(distribution_bytecode::Opcode opcode) const {
+    for (std::size_t offset = 0; offset < module.code.size();) {
+      const auto instruction = distribution_bytecode::DecodeInstruction(module.code, offset);
+      if (module.code.at(offset) == static_cast<std::byte>(opcode)) return offset;
+      offset = instruction.next_offset;
+    }
+    throw std::logic_error("expected opcode is missing from ModuleLoading.bc");
+  }
+
+  BytecodeFile::PublicSymbol& Export(SymbolFlag flag) {
+    const auto it = std::ranges::find(file.public_symbols, flag, &BytecodeFile::PublicSymbol::flag);
+    if (it == file.public_symbols.end()) throw std::logic_error("missing export in ModuleLoading.bc");
+    return *it;
+  }
+
+  std::size_t ClosureOffset(bool has_captures) const {
+    for (std::size_t offset = 0; offset < module.code.size();) {
+      const auto instruction = distribution_bytecode::DecodeInstruction(module.code, offset);
+      const auto* closure = std::get_if<distribution_bytecode::op::Closure>(&instruction.operation);
+      if (closure && !closure->captures.empty() == has_captures) return offset;
+      offset = instruction.next_offset;
+    }
+    throw std::logic_error("expected closure is missing from ModuleLoading.bc");
+  }
+
+  void WriteInt32(std::size_t offset, std::int32_t value) {
+    const auto bits = static_cast<std::uint32_t>(value);
+    for (std::size_t i = 0; i < sizeof(bits); ++i) {
+      file.code.at(offset + i) = static_cast<std::byte>((bits >> (8 * i)) & 0xff);
+    }
+  }
+
+  void ExpectRejected(std::string_view reason, std::optional<std::size_t> truncate_to = {}) {
+    SaveBytecodeFile(output_, file);
+    if (truncate_to) std::filesystem::resize_file(output_, *truncate_to);
+    try {
+      ReadModule(output_);
+      FAIL() << "Loaded malformed module; expected: " << reason;
+    } catch (const std::runtime_error& error) {
+      EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
+    }
+  }
+
+  BytecodeModule LoadSavedFile() {
+    SaveBytecodeFile(output_, file);
+    return LoadBytecodeModule(output_);
+  }
+
+  virtual void ReadModule(const std::filesystem::path& path) const { LoadBytecodeModule(path); }
+
+  void ExpectDecodeRejected(std::size_t offset, std::string_view reason) {
+    SaveBytecodeFile(output_, file);
+    const auto loaded = LoadBytecodeModule(output_);
+    try {
+      distribution_bytecode::DecodeInstruction(loaded.code, offset);
+      FAIL() << "Decoded malformed instruction; expected: " << reason;
+    } catch (const std::runtime_error& error) {
+      EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
+    }
+  }
+
+ private:
+  std::filesystem::path output_;
+};
+
+}  // namespace lama::bytecode_loader::test

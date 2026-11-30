@@ -3,17 +3,17 @@
 #include <cstddef>
 #include <variant>
 
-#include "bytecode/instructions/operands.hpp"
+#include "distribution_bytecode/instructions/operands.hpp"
 
 namespace lama::dumper {
 
-using bytecode::ArgumentSlot;
-using bytecode::CaptureSlot;
-using bytecode::ExternalSymbol;
-using bytecode::GlobalSlot;
-using bytecode::LocalSlot;
-using bytecode::StringRef;
-using bytecode::VariableRef;
+using distribution_bytecode::ArgumentSlot;
+using distribution_bytecode::CaptureSlot;
+using distribution_bytecode::ExternalSymbol;
+using distribution_bytecode::GlobalSlot;
+using distribution_bytecode::LocalSlot;
+using distribution_bytecode::StringRef;
+using distribution_bytecode::VariableRef;
 
 /// @brief Index in the owning @ref lama::dumper::InstructionSequence.
 struct InstructionIndex {

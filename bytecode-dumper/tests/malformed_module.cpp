@@ -4,10 +4,10 @@
 namespace lama::dumper {
 namespace {
 
-using bytecode::Opcode;
-using bytecode::test::SymbolFlag;
+using bytecode_loader::test::SymbolFlag;
+using distribution_bytecode::Opcode;
 
-class MalformedListing : public bytecode::test::BytecodeFileTest {
+class MalformedListing : public bytecode_loader::test::BytecodeFileTest {
  protected:
   Module listing;
 

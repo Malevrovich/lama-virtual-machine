@@ -1,0 +1,13 @@
+add_library(lama-bytecode-loader STATIC
+    src/binary_io.cpp
+    src/binary_io.hpp
+    src/bytecode_file.cpp
+    src/bytecode_file.hpp
+    src/bytecode_module.cpp
+    src/string_table.cpp
+    include/bytecode_loader/bytecode_module.hpp
+    include/bytecode_loader/string_table.hpp
+)
+target_include_directories(lama-bytecode-loader PUBLIC include)
+target_link_libraries(lama-bytecode-loader PUBLIC lama-distribution-bytecode)
+target_compile_features(lama-bytecode-loader PUBLIC cxx_std_20)

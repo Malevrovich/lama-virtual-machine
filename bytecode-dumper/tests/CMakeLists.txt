@@ -20,7 +20,12 @@ add_custom_target(update-goldens
 )
 
 add_executable(dumper-unit-tests jumps.cpp malformed_module.cpp)
-target_link_libraries(dumper-unit-tests PRIVATE lama-bytecode-dumper lama-bytecode-test-support GTest::gtest_main)
+target_link_libraries(dumper-unit-tests PRIVATE
+    lama-bytecode-dumper
+    lama-bytecode-loader-test-support
+    lama-distribution-bytecode-test-support
+    GTest::gtest_main
+)
 gtest_discover_tests(dumper-unit-tests PROPERTIES
     LABELS dumper
     FIXTURES_REQUIRED lama_bytecode

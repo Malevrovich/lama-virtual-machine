@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <utility>
 
-#include "bytecode/instruction_decoder.hpp"
+#include "distribution_bytecode/instruction_decoder.hpp"
 
 namespace lama::dumper {
 namespace {
@@ -17,7 +17,7 @@ class SequenceDecoder {
   InstructionSequence Decode() {
     std::size_t offset = 0;
     while (offset < code_.size()) {
-      auto decoded = bytecode::DecodeInstruction(code_, offset);
+      auto decoded = distribution_bytecode::DecodeInstruction(code_, offset);
       auto instruction = std::visit([&](auto&& operation) { return Convert(std::move(operation)); }, decoded.operation);
       indices_.emplace(offset, InstructionIndex{entries_.size()});
       entries_.push_back({offset, std::move(instruction)});
@@ -41,25 +41,25 @@ class SequenceDecoder {
     std::uint32_t byte_offset;
   };
 
-  InstructionIndex LocalTarget(bytecode::CodeOffset offset) {
+  InstructionIndex LocalTarget(distribution_bytecode::CodeOffset offset) {
     targets_.push_back({entries_.size(), offset.byte_offset});
     return {};  // Resolved after all instruction boundaries are known.
   }
 
-  FunctionRef ConvertFunction(const bytecode::FunctionRef& ref) {
-    if (const auto* local = std::get_if<bytecode::CodeOffset>(&ref)) return LocalTarget(*local);
+  FunctionRef ConvertFunction(const distribution_bytecode::FunctionRef& ref) {
+    if (const auto* local = std::get_if<distribution_bytecode::CodeOffset>(&ref)) return LocalTarget(*local);
     return std::get<ExternalSymbol>(ref);
   }
 
-  Instruction Convert(bytecode::op::Jump operation) {
+  Instruction Convert(distribution_bytecode::op::Jump operation) {
     return Instruction{op::Jump{operation.condition, LocalTarget(operation.target)}};
   }
 
-  Instruction Convert(bytecode::op::Call operation) {
+  Instruction Convert(distribution_bytecode::op::Call operation) {
     return Instruction{op::Call{ConvertFunction(operation.target), operation.argument_count}};
   }
 
-  Instruction Convert(bytecode::op::Closure operation) {
+  Instruction Convert(distribution_bytecode::op::Closure operation) {
     return Instruction{op::Closure{ConvertFunction(operation.target), std::move(operation.captures)}};
   }
 
@@ -94,7 +94,7 @@ void ResolveExports(Module& module, const BytecodeModule& raw) {
     if (const auto* slot = std::get_if<GlobalSlot>(&symbol.target)) {
       entry.target = *slot;
     } else {
-      const auto offset = std::get<bytecode::CodeOffset>(symbol.target).byte_offset;
+      const auto offset = std::get<distribution_bytecode::CodeOffset>(symbol.target).byte_offset;
       const auto it = module.code.FindByOffset(offset);
       if (it == module.code.end()) {
         throw std::runtime_error(

@@ -3,8 +3,11 @@ project(bytecode-dumper LANGUAGES CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if(NOT TARGET lama-bytecode)
-    add_subdirectory(../lama-virtual-machine/bytecode lama-bytecode)
+if(NOT TARGET lama-distribution-bytecode)
+    add_subdirectory(../lama-virtual-machine/distribution-bytecode lama-distribution-bytecode)
+endif()
+if(NOT TARGET lama-bytecode-loader)
+    add_subdirectory(../lama-virtual-machine/bytecode-loader lama-bytecode-loader)
 endif()
 
 add_library(lama-bytecode-dumper STATIC
@@ -20,7 +23,7 @@ add_library(lama-bytecode-dumper STATIC
     include/dumper/module.hpp
 )
 target_include_directories(lama-bytecode-dumper PUBLIC include)
-target_link_libraries(lama-bytecode-dumper PUBLIC lama-bytecode)
+target_link_libraries(lama-bytecode-dumper PUBLIC lama-bytecode-loader)
 
 add_executable(bytecode-dumper main.cpp)
 target_link_libraries(bytecode-dumper PRIVATE lama-bytecode-dumper)

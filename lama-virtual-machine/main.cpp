@@ -1,7 +1,7 @@
 #include <exception>
 #include <iostream>
 
-#include "bytecode/bytecode_module.hpp"
+#include "bytecode_loader/bytecode_module.hpp"
 
 int main(int argc, char* argv[]) {
   if (argc != 2) {

@@ -7,7 +7,7 @@
 #include <variant>
 #include <vector>
 
-#include "bytecode/bytecode_module.hpp"
+#include "bytecode_loader/bytecode_module.hpp"
 #include "dumper/instruction_sequence.hpp"
 
 namespace lama::dumper {
@@ -21,7 +21,7 @@ struct Module {
 
   std::int32_t version{};
   std::uint32_t globals_count{};
-  bytecode::StringTable strings;
+  bytecode_loader::StringTable strings;
   std::vector<std::string> imports;
   std::vector<PublicSymbol> public_symbols;
   InstructionSequence code;
@@ -31,7 +31,7 @@ struct Module {
 };
 
 /**
- * @brief Builds the indexed listing using @ref lama::bytecode::DecodeInstruction.
+ * @brief Builds the indexed listing using @ref lama::distribution_bytecode::DecodeInstruction.
  * @throws std::runtime_error On malformed instructions, missing/followed EOF or a target
  * that does not point to an instruction boundary.
  */
