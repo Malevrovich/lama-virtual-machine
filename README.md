@@ -16,7 +16,7 @@ Linux x86_64, Clang 18, C++20, CMake 3.26+.
 | `make tooling` | Обновить `compile_commands.json` для Lama и обоих CMake-проектов |
 | `make bytecode-dumper` | Собрать [дампер](bytecode-dumper/README.md) |
 | `make lama-virtual-machine` | Собрать каркас интерпретатора в `build/clang18/lama-virtual-machine/` |
-| `make test` | Собрать ВМ и дампер, проверить реестр исполнения, файловый формат, корпус и листинги |
+| `make test` | Собрать ВМ и дампер, запустить тесты |
 | `make update-goldens` | Принять изменения эталонов дампера из последнего прогона через `dune promote` |
 
 Для другого каталога сборки используйте `make test BUILD_DIR=out`. Для Release
