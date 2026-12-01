@@ -61,6 +61,14 @@ class CodeStore {
   const FunctionCode& GetFunctionCode(CodeIndex entry) const;
 
   /**
+   * @brief Resolves a raw execution cursor to the nearest preceding instruction's source position.
+   * @throws std::out_of_range For an unknown entry or a cursor outside [entry, entry + byte_size].
+   * At entry, uses the first instruction. At a later instruction's start, uses the preceding one.
+   * The end cursor belongs to this version even if another version starts at that same index.
+   */
+  std::optional<SourcePosition> GetSourcePositionBefore(CodeIndex entry, CodeIndex cursor) const;
+
+  /**
    * @brief Maps an absolute instruction start in any placed version to distribution bytecode.
    * @returns An owned @ref lama::execution::SourcePosition, or nullopt for a synthetic instruction.
    * @throws std::out_of_range If instruction_ip is not the start of a placed instruction.

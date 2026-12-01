@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "execution/identifiers.hpp"
@@ -22,7 +24,7 @@ class OperationRegistry {
   /**
    * @brief Owns desc and returns a fresh @ref lama::execution::OpId.
    * @throws std::invalid_argument For an empty mnemonic, null handler or inconsistent metadata.
-   * @throws std::length_error If the next operation number cannot fit in u32.
+   * @throws std::length_error If the next ID would exceed @ref lama::execution::kMaxOpId.
    * A failed registration leaves previous entries and the next ID unchanged.
    */
   OpId Register(OperationDesc desc, OperationHandler handler);
@@ -32,7 +34,12 @@ class OperationRegistry {
    * @throws std::out_of_range With the numeric OpId if it is unknown.
    * The returned pointer remains valid after further registrations.
    */
-  OperationHandler GetHandler(OpId id) const;
+  OperationHandler GetHandler(OpId id) const {
+    if (id.value >= handlers_.size()) [[unlikely]] {
+      throw std::out_of_range("unknown OpId " + std::to_string(id.value));
+    }
+    return GetHandlerUnsafe(id);
+  }
 
   /**
    * @brief Returns a handler without checking the ID, for dispatch of validated code.

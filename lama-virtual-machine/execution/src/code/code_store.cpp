@@ -52,6 +52,14 @@ const FunctionCode& CodeStore::GetFunctionCode(CodeIndex entry) const {
   return *found;
 }
 
+std::optional<SourcePosition> CodeStore::GetSourcePositionBefore(CodeIndex entry, CodeIndex cursor) const {
+  const auto& body = GetFunctionCode(entry);
+  if (cursor < entry || cursor.value - entry.value > body.byte_size) {
+    throw std::out_of_range("cursor is outside the function body");
+  }
+  return body.source_map_.GetSourcePositionBefore(cursor.value - entry.value);
+}
+
 std::optional<SourcePosition> CodeStore::GetSourcePosition(CodeIndex instruction_ip) const {
   const auto next_entry = std::upper_bound(
       entries_.begin(), entries_.end(), instruction_ip,

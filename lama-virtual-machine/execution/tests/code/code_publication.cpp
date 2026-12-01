@@ -64,15 +64,17 @@ TEST(FunctionBody, RejectsInvalidOperands) {
 
 TEST(FunctionBody, EncodesShortAndExtendedOpcodes) {
   OperationRegistry registry;
-  for (std::uint32_t index = 0; index <= 16639; ++index) Register(registry);
+  for (std::uint32_t index = 0; index <= 16638; ++index) Register(registry);
+  EXPECT_THROW(Register(registry), std::length_error);
+  EXPECT_EQ(registry.Size(), 16639);
   FunctionBody body(registry, FunctionId{0});
-  for (const std::uint32_t id : {0, 254, 255, 256, 382, 383, 16638, 16639}) body.Emit(OpId{id});
+  for (const std::uint32_t id : {0, 254, 255, 256, 382, 383, 16638}) body.Emit(OpId{id});
 
   EXPECT_EQ(Bytes(body), (std::vector<std::uint8_t>{0x00, 0xfe, 0xff, 0x00, 0xff, 0x01, 0xff, 0x7f, 0xff, 0x80, 0x01,
-                                                    0xff, 0xff, 0x7f, 0xff, 0x80, 0x80, 0x01}));
+                                                    0xff, 0xff, 0x7f}));
 }
 
-TEST(FunctionBody, EncodesOperandWidthsAndOrder) {
+TEST(FunctionBody, EncodesNativeOperandWidthsAndOrder) {
   OperationRegistry registry;
   const auto operation = Register(registry, {OperandKind::kI8, OperandKind::kI32, OperandKind::kU8, OperandKind::kU32,
                                              OperandKind::kFunctionId, OperandKind::kCodeIndex});
@@ -82,6 +84,7 @@ TEST(FunctionBody, EncodesOperandWidthsAndOrder) {
   body.Emit(operation, -128, -2147483648LL, 255, 0x12345678, FunctionId{0x89abcdef}, start);
   body.Finalize();
 
+  // Independent native byte sample for the project's Linux x86_64 target, including an unaligned i32.
   EXPECT_EQ(Bytes(body), (std::vector<std::uint8_t>{0, 0x80, 0, 0, 0, 0x80, 0xff, 0x78, 0x56, 0x34, 0x12, 0xef, 0xcd,
                                                     0xab, 0x89, 0, 0, 0, 0}));
 }
@@ -199,6 +202,14 @@ TEST(SourcePositions, MapsInstructionOffsetsAndOutlivesTheWorkingBody) {
 
   EXPECT_EQ(store.GetSourcePosition(CodeIndex{1}), source);
   EXPECT_EQ(store.GetSourcePosition(CodeIndex{7}), source);
+  for (const CodeIndex entry : {CodeIndex{1}, CodeIndex{7}}) {
+    for (std::uint32_t offset = 0; offset <= 5; ++offset) {
+      EXPECT_EQ(store.GetSourcePositionBefore(entry, CodeIndex{entry.value + offset}), source);
+    }
+    EXPECT_FALSE(store.GetSourcePositionBefore(entry, CodeIndex{entry.value + 6}));
+    EXPECT_THROW(store.GetSourcePositionBefore(entry, CodeIndex{entry.value - 1}), std::out_of_range);
+    EXPECT_THROW(store.GetSourcePositionBefore(entry, CodeIndex{entry.value + 7}), std::out_of_range);
+  }
   EXPECT_FALSE(store.GetSourcePosition(CodeIndex{6}));
   EXPECT_THROW(store.GetSourcePosition(CodeIndex{2}), std::out_of_range);
   EXPECT_THROW(store.GetSourcePosition(CodeIndex{13}), std::out_of_range);

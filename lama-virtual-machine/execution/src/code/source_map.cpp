@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -22,6 +23,15 @@ const SourceMap::Position* SourceMap::FindPosition(std::uint32_t instruction_off
 
 bool SourceMap::IsInstructionStart(std::uint32_t instruction_offset) const noexcept {
   return FindPosition(instruction_offset) != nullptr;
+}
+
+std::optional<SourcePosition> SourceMap::GetSourcePositionBefore(std::uint32_t cursor_offset) const {
+  const auto next =
+      std::lower_bound(positions_.begin(), positions_.end(), cursor_offset,
+                       [](const Position& position, std::uint32_t offset) { return position.byte_offset < offset; });
+  if (next != positions_.begin()) return std::prev(next)->source;
+  if (next != positions_.end() && next->byte_offset == cursor_offset) return next->source;
+  throw std::out_of_range("no instruction before body cursor " + std::to_string(cursor_offset));
 }
 
 std::optional<SourcePosition> SourceMap::GetSourcePosition(std::uint32_t instruction_offset) const {

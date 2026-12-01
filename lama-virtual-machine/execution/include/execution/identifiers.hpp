@@ -6,6 +6,9 @@
 
 namespace lama::execution {
 
+/// @brief Largest encodable operation ID: EXT carries at most two seven-bit groups.
+inline constexpr std::uint32_t kMaxOpId = 255 + 0x3fff;
+
 /// @brief Operation number in one @ref lama::execution::OperationRegistry, independent of file opcodes.
 struct OpId {
   std::uint32_t value{};

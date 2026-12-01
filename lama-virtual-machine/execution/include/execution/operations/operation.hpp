@@ -16,7 +16,7 @@ class Vm;
  * @brief Internal operand formats in encoded order; unrelated to the distribution format.
  *
  * kFunctionId and kCodeIndex encode the corresponding strong types as u32.
- * kU8/kU32 also serve as frame-slot offsets and counts. Multi-byte operands use little endian.
+ * kU8/kU32 also serve as frame-slot offsets and counts. Multi-byte operands use native byte order.
  */
 enum class OperandKind { kI8, kI32, kU8, kU32, kFunctionId, kCodeIndex };
 
@@ -76,6 +76,8 @@ struct OperationDesc {
  * the format described by @ref lama::execution::OperationDesc and updates VM state.
  * The supplied @ref lama::execution::OpId identifies the operation being executed;
  * a handler that needs its description can look it up on demand.
+ * The handler must consume exactly its declared operands, without reading the next opcode;
+ * trusted internal opcode fetching and unchecked handler dispatch rely on this contract.
  * The handler returns to the dispatch loop, including after calls and returns; it must
  * not recursively execute bytecode. Exceptions propagate to the VM's diagnostic boundary.
  */

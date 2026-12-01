@@ -5,6 +5,9 @@ add_library(lama-execution STATIC
     src/code/instruction_encoding.hpp
     src/code/source_map.cpp
     src/operations/operation_registry.cpp
+    src/operations/operation_validation.hpp
+    src/operations/core_operations.cpp
+    src/vm/vm.cpp
     include/execution/code/code_store.hpp
     include/execution/code/function_body.hpp
     include/execution/code/function_table.hpp
@@ -12,7 +15,11 @@ add_library(lama-execution STATIC
     include/execution/identifiers.hpp
     include/execution/operations/operation.hpp
     include/execution/operations/operation_registry.hpp
+    include/execution/operations/core_operations.hpp
+    include/execution/value.hpp
+    include/execution/vm/vm.hpp
 )
 target_include_directories(lama-execution PUBLIC include)
+target_include_directories(lama-execution PRIVATE src)
 target_link_libraries(lama-execution PRIVATE lama-binary-io)
 target_compile_features(lama-execution PUBLIC cxx_std_20)
