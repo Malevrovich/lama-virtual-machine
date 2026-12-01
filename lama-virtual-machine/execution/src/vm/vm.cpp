@@ -50,8 +50,9 @@ Value Vm::RunModule(FunctionId function) {
     ResetExecution();
     throw std::runtime_error(message);
   } catch (...) {
+    const auto message = DescribeError(function, entry, "unknown exception");
     ResetExecution();
-    throw;
+    throw std::runtime_error(message);
   }
 }
 

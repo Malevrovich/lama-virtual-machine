@@ -157,6 +157,29 @@ TEST_F(VmTest, ReportsOriginalInstructionAndFunctionOnExecutionFailure) {
   ExpectIdle();
 }
 
+void ThrowUnknown(Vm&, OpId) { throw 42; }
+
+TEST_F(VmTest, WrapsNonStandardExceptionsWithSourceContext) {
+  const auto operation = vm.Operations().Register({.mnemonic = "THROW_UNKNOWN"}, ThrowUnknown);
+  auto body = NewBody("broken");
+  body.Emit(core::Begin::id, 0, 0);
+  body.EmitAt(SourcePosition{.module = "module.bc", .byte_offset = 37, .line = 9}, operation);
+  body.Emit(core::Const::id, 0);
+  body.Emit(core::End::id);
+  const auto function = Publish(body);
+  try {
+    vm.RunModule(function);
+    FAIL() << "non-standard exception must be wrapped";
+  } catch (const std::runtime_error& error) {
+    const std::string message = error.what();
+    EXPECT_NE(message.find("FunctionId " + std::to_string(function.value)), std::string::npos);
+    EXPECT_NE(message.find("broken"), std::string::npos);
+    EXPECT_NE(message.find("module.bc byte 37 line 9"), std::string::npos);
+    EXPECT_NE(message.find("unknown exception"), std::string::npos);
+  }
+  ExpectIdle();
+}
+
 TEST_F(VmTest, RecoversInstructionAfterConsumingOperandsAndExtendedOpcodes) {
   while (vm.Operations().Size() < 255) vm.Operations().Register({.mnemonic = "FILLER"}, Ignore);
   const auto extended = vm.Operations().Register(vm.Operations().GetDescription(core::Const::id),
