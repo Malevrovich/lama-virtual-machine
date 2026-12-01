@@ -7,13 +7,11 @@
 
 namespace lama::dumper {
 
-/**
- * @brief Immutable sequence of instructions in bytecode order.
- *
- * Accessors provide read-only access to the entries. Instruction indices
- * refer to this sequence. After inserting, removing or reordering instructions,
- * construct a new sequence with updated byte offsets and target indices.
- */
+/// @brief Immutable sequence of instructions in bytecode order.
+///
+/// Accessors provide read-only access to the entries. Instruction indices
+/// refer to this sequence. After inserting, removing or reordering instructions,
+/// construct a new sequence with updated byte offsets and target indices.
 class InstructionSequence {
  public:
   struct Entry {
@@ -25,20 +23,16 @@ class InstructionSequence {
 
   InstructionSequence() = default;
 
-  /**
-   * @brief Takes ownership of the finalized instruction layout.
-   * @param entries Empty, or instructions at strictly increasing offsets starting at zero, with a single final EOF.
-   * @throws std::invalid_argument If the layout violates these conditions or its byte size cannot fit in std::size_t.
-   */
+  /// @brief Takes ownership of the finalized instruction layout.
+  /// @param entries Empty, or instructions at strictly increasing offsets starting at zero, with a single final EOF.
+  /// @throws std::invalid_argument If the layout violates these conditions or its byte size cannot fit in std::size_t.
   explicit InstructionSequence(std::vector<Entry> entries);
 
   /// @return Size of the code section in bytes, including EOF, or zero for an empty sequence.
   [[nodiscard]] std::size_t ByteSize() const noexcept;
 
-  /**
-   * @brief Finds an instruction by its offset from the start of the code section.
-   * @return An iterator to the instruction starting at that offset, or @ref lama::dumper::InstructionSequence::end().
-   */
+  /// @brief Finds an instruction by its offset from the start of the code section.
+  /// @return An iterator to the instruction starting at that offset, or @ref lama::dumper::InstructionSequence::end().
   [[nodiscard]] const_iterator FindByOffset(std::size_t byte_offset) const;
 
   /// @pre The index belongs to this sequence and is in range.

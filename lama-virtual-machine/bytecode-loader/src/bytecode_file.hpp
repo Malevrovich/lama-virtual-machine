@@ -8,7 +8,7 @@
 
 namespace lama {
 
-/** @brief Sections of a Lama .bc file with string offsets and encoded instructions. */
+/// @brief Sections of a Lama .bc file with string offsets and encoded instructions.
 struct BytecodeFile {
   struct Header {
     std::array<std::byte, 4> magic{};

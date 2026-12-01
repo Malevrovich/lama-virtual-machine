@@ -12,7 +12,7 @@
 
 namespace lama::dumper {
 
-/** @brief Dumper-owned module with local code references resolved to instruction indices. */
+/// @brief Dumper-owned module with local code references resolved to instruction indices.
 struct Module {
   struct PublicSymbol {
     std::string name;
@@ -30,17 +30,13 @@ struct Module {
   void Dump(std::ostream& out) const;
 };
 
-/**
- * @brief Builds the indexed listing using @ref lama::distribution_bytecode::DecodeInstruction.
- * @throws std::runtime_error On malformed instructions, missing/followed EOF or a target
- * that does not point to an instruction boundary.
- */
+/// @brief Builds the indexed listing using @ref lama::distribution_bytecode::DecodeInstruction.
+/// @throws std::runtime_error On malformed instructions, missing/followed EOF or a target
+/// that does not point to an instruction boundary.
 Module DecodeModule(const BytecodeModule& module);
 
-/**
- * @brief Checks the indexed model's function boundaries, slots, targets, captures, strings and exports.
- * @throws std::runtime_error If the module violates a checked bytecode rule.
- */
+/// @brief Checks the indexed model's function boundaries, slots, targets, captures, strings and exports.
+/// @throws std::runtime_error If the module violates a checked bytecode rule.
 void ValidateModule(const Module& module);
 
 /// @brief Reads, decodes and validates a module for dumping.

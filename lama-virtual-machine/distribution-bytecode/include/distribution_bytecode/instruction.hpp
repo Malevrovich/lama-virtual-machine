@@ -14,13 +14,11 @@
 
 namespace lama::distribution_bytecode {
 
-/**
- * @brief Supported file instructions, each identified by its static opcode.
- *
- * Non-static fields are operands in file order. Counts stored as uint32_t use nonnegative
- * int32 encodings. Reference types and capture lists have their own wire encodings.
- * Add a type here to include it in the decoder's opcode table.
- */
+/// @brief Supported file instructions, each identified by its static opcode.
+///
+/// Non-static fields are operands in file order. Counts stored as uint32_t use nonnegative
+/// int32 encodings. Reference types and capture lists have their own wire encodings.
+/// Add a type here to include it in the decoder's opcode table.
 using Operation =
     std::variant<op::Add, op::Sub, op::Mul, op::Div, op::Mod, op::Lt, op::Le, op::Gt, op::Ge, op::Eq, op::Ne, op::And,
                  op::Or, op::Sta, op::Drop, op::Dup, op::Swap, op::Elem, op::Const, op::StringLiteral, op::Sexp,
@@ -40,13 +38,11 @@ constexpr bool ContainsOperation(std::variant<Ops...>*) noexcept {
 
 }  // namespace detail
 
-/**
- * @brief An aggregate file instruction registered in @ref lama::distribution_bytecode::Operation.
- *
- * The type must declare constant-expression opcode and mnemonic metadata with types
- * @ref lama::distribution_bytecode::Opcode and std::string_view. Membership matches
- * the exact type, without removing const or reference qualifiers.
- */
+/// @brief An aggregate file instruction registered in @ref lama::distribution_bytecode::Operation.
+///
+/// The type must declare constant-expression opcode and mnemonic metadata with types
+/// @ref lama::distribution_bytecode::Opcode and std::string_view. Membership matches
+/// the exact type, without removing const or reference qualifiers.
 template <typename T>
 concept InstructionOperation =
     detail::ContainsOperation<T>(static_cast<Operation*>(nullptr)) && std::is_aggregate_v<T> && requires {
@@ -56,12 +52,10 @@ concept InstructionOperation =
       typename std::integral_constant<std::size_t, T::mnemonic.size()>;
     };
 
-/**
- * @brief One decoded file instruction with byte offsets relative to the code section.
- *
- * Local targets remain @ref lama::distribution_bytecode::CodeOffset values. Decoding does not
- * check instruction boundaries or function semantics and does not resolve symbols.
- */
+/// @brief One decoded file instruction with byte offsets relative to the code section.
+///
+/// Local targets remain @ref lama::distribution_bytecode::CodeOffset values. Decoding does not
+/// check instruction boundaries or function semantics and does not resolve symbols.
 struct DecodedInstruction {
   std::size_t byte_offset{};
   std::size_t next_offset{};  ///< First byte after this instruction, including all captures.

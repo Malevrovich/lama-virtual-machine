@@ -55,14 +55,12 @@ consteval OpId FindId(std::tuple<Operations...>*) {
 
 }  // namespace detail
 
-/**
- * @brief Compile-time ID from @ref lama::execution::core::Catalog, identical in every initialized VM.
- *
- * These IDs form the dense prefix [0, kOperationCount). They become usable in an
- * empty registry after @ref lama::execution::RegisterCoreOperations, which is called
- * by @ref lama::execution::Vm at construction. IDs are internal to this build;
- * reordering the catalog does not preserve them across builds or define the file format.
- */
+/// @brief Compile-time ID from @ref lama::execution::core::Catalog, identical in every initialized VM.
+///
+/// These IDs form the dense prefix [0, kOperationCount). They become usable in an
+/// empty registry after @ref lama::execution::RegisterCoreOperations, which is called
+/// by @ref lama::execution::Vm at construction. IDs are internal to this build;
+/// reordering the catalog does not preserve them across builds or define the file format.
 template <typename Operation>
 inline constexpr OpId kId = detail::FindId<Operation>(static_cast<Catalog*>(nullptr));
 
@@ -75,13 +73,11 @@ static_assert(kOperationCount <= kMaxOpId + 1);
 
 }  // namespace core
 
-/**
- * @brief Installs the core catalog through the ordinary dynamic registry API in ID order.
- *
- * Subsequent @ref lama::execution::OperationRegistry::Register calls assign IDs starting at
- * @ref lama::execution::core::kOperationCount. Each registry owns its descriptions.
- * @throws std::logic_error If the registry is not empty; existing entries remain unchanged.
- */
+/// @brief Installs the core catalog through the ordinary dynamic registry API in ID order.
+///
+/// Subsequent @ref lama::execution::OperationRegistry::Register calls assign IDs starting at
+/// @ref lama::execution::core::kOperationCount. Each registry owns its descriptions.
+/// @throws std::logic_error If the registry is not empty; existing entries remain unchanged.
 void RegisterCoreOperations(OperationRegistry& registry);
 
 }  // namespace lama::execution

@@ -11,12 +11,10 @@ namespace lama::dumper {
 
 struct Module;
 
-/**
- * @brief Decoded bytecode operation and its operands (with resolved targets).
- *
- * Local code targets are instruction indices into @ref lama::dumper::Module::code in the owning module.
- * String references are byte offsets into @ref lama::dumper::Module::strings in the same module.
- */
+/// @brief Decoded bytecode operation and its operands (with resolved targets).
+///
+/// Local code targets are instruction indices into @ref lama::dumper::Module::code in the owning module.
+/// String references are byte offsets into @ref lama::dumper::Module::strings in the same module.
 class Instruction {
  public:
   using Operation = detail::InstructionOperations::Variant;
@@ -74,11 +72,9 @@ class Instruction {
   template <typename Visitor>
   decltype(auto) Visit(Visitor&& visitor) const&& = delete;
 
-  /**
-   * @brief Writes the mnemonic and operands of one instruction.
-   * @param out Destination stream. The caller supplies the offset and newline.
-   * @param module Owning module used to resolve strings and code targets.
-   */
+  /// @brief Writes the mnemonic and operands of one instruction.
+  /// @param out Destination stream. The caller supplies the offset and newline.
+  /// @param module Owning module used to resolve strings and code targets.
   void Print(std::ostream& out, const Module& module) const;
 
  private:

@@ -23,23 +23,19 @@ struct Label {
   auto operator<=>(const Label&) const = default;
 };
 
-/**
- * @brief Builds internal instruction bytes, local labels and source mappings for one function.
- *
- * The registry must outlive the body and be the registry used by its executor.
- * Further registrations are allowed. Analysis and decoding are deferred until a pass needs them.
- */
+/// @brief Builds internal instruction bytes, local labels and source mappings for one function.
+///
+/// The registry must outlive the body and be the registry used by its executor.
+/// Further registrations are allowed. Analysis and decoding are deferred until a pass needs them.
 class FunctionBody {
  public:
   FunctionBody(const OperationRegistry& registry, FunctionId owner);
 
-  /**
-   * @brief Immediately encodes an instruction, checking operand count, types and ranges.
-   *
-   * Pass integers, @ref lama::execution::FunctionId or a local @ref lama::execution::Label.
-   * Label fields are resolved by @ref lama::execution::FunctionBody::Finalize before placement.
-   * Failure leaves the body unchanged.
-   */
+  /// @brief Immediately encodes an instruction, checking operand count, types and ranges.
+  ///
+  /// Pass integers, @ref lama::execution::FunctionId or a local @ref lama::execution::Label.
+  /// Label fields are resolved by @ref lama::execution::FunctionBody::Finalize before placement.
+  /// Failure leaves the body unchanged.
   template <typename... Args>
   void Emit(OpId operation, Args... operands);
 
@@ -49,17 +45,13 @@ class FunctionBody {
 
   /// @brief Creates a local label; bind it before placement if an instruction references it.
   Label NewLabel();
-  /**
-   * @brief Binds a label before the next emitted instruction.
-   * A referenced label must ultimately precede an instruction, not remain at the body's end.
-   */
+  /// @brief Binds a label before the next emitted instruction.
+  /// A referenced label must ultimately precede an instruction, not remain at the body's end.
   void Bind(Label label);
 
-  /**
-   * @brief Resolves label fields to body-relative instruction offsets before placement.
-   * All referenced labels must precede an instruction. Failure leaves bytes unchanged.
-   * May be repeated; emitting another instruction requires another finalization.
-   */
+  /// @brief Resolves label fields to body-relative instruction offsets before placement.
+  /// All referenced labels must precede an instruction. Failure leaves bytes unchanged.
+  /// May be repeated; emitting another instruction requires another finalization.
   void Finalize();
 
   FunctionId Owner() const noexcept { return owner_; }
@@ -67,10 +59,8 @@ class FunctionBody {
   /// Views may be invalidated by @ref lama::execution::FunctionBody::Emit.
   std::span<const std::byte> Bytes() const noexcept { return bytes_; }
 
-  /**
-   * @brief Maps an exact body-relative instruction start to distribution bytecode.
-   * @returns An owned @ref lama::execution::SourcePosition, or nullopt for a synthetic instruction.
-   */
+  /// @brief Maps an exact body-relative instruction start to distribution bytecode.
+  /// @returns An owned @ref lama::execution::SourcePosition, or nullopt for a synthetic instruction.
   std::optional<SourcePosition> GetSourcePosition(std::uint32_t instruction_offset) const;
 
  private:

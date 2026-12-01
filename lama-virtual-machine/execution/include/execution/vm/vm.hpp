@@ -22,12 +22,10 @@ struct VmLimits {
   std::size_t activation_stack_capacity;
 };
 
-/**
- * @brief An active bytecode invocation, independent of later publications of the function.
- *
- * Temporary values occupy [sp, base); slots occupy [base, restore_sp).
- * return_ip is absent for the host's root invocation.
- */
+/// @brief An active bytecode invocation, independent of later publications of the function.
+///
+/// Temporary values occupy [sp, base); slots occupy [base, restore_sp).
+/// return_ip is absent for the host's root invocation.
 struct Activation {
   CodeIndex body_entry_ip;
   std::optional<CodeIndex> return_ip;
@@ -35,15 +33,13 @@ struct Activation {
   StackIndex restore_sp;
 };
 
-/**
- * @brief Iterative executor of the internal byte stream, independent of the distribution format.
- *
- * Values grow toward lower addresses from @ref lama::execution::Vm::StackOrigin; globals follow that origin.
- * Storage includes one reserved word below the usable stack for future GC publication.
- * Ordinary instruction execution neither allocates temporary containers nor grows the stacks.
- * The VM currently supports root execution; bytecode and native calls are subsequent stages.
- * A VM is neither copied nor moved; body builders refer to its operation registry.
- */
+/// @brief Iterative executor of the internal byte stream, independent of the distribution format.
+///
+/// Values grow toward lower addresses from @ref lama::execution::Vm::StackOrigin; globals follow that origin.
+/// Storage includes one reserved word below the usable stack for future GC publication.
+/// Ordinary instruction execution neither allocates temporary containers nor grows the stacks.
+/// The VM currently supports root execution; bytecode and native calls are subsequent stages.
+/// A VM is neither copied nor moved; body builders refer to its operation registry.
 class Vm {
  public:
   /// @brief Allocates storage and installs the catalog through @ref lama::execution::RegisterCoreOperations.
@@ -61,21 +57,19 @@ class Vm {
   CodeStore& Code() noexcept { return code_; }
   const CodeStore& Code() const noexcept { return code_; }
 
-  /**
-   * @brief Executes a published function as a module entry, returning its tagged result.
-   *
-   * The host supplies no arguments, even if BEGIN declares them. This entry path does
-   * not establish the arity rules for future ordinary calls. Entry must start with BEGIN.
-   * The body must be built by @ref lama::execution::FunctionBody and end with a separate
-   * @ref lama::execution::core::End instruction. Its boundary is checked before execution.
-   * Opcode fetching and handler dispatch trust the builder and decoder, without repeated
-   * bounds or ID checks. Handlers must consume exactly their declared operands.
-   * On success or execution failure, frames are cleared and sp is restored to the origin.
-   * @throws std::logic_error For a recursive host entry or an unpublished function.
-   * @throws std::out_of_range For an unknown function.
-   * @throws std::length_error If there is no room for the root frame.
-   * @throws std::runtime_error With the function, raw IP and nearest preceding source position on execution errors.
-   */
+  /// @brief Executes a published function as a module entry, returning its tagged result.
+  ///
+  /// The host supplies no arguments, even if BEGIN declares them. This entry path does
+  /// not establish the arity rules for future ordinary calls. Entry must start with BEGIN.
+  /// The body must be built by @ref lama::execution::FunctionBody and end with a separate
+  /// @ref lama::execution::core::End instruction. Its boundary is checked before execution.
+  /// Opcode fetching and handler dispatch trust the builder and decoder, without repeated
+  /// bounds or ID checks. Handlers must consume exactly their declared operands.
+  /// On success or execution failure, frames are cleared and sp is restored to the origin.
+  /// @throws std::logic_error For a recursive host entry or an unpublished function.
+  /// @throws std::out_of_range For an unknown function.
+  /// @throws std::length_error If there is no room for the root frame.
+  /// @throws std::runtime_error With the function, raw IP and nearest preceding source position on execution errors.
   Value RunModule(FunctionId entry);
 
   /// @brief Reads an internal operand and advances IP, bounded by the current code version.
