@@ -139,69 +139,6 @@ TEST_F(VmTest, RejectsPoppingLocalsAndIncorrectEndDepth) {
   }
 }
 
-void ReadPastBody(Vm& vm, OpId) { vm.TakeI32(); }
-
-TEST_F(VmTest, ChecksOperandsAndRejectsMissingEndBeforeTheNeighbourBody) {
-  const auto overread = vm.Operations().Register({.mnemonic = "OVERREAD"}, ReadPastBody);
-  auto operand = NewBody();
-  operand.Emit(core::kBegin, 0, 0);
-  operand.Emit(overread);
-  operand.Emit(core::kEnd);
-  const auto operand_function = Publish(operand);
-
-  auto fallthrough = NewBody("fallthrough");
-  fallthrough.Emit(core::kBegin, 0, 0);
-  fallthrough.Emit(core::kConst, 1);
-  const auto fallthrough_function = Publish(fallthrough);
-
-  auto neighbour = NewBody("neighbour");
-  neighbour.EmitAt(SourcePosition{.module = "neighbour.bc", .byte_offset = 100}, core::kBegin, 0, 0);
-  neighbour.Emit(core::kConst, 2);
-  neighbour.Emit(core::kEnd);
-  Publish(neighbour);
-
-  EXPECT_THROW(vm.RunModule(operand_function), std::runtime_error);
-  ExpectIdle();
-  try {
-    vm.RunModule(fallthrough_function);
-    FAIL() << "fallthrough must fail at the active body's end";
-  } catch (const std::runtime_error& error) {
-    const std::string message = error.what();
-    EXPECT_NE(message.find("fallthrough"), std::string::npos);
-    EXPECT_EQ(message.find("neighbour.bc"), std::string::npos);
-    EXPECT_NE(message.find("must end with a separate END instruction"), std::string::npos);
-  }
-  ExpectIdle();
-}
-
-TEST_F(VmTest, RequiresEndAtAnInstructionBoundaryBeforeExecution) {
-  while (vm.Operations().Size() <= 255 + core::kEnd.value) {
-    vm.Operations().Register({.mnemonic = "FILLER"}, Ignore);
-  }
-  for (const auto tail : {0, 1, 2}) {
-    auto body = NewBody();
-    body.Emit(core::kBegin, 0, 0);
-    if (tail == 0) {
-      body.Emit(core::kConst, 42);
-    } else if (tail == 1) {
-      // On Linux x86_64 the last byte of the native i32 operand is its high byte.
-      body.Emit(core::kConst, core::kEnd.value << 24);
-    } else {
-      // The final byte equals END, but belongs to an extended opcode.
-      body.Emit(OpId{255 + core::kEnd.value});
-    }
-    body.Finalize();
-    vm.Functions().Publish(body.Owner(), vm.Code(), vm.Code().Append(body));
-    try {
-      vm.RunModule(body.Owner());
-      FAIL() << "an END instruction is required before execution";
-    } catch (const std::runtime_error& error) {
-      EXPECT_NE(std::string(error.what()).find("must end with a separate END instruction"), std::string::npos);
-    }
-    ExpectIdle();
-  }
-}
-
 TEST_F(VmTest, ReportsOriginalInstructionAndFunctionOnExecutionFailure) {
   auto body = NewBody("broken");
   body.Emit(core::kBegin, 0, 0);
@@ -245,22 +182,6 @@ TEST_F(VmTest, RecoversInstructionAfterConsumingOperandsAndExtendedOpcodes) {
     }
     ExpectIdle();
   }
-}
-
-TEST_F(VmTest, RejectsMissingAndRepeatedBegin) {
-  auto missing = NewBody();
-  missing.Emit(core::kConst, 1);
-  missing.Emit(core::kEnd);
-  EXPECT_THROW(vm.RunModule(Publish(missing)), std::runtime_error);
-  ExpectIdle();
-
-  auto repeated = NewBody();
-  repeated.Emit(core::kBegin, 0, 0);
-  repeated.Emit(core::kBegin, 0, 1);
-  repeated.Emit(core::kConst, 1);
-  repeated.Emit(core::kEnd);
-  EXPECT_THROW(vm.RunModule(Publish(repeated)), std::runtime_error);
-  ExpectIdle();
 }
 
 TEST_F(VmTest, RejectsUnknownAndUnpublishedEntriesBeforeExecution) {

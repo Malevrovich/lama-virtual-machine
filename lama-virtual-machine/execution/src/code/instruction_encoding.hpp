@@ -48,7 +48,7 @@ inline void WriteOpcode(std::span<std::byte> code, std::size_t& cursor, OpId ope
 }
 
 // The VM supplies an unchecked reader: FunctionBody emits complete instructions, handlers consume
-// exactly their operands, and RunModule verifies a final END before execution.
+// exactly their operands, and CodeStore::Append verifies the function before placement.
 // Other callers can supply a checked reader. EXT is limited to two explicitly decoded groups.
 template <typename TakeByte>
 inline OpId DecodeOpcode(TakeByte take_byte) {
@@ -66,7 +66,6 @@ inline OpId DecodeOpcode(TakeByte take_byte) {
   return OpId{255 + ((low & 0x7f) | (high << 7))};
 }
 
-// Independent buffers need bounds and range checks before being trusted by the VM.
 inline OpId ReadOpcode(std::span<const std::byte> code, std::size_t& cursor) {
   return DecodeOpcode([&]() {
     if (cursor >= code.size()) [[unlikely]] {

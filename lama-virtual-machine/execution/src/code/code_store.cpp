@@ -3,10 +3,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
+
+#include "execution/verification/function_verifier.hpp"
 
 namespace lama::execution {
 
@@ -33,6 +34,7 @@ void CodeStore::CheckAppend(const FunctionBody& body) const {
 
 CodeIndex CodeStore::Append(const FunctionBody& body) {
   CheckAppend(body);
+  VerifyFunctionBody(body.Bytes(), body.registry_, body.Owner());
   const CodeIndex entry{static_cast<std::uint32_t>(size_)};
 
   // All allocations and checks finish before the non-throwing copy and relocation.
@@ -58,17 +60,6 @@ std::optional<SourcePosition> CodeStore::GetSourcePositionBefore(CodeIndex entry
     throw std::out_of_range("cursor is outside the function body");
   }
   return body.source_map_.GetSourcePositionBefore(cursor.value - entry.value);
-}
-
-std::optional<SourcePosition> CodeStore::GetSourcePosition(CodeIndex instruction_ip) const {
-  const auto next_entry = std::upper_bound(
-      entries_.begin(), entries_.end(), instruction_ip,
-      [](CodeIndex value, const FunctionCode& function_code) { return value < function_code.entry_ip; });
-  if (next_entry != entries_.begin()) {
-    const auto& function_code = *std::prev(next_entry);
-    return function_code.source_map_.GetSourcePosition(instruction_ip.value - function_code.entry_ip.value);
-  }
-  throw std::out_of_range("no instruction at CodeIndex " + std::to_string(instruction_ip.value));
 }
 
 }  // namespace lama::execution

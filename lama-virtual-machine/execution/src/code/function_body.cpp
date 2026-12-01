@@ -67,10 +67,6 @@ void FunctionBody::Finalize() {
   finalized_ = true;
 }
 
-std::optional<SourcePosition> FunctionBody::GetSourcePosition(std::uint32_t instruction_offset) const {
-  return source_map_.GetSourcePosition(instruction_offset);
-}
-
 const OperationDesc& FunctionBody::CheckOperation(OpId operation, std::size_t operand_count) const {
   const auto& desc = registry_.GetDescription(operation);
 

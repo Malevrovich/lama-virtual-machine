@@ -8,6 +8,7 @@ add_library(lama-execution STATIC
     src/operations/operation_validation.hpp
     src/operations/core_operations.cpp
     src/vm/vm.cpp
+    src/verification/function_verifier.cpp
     include/execution/code/code_store.hpp
     include/execution/code/function_body.hpp
     include/execution/code/function_table.hpp
@@ -18,6 +19,7 @@ add_library(lama-execution STATIC
     include/execution/operations/core_operations.hpp
     include/execution/value.hpp
     include/execution/vm/vm.hpp
+    include/execution/verification/function_verifier.hpp
 )
 target_include_directories(lama-execution PUBLIC include)
 target_include_directories(lama-execution PRIVATE src)

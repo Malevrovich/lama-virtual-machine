@@ -15,9 +15,6 @@ struct FunctionEntry {
 };
 
 /// @brief Stable function IDs and the currently published bytecode entries of one VM.
-///
-/// The caller uses the same @ref lama::execution::CodeStore for publication and execution.
-/// Native adapters/signatures are added with native calls, on substage 2.4.
 class FunctionTable {
  public:
   /// @brief Registers an unpublished function; names need not be unique.

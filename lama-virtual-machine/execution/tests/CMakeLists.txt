@@ -3,6 +3,7 @@ add_executable(execution-unit-tests
     operations/core_operations.cpp
     code/code_publication.cpp
     code/instruction_encoding.cpp
+    verification/function_verifier.cpp
     value.cpp
     vm/vm.cpp
 )

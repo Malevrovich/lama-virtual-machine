@@ -17,7 +17,7 @@ namespace lama::execution {
 
 class OperationRegistry;
 
-/// @brief Label local to one @ref lama::execution::FunctionBody; do not mix labels from different bodies.
+/// @brief Label local to one @ref lama::execution::FunctionBody.
 struct Label {
   std::uint32_t value{};
   auto operator<=>(const Label&) const = default;
@@ -26,14 +26,13 @@ struct Label {
 /// @brief Builds internal instruction bytes, local labels and source mappings for one function.
 ///
 /// The registry must outlive the body and be the registry used by its executor.
-/// Further registrations are allowed. Analysis and decoding are deferred until a pass needs them.
+/// Further registrations are allowed.
 class FunctionBody {
  public:
   FunctionBody(const OperationRegistry& registry, FunctionId owner);
 
   /// @brief Immediately encodes an instruction, checking operand count, types and ranges.
   ///
-  /// Pass integers, @ref lama::execution::FunctionId or a local @ref lama::execution::Label.
   /// Label fields are resolved by @ref lama::execution::FunctionBody::Finalize before placement.
   /// Failure leaves the body unchanged.
   template <typename... Args>
@@ -43,10 +42,9 @@ class FunctionBody {
   template <typename... Args>
   void EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands);
 
-  /// @brief Creates a local label; bind it before placement if an instruction references it.
+  /// @brief Creates a local label.
   Label NewLabel();
   /// @brief Binds a label before the next emitted instruction.
-  /// A referenced label must ultimately precede an instruction, not remain at the body's end.
   void Bind(Label label);
 
   /// @brief Resolves label fields to body-relative instruction offsets before placement.
@@ -58,10 +56,6 @@ class FunctionBody {
   /// @brief Instruction bytes, with body-relative targets after @ref lama::execution::FunctionBody::Finalize.
   /// Views may be invalidated by @ref lama::execution::FunctionBody::Emit.
   std::span<const std::byte> Bytes() const noexcept { return bytes_; }
-
-  /// @brief Maps an exact body-relative instruction start to distribution bytecode.
-  /// @returns An owned @ref lama::execution::SourcePosition, or nullopt for a synthetic instruction.
-  std::optional<SourcePosition> GetSourcePosition(std::uint32_t instruction_offset) const;
 
  private:
   friend class CodeStore;

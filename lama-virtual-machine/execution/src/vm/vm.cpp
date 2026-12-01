@@ -36,73 +36,32 @@ Vm::Vm(VmLimits limits, std::uint32_t global_count)
 Value Vm::RunModule(FunctionId function) {
   if (!frames_.empty()) throw std::logic_error("VM is already running");
   const auto entry = functions_.GetEntry(function);
-  const auto& body = code_.GetFunctionCode(entry);
   if (frame_capacity_ == 0) throw std::length_error("activation stack exhausted");
 
-  body_end_ = CodeIndex{entry.value + body.byte_size};
   ip_ = entry;
   frames_.push_back({.body_entry_ip = entry, .return_ip = std::nullopt, .base = origin_, .restore_sp = origin_});
 
-  // Error formatting can inspect live frames and values; reset only when leaving RunModule.
-  struct ResetOnExit {
-    Vm& vm;
-    ~ResetOnExit() { vm.ResetExecution(); }
-  } reset_on_exit{*this};
-
   try {
-    CheckTermination(body);
-    EnterFunction();
     while (!frames_.empty()) {
       const auto operation = TakeOpcode();
       operations_.GetHandlerUnsafe(operation)(*this, operation);
     }
     return result_;
   } catch (const std::exception& error) {
-    throw std::runtime_error(DescribeError(function, entry, error.what()));
+    const auto message = DescribeError(function, entry, error.what());
+    ResetExecution();
+    throw std::runtime_error(message);
+  } catch (...) {
+    ResetExecution();
+    throw;
   }
 }
 
-void Vm::EnterFunction() {
-  const auto operation = TakeOpcode();
-  if (operation != core::kBegin) throw std::runtime_error("function entry must start with BEGIN");
-  operations_.GetHandlerUnsafe(operation)(*this, operation);
-}
-
-void Vm::CheckTermination(const FunctionCode& body) const {
-  const auto end_size = detail::OpcodeSize(core::kEnd);
-  if (body.byte_size >= end_size) {
-    const CodeIndex end_ip{static_cast<std::uint32_t>(body_end_.value - end_size)};
-    try {
-      // The final bytes must start an instruction, not be an operand or an EXT suffix.
-      code_.GetSourcePosition(end_ip);
-      std::size_t cursor = end_ip.value;
-      if (detail::ReadOpcode(code_.Bytes().first(body_end_.value), cursor) == core::kEnd && cursor == body_end_.value) {
-        return;
-      }
-    } catch (const std::out_of_range&) {
-      // Report a missing END instruction below, including for an invalid instruction boundary.
-    }
-  }
-  throw std::runtime_error("function body must end with a separate END instruction");
-}
-
-const Activation& Vm::CurrentFrame() const {
-  if (frames_.empty()) throw std::logic_error("VM has no active frame");
-  return frames_.back();
-}
-
-std::span<const std::byte> Vm::RemainingCode() const {
-  const auto& frame = CurrentFrame();
-  if (ip_ < frame.body_entry_ip || ip_ > body_end_) throw std::out_of_range("IP is outside the current function body");
-  return code_.Bytes().subspan(ip_.value, body_end_.value - ip_.value);
-}
-
-std::span<const std::byte> Vm::TakeBytes(std::size_t count) {
-  const auto remaining = RemainingCode();
-  if (count > remaining.size()) throw std::out_of_range("operand extends past the current function body");
-  const auto bytes = remaining.first(count);
-  ip_.value += static_cast<std::uint32_t>(count);
-  return bytes;
+template <typename T>
+T Vm::TakeNative() {
+  const auto value = binary_io::ReadNativeUnsafe<T>(code_.Bytes().data() + ip_.value);
+  ip_.value += sizeof(T);
+  return value;
 }
 
 OpId Vm::TakeOpcode() {
@@ -110,30 +69,25 @@ OpId Vm::TakeOpcode() {
   return detail::DecodeOpcode([&]() { return std::to_integer<std::uint32_t>(code[ip_.value++]); });
 }
 
-std::uint8_t Vm::TakeU8() { return binary_io::ReadNative<std::uint8_t>(TakeBytes(1)); }
+std::uint8_t Vm::TakeU8() { return TakeNative<std::uint8_t>(); }
 
-std::int8_t Vm::TakeI8() { return binary_io::ReadNative<std::int8_t>(TakeBytes(1)); }
+std::int8_t Vm::TakeI8() { return TakeNative<std::int8_t>(); }
 
-std::int32_t Vm::TakeI32() { return binary_io::ReadNative<std::int32_t>(TakeBytes(4)); }
+std::int32_t Vm::TakeI32() { return TakeNative<std::int32_t>(); }
 
-std::uint32_t Vm::TakeU32() { return binary_io::ReadNative<std::uint32_t>(TakeBytes(4)); }
+std::uint32_t Vm::TakeU32() { return TakeNative<std::uint32_t>(); }
 
 void Vm::Push(Value value) {
-  CurrentFrame();
   if (sp_.value == 1) throw std::length_error("value stack exhausted");
   words_[--sp_.value] = value;
 }
 
 Value Vm::Pop() {
-  if (sp_ == CurrentFrame().base) throw std::out_of_range("temporary value stack is empty");
+  if (sp_ == frames_.back().base) throw std::out_of_range("temporary value stack is empty");
   return words_[sp_.value++];
 }
 
 void Vm::Begin(std::uint32_t local_count) {
-  const auto& frame = CurrentFrame();
-  const auto entry_operands_end =
-      frame.body_entry_ip.value + detail::OpcodeSize(core::kBegin) + 2 * sizeof(std::uint32_t);
-  if (ip_.value != entry_operands_end) throw std::runtime_error("BEGIN is only valid at function entry");
   if (local_count > sp_.value - 1) throw std::length_error("value stack exhausted by local slots");
   const auto base = sp_.value - local_count;
   std::fill(words_.begin() + base, words_.begin() + sp_.value, BoxInteger(0));
@@ -142,7 +96,7 @@ void Vm::Begin(std::uint32_t local_count) {
 }
 
 void Vm::Return() {
-  const auto& frame = CurrentFrame();
+  const auto& frame = frames_.back();
   if (frame.base.value - sp_.value != 1) throw std::runtime_error("END requires exactly one temporary result");
   result_ = Pop();
   sp_ = frame.restore_sp;
@@ -154,7 +108,6 @@ std::string Vm::DescribeError(FunctionId function, CodeIndex entry, const char* 
   try {
     source = code_.GetSourcePositionBefore(entry, ip_);
   } catch (const std::out_of_range&) {
-    // Keep the function and raw cursor if a source position cannot be recovered.
   }
   std::string location = "FunctionId " + std::to_string(function.value) + " (" + functions_.Get(function).name +
                          "), IP " + std::to_string(ip_.value);
