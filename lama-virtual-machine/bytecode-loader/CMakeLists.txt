@@ -9,5 +9,5 @@ add_library(lama-bytecode-loader STATIC
     include/bytecode_loader/string_table.hpp
 )
 target_include_directories(lama-bytecode-loader PUBLIC include)
-target_link_libraries(lama-bytecode-loader PUBLIC lama-distribution-bytecode)
+target_link_libraries(lama-bytecode-loader PUBLIC lama-distribution-bytecode PRIVATE lama-binary-io)
 target_compile_features(lama-bytecode-loader PUBLIC cxx_std_20)

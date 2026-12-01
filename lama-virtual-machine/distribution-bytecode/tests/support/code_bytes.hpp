@@ -5,6 +5,7 @@
 #include <span>
 #include <vector>
 
+#include "binary_io/bytes.hpp"
 #include "distribution_bytecode/opcode.hpp"
 #include "distribution_bytecode/operands.hpp"
 
@@ -19,11 +20,9 @@ class CodeBytes {
   void Byte(std::uint8_t value) { bytes_.push_back(static_cast<std::byte>(value)); }
 
   void Int32(std::int32_t value) {
-    auto bits = static_cast<std::uint32_t>(value);
-    for (unsigned i = 0; i < 4; ++i) {
-      Byte(static_cast<std::uint8_t>(bits & 0xffu));
-      bits >>= 8;
-    }
+    const auto offset = bytes_.size();
+    bytes_.resize(offset + sizeof(value));
+    binary_io::WriteLittleEndian(std::span(bytes_).subspan(offset), value);
   }
 
   [[nodiscard]] std::span<const std::byte> View() const noexcept { return bytes_; }

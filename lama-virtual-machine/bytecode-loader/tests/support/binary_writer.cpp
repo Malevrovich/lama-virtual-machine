@@ -1,9 +1,10 @@
 #include "binary_writer.hpp"
 
 #include <array>
-#include <bit>
 #include <format>
 #include <stdexcept>
+
+#include "binary_io/bytes.hpp"
 
 namespace lama::bytecode_loader {
 
@@ -17,17 +18,14 @@ void BinaryWriter::WriteBytes(std::span<const std::byte> bytes, std::string_view
 }
 
 void BinaryWriter::WriteUint8(std::uint8_t value, std::string_view field) {
-  const std::byte byte{value};
+  std::byte byte;
+  binary_io::WriteNative(std::span{&byte, 1}, value);
   WriteBytes(std::span{&byte, 1}, field);
 }
 
 void BinaryWriter::WriteInt32LE(std::int32_t value, std::string_view field) {
   std::array<std::byte, 4> bytes;
-  auto bits = std::bit_cast<std::uint32_t>(value);
-  for (std::byte& byte : bytes) {
-    byte = static_cast<std::byte>(bits & 0xffu);
-    bits >>= 8;
-  }
+  binary_io::WriteLittleEndian(bytes, value);
   WriteBytes(bytes, field);
 }
 

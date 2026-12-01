@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include "binary_io/bytes.hpp"
 #include "bytecode_file.hpp"
 #include "bytecode_file_writer.hpp"
 #include "bytecode_loader/bytecode_module.hpp"
@@ -73,10 +75,11 @@ class BytecodeFileTest : public testing::Test {
   }
 
   void WriteInt32(std::size_t offset, std::int32_t value) {
-    const auto bits = static_cast<std::uint32_t>(value);
-    for (std::size_t i = 0; i < sizeof(bits); ++i) {
-      file.code.at(offset + i) = static_cast<std::byte>((bits >> (8 * i)) & 0xff);
+    if (offset > file.code.size() || sizeof(value) > file.code.size() - offset) {
+      throw std::out_of_range("int32 patch outside code section");
     }
+
+    binary_io::WriteLittleEndian(std::span(file.code).subspan(offset), value);
   }
 
   void ExpectRejected(std::string_view reason, std::optional<std::size_t> truncate_to = {}) {

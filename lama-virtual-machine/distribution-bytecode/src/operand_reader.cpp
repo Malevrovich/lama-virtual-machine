@@ -1,7 +1,5 @@
 #include "operand_reader.hpp"
 
-#include <array>
-#include <bit>
 #include <format>
 #include <stdexcept>
 #include <variant>
@@ -19,15 +17,16 @@ std::size_t OperandReader::Position() const noexcept { return position_; }
   throw std::runtime_error(std::format("code at 0x{:08x}: {}", start_, reason));
 }
 
+std::span<const std::byte> OperandReader::TakeBytes(std::size_t count) {
+  if (count > code_.size() - position_) Fail("truncated operand");
+
+  const auto bytes = code_.subspan(position_, count);
+  position_ += count;
+  return bytes;
+}
+
 std::int32_t OperandReader::ReadInt() {
-  const auto bytes = ReadTrivial<std::array<std::uint8_t, 4>>();
-  if constexpr (std::endian::native == std::endian::little) {
-    return std::bit_cast<std::int32_t>(bytes);
-  } else {
-    const auto bits = static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8) |
-                      (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[3]) << 24);
-    return std::bit_cast<std::int32_t>(bits);
-  }
+  return binary_io::ReadLittleEndian<std::int32_t>(TakeBytes(sizeof(std::int32_t)));
 }
 
 std::uint32_t OperandReader::ReadCount(std::string_view field) {

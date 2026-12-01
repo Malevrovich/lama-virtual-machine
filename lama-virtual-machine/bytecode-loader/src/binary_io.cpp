@@ -1,9 +1,10 @@
 #include "binary_io.hpp"
 
 #include <array>
-#include <bit>
 #include <format>
 #include <stdexcept>
+
+#include "binary_io/bytes.hpp"
 
 namespace lama::bytecode_loader {
 
@@ -28,18 +29,14 @@ void BinaryReader::ReadBytes(std::span<std::byte> bytes, std::string_view field)
 std::uint8_t BinaryReader::ReadUint8(std::string_view field) {
   std::byte byte;
   ReadBytes(std::span{&byte, 1}, field);
-  return std::to_integer<std::uint8_t>(byte);
+  return binary_io::ReadNative<std::uint8_t>(std::span{&byte, 1});
 }
 
 std::int32_t BinaryReader::ReadInt32LE(std::string_view field) {
   std::array<std::byte, 4> bytes;
   ReadBytes(bytes, field);
 
-  std::uint32_t bits = 0;
-  for (auto it = bytes.rbegin(); it != bytes.rend(); ++it) {
-    bits = (bits << 8) | std::to_integer<std::uint32_t>(*it);
-  }
-  return std::bit_cast<std::int32_t>(bits);
+  return binary_io::ReadLittleEndian<std::int32_t>(bytes);
 }
 
 }  // namespace lama::bytecode_loader

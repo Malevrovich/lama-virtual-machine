@@ -1,14 +1,12 @@
 #pragma once
 
-#include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <span>
 #include <string_view>
 #include <type_traits>
 
+#include "binary_io/bytes.hpp"
 #include "distribution_bytecode/operands.hpp"
 
 namespace lama::distribution_bytecode::detail {
@@ -25,11 +23,7 @@ class OperandReader {
   template <typename T>
     requires std::is_trivially_copyable_v<T>
   T ReadTrivial() {
-    if (sizeof(T) > code_.size() - position_) Fail("truncated operand");
-    std::array<std::byte, sizeof(T)> bytes;
-    std::memcpy(bytes.data(), code_.data() + position_, sizeof(T));
-    position_ += sizeof(T);
-    return std::bit_cast<T>(bytes);
+    return binary_io::ReadNative<T>(TakeBytes(sizeof(T)));
   }
 
   template <typename T>
@@ -57,6 +51,8 @@ class OperandReader {
   }
 
  private:
+  std::span<const std::byte> TakeBytes(std::size_t count);
+
   std::int32_t ReadInt();
 
   std::uint32_t ReadCount(std::string_view field);

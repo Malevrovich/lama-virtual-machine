@@ -1,3 +1,7 @@
+if(NOT TARGET lama-binary-io)
+    add_subdirectory(../binary-io lama-binary-io)
+endif()
+
 include(FetchContent)
 FetchContent_Declare(boost_pfr
     URL https://codeload.github.com/boostorg/pfr/tar.gz/refs/tags/boost-1.87.0
@@ -23,5 +27,5 @@ add_library(lama-distribution-bytecode STATIC
     include/distribution_bytecode/instructions/variables.hpp
 )
 target_include_directories(lama-distribution-bytecode PUBLIC include)
-target_link_libraries(lama-distribution-bytecode PRIVATE lama-boost-pfr)
+target_link_libraries(lama-distribution-bytecode PRIVATE lama-boost-pfr lama-binary-io)
 target_compile_features(lama-distribution-bytecode PUBLIC cxx_std_20)
