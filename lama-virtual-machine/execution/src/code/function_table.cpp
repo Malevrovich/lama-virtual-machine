@@ -30,7 +30,7 @@ const FunctionEntry& FunctionTable::Get(FunctionId function) const {
   if (function.value >= functions_.size()) {
     throw std::out_of_range("unknown FunctionId " + std::to_string(function.value));
   }
-  return functions_[function.value];
+  return GetUnsafe(function);
 }
 
 CodeIndex FunctionTable::GetEntry(FunctionId function) const {

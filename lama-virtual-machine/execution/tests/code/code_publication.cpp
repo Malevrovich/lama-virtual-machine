@@ -248,6 +248,8 @@ TEST(FunctionTable, PublishesReadyCodeAndReplacesTheEntry) {
   const auto other = functions.Register();
   EXPECT_TRUE(functions.Get(function).name.empty());
   EXPECT_TRUE(functions.Get(other).name.empty());
+  EXPECT_EQ(&functions.GetUnsafe(function), &functions.Get(function));
+  EXPECT_FALSE(functions.GetUnsafe(function).entry_ip);
   EXPECT_THROW(functions.GetEntry(function), std::logic_error);
   EXPECT_THROW(functions.GetEntry(FunctionId{100}), std::out_of_range);
 
@@ -260,6 +262,7 @@ TEST(FunctionTable, PublishesReadyCodeAndReplacesTheEntry) {
   const auto first = store.Append(std::move(body).Finalize());
   EXPECT_THROW(functions.GetEntry(function), std::logic_error);
   functions.Publish(function, store, first);
+  EXPECT_EQ(functions.GetEntryUnsafe(function), first);
 
   FunctionBuilder replacement(registry, function);
   replacement.Emit(core::Begin::id, 0, 0);
@@ -275,6 +278,7 @@ TEST(FunctionTable, PublishesReadyCodeAndReplacesTheEntry) {
 
   functions.Publish(function, store, second);
   EXPECT_EQ(functions.GetEntry(function), second);
+  EXPECT_EQ(functions.GetEntryUnsafe(function), second);
 }
 
 }  // namespace

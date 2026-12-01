@@ -31,9 +31,15 @@ class FunctionTable {
   /// The reference may be invalidated by @ref lama::execution::FunctionTable::Register.
   const FunctionEntry& Get(FunctionId function) const;
 
+  /// @brief Returns a registered function without checking its ID.
+  const FunctionEntry& GetUnsafe(FunctionId function) const noexcept { return functions_[function.value]; }
+
   /// @throws std::out_of_range For an unknown function.
   /// @throws std::logic_error For a registered but unpublished function, with its ID and name.
   CodeIndex GetEntry(FunctionId function) const;
+
+  /// @brief Returns a published function's entry without checking its ID or publication.
+  CodeIndex GetEntryUnsafe(FunctionId function) const noexcept { return *GetUnsafe(function).entry_ip; }
 
  private:
   std::vector<FunctionEntry> functions_;
