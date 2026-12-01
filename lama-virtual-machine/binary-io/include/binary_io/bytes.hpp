@@ -11,6 +11,32 @@
 #include <type_traits>
 
 namespace lama::binary_io {
+
+/// @brief Reads a native representation of any trivially copyable T without checking the buffer size.
+template <typename T>
+  requires std::is_trivially_copyable_v<T>
+T ReadNativeUnsafe(const std::byte* source) noexcept;
+
+/// @brief Reads a native representation of any trivially copyable T, checking the buffer size.
+template <typename T>
+  requires std::is_trivially_copyable_v<T>
+T ReadNative(std::span<const std::byte> source);
+
+/// @brief Writes a native representation of any trivially copyable T, checking the buffer size.
+template <typename T>
+  requires std::is_trivially_copyable_v<T>
+void WriteNative(std::span<std::byte> destination, const T& value);
+
+/// @brief Reads a signed or unsigned little-endian integer, checking the buffer size.
+template <typename T>
+  requires(std::integral<T> && !std::same_as<T, bool>)
+T ReadLittleEndian(std::span<const std::byte> source);
+
+/// @brief Writes a little-endian integer, optionally copying only its least significant bytes.
+template <typename T>
+  requires(std::integral<T> && !std::same_as<T, bool>)
+void WriteLittleEndian(std::span<std::byte> destination, T value, std::size_t byte_count = sizeof(T));
+
 namespace detail {
 
 inline void CheckSize(std::size_t available, std::size_t required) {
@@ -26,18 +52,21 @@ void ConvertByteOrder(std::array<std::byte, Size>& bytes) noexcept {
 
 }  // namespace detail
 
-/// @brief Reads a native representation of any trivially copyable T, checking the buffer size.
+template <typename T>
+  requires std::is_trivially_copyable_v<T>
+T ReadNativeUnsafe(const std::byte* source) noexcept {
+  std::array<std::byte, sizeof(T)> bytes;
+  std::memcpy(bytes.data(), source, sizeof(T));
+  return std::bit_cast<T>(bytes);
+}
+
 template <typename T>
   requires std::is_trivially_copyable_v<T>
 T ReadNative(std::span<const std::byte> source) {
   detail::CheckSize(source.size(), sizeof(T));
-
-  std::array<std::byte, sizeof(T)> bytes;
-  std::memcpy(bytes.data(), source.data(), sizeof(T));
-  return std::bit_cast<T>(bytes);
+  return ReadNativeUnsafe<T>(source.data());
 }
 
-/// @brief Writes a native representation of any trivially copyable T, checking the buffer size.
 template <typename T>
   requires std::is_trivially_copyable_v<T>
 void WriteNative(std::span<std::byte> destination, const T& value) {
@@ -47,7 +76,6 @@ void WriteNative(std::span<std::byte> destination, const T& value) {
   std::memcpy(destination.data(), bytes.data(), bytes.size());
 }
 
-/// @brief Reads a signed or unsigned little-endian integer, checking the buffer size.
 template <typename T>
   requires(std::integral<T> && !std::same_as<T, bool>)
 T ReadLittleEndian(std::span<const std::byte> source) {
@@ -56,10 +84,9 @@ T ReadLittleEndian(std::span<const std::byte> source) {
   return std::bit_cast<T>(bytes);
 }
 
-/// @brief Writes a little-endian integer, optionally copying only its least significant bytes.
 template <typename T>
   requires(std::integral<T> && !std::same_as<T, bool>)
-void WriteLittleEndian(std::span<std::byte> destination, T value, std::size_t byte_count = sizeof(T)) {
+void WriteLittleEndian(std::span<std::byte> destination, T value, std::size_t byte_count) {
   if (byte_count > sizeof(T)) throw std::invalid_argument("integer byte count exceeds its size");
   detail::CheckSize(destination.size(), byte_count);
 
