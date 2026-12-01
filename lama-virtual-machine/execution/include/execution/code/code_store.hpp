@@ -11,6 +11,8 @@
 
 namespace lama::execution {
 
+class OperationRegistry;
+
 /// @brief Placed executable code for one function, with its entry, size and source mapping.
 ///
 /// entry_ip is absolute within the shared code array; the source map retains body-relative offsets.
@@ -34,11 +36,10 @@ struct FunctionCode {
 class CodeStore {
  public:
   /// @throws std::length_error If capacity exceeds the u32 code-index range.
-  explicit CodeStore(std::size_t capacity);
+  CodeStore(const OperationRegistry& registry, std::size_t capacity);
 
   /// @brief Verifies a finalized function, then places it and rebases its targets to absolute code indices.
   /// @throws std::invalid_argument For an empty or structurally invalid function body.
-  /// @throws std::logic_error If the body has not been finalized since its last emitted instruction.
   /// @throws std::length_error If the whole version does not fit.
   /// Failure leaves the visible bytes and version metadata unchanged.
   CodeIndex Append(const FunctionBody& body);
@@ -60,8 +61,7 @@ class CodeStore {
   std::size_t Capacity() const noexcept { return code_.size(); }
 
  private:
-  void CheckAppend(const FunctionBody& body) const;
-
+  const OperationRegistry& registry_;
   std::vector<std::byte> code_;
   std::size_t size_{};
   std::vector<FunctionCode> entries_;

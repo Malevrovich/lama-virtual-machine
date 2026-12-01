@@ -4,18 +4,32 @@
 #include <iterator>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "execution/code/code_store.hpp"
-#include "execution/code/function_body.hpp"
+#include "execution/code/function_builder.hpp"
 #include "execution/code/function_table.hpp"
 #include "execution/operations/core_operations.hpp"
 #include "execution/operations/operation_registry.hpp"
 
 namespace lama::execution {
 namespace {
+
+template <typename T>
+concept CanAppend = requires(CodeStore& store, const T& body) { store.Append(body); };
+
+template <typename T>
+concept CanFinalize = requires(T&& builder) { std::forward<T>(builder).Finalize(); };
+
+static_assert(CanFinalize<FunctionBuilder>);
+static_assert(!CanFinalize<FunctionBuilder&>);
+static_assert(!CanFinalize<const FunctionBuilder>);
+
+static_assert(CanAppend<FunctionBody>);
+static_assert(!CanAppend<FunctionBuilder>);
 
 void Execute(Vm&, OpId) {}
 
@@ -30,9 +44,10 @@ std::vector<std::uint8_t> Bytes(const Code& code) {
   return result;
 }
 
-TEST(FunctionBody, RejectsInvalidOperands) {
+TEST(FunctionBuilder, RejectsInvalidOperands) {
   OperationRegistry registry;
-  FunctionBody body(registry, FunctionId{0});
+  RegisterCoreOperations(registry);
+  FunctionBuilder body(registry, FunctionId{0});
   struct Range {
     OperandKind kind;
     std::int64_t min;
@@ -57,65 +72,68 @@ TEST(FunctionBody, RejectsInvalidOperands) {
   EXPECT_THROW(body.Emit(call), std::invalid_argument);
   EXPECT_THROW(body.Emit(call, FunctionId{0}, 1, 2), std::invalid_argument);
   EXPECT_THROW(body.Emit(call, 0, 1), std::invalid_argument);
-  EXPECT_THROW(body.Emit(OpId{0}, FunctionId{0}), std::invalid_argument);
+  EXPECT_THROW(body.Emit(core::kConst, FunctionId{0}), std::invalid_argument);
   const auto label = body.NewLabel();
-  EXPECT_THROW(body.Emit(OpId{0}, label), std::invalid_argument);
-  EXPECT_THROW(body.Emit(OpId{3}, std::numeric_limits<std::uint64_t>::max()), std::invalid_argument);
+  EXPECT_THROW(body.Emit(core::kConst, label), std::invalid_argument);
+  EXPECT_THROW(body.Emit(core::kConst, std::numeric_limits<std::uint64_t>::max()), std::invalid_argument);
   EXPECT_THROW(body.Emit(OpId{100}), std::out_of_range);
 }
 
-TEST(FunctionBody, EncodesShortAndExtendedOpcodes) {
+TEST(FunctionBuilder, EncodesShortAndExtendedOpcodes) {
   OperationRegistry registry;
-  for (std::uint32_t index = 0; index <= 16638; ++index) Register(registry);
+  RegisterCoreOperations(registry);
+  while (registry.Size() <= kMaxOpId) Register(registry);
   EXPECT_THROW(Register(registry), std::length_error);
   EXPECT_EQ(registry.Size(), 16639);
-  FunctionBody body(registry, FunctionId{0});
-  for (const std::uint32_t id : {0, 254, 255, 256, 382, 383, 16638}) body.Emit(OpId{id});
+  FunctionBuilder body(registry, FunctionId{0});
+  for (const std::uint32_t id : {3, 254, 255, 256, 382, 383, 16638}) body.Emit(OpId{id});
 
-  EXPECT_EQ(Bytes(body), (std::vector<std::uint8_t>{0x00, 0xfe, 0xff, 0x00, 0xff, 0x01, 0xff, 0x7f, 0xff, 0x80, 0x01,
+  EXPECT_EQ(Bytes(body), (std::vector<std::uint8_t>{0x03, 0xfe, 0xff, 0x00, 0xff, 0x01, 0xff, 0x7f, 0xff, 0x80, 0x01,
                                                     0xff, 0xff, 0x7f}));
 }
 
-TEST(FunctionBody, EncodesNativeOperandWidthsAndOrder) {
+TEST(FunctionBuilder, EncodesNativeOperandWidthsAndOrder) {
   OperationRegistry registry;
+  RegisterCoreOperations(registry);
   const auto operation = Register(registry, {OperandKind::kI8, OperandKind::kI32, OperandKind::kU8, OperandKind::kU32,
                                              OperandKind::kFunctionId, OperandKind::kCodeIndex});
-  FunctionBody body(registry, FunctionId{0});
+  FunctionBuilder body(registry, FunctionId{0});
   const auto start = body.NewLabel();
   body.Bind(start);
   body.Emit(operation, -128, -2147483648LL, 255, 0x12345678, FunctionId{0x89abcdef}, start);
-  body.Finalize();
 
   // Independent native byte sample for the project's Linux x86_64 target, including an unaligned i32.
-  EXPECT_EQ(Bytes(body), (std::vector<std::uint8_t>{0, 0x80, 0, 0, 0, 0x80, 0xff, 0x78, 0x56, 0x34, 0x12, 0xef, 0xcd,
-                                                    0xab, 0x89, 0, 0, 0, 0}));
+  EXPECT_EQ(Bytes(std::move(body).Finalize()),
+            (std::vector<std::uint8_t>{3, 0x80, 0, 0, 0, 0x80, 0xff, 0x78, 0x56, 0x34, 0x12, 0xef, 0xcd, 0xab, 0x89, 0,
+                                       0, 0, 0}));
 }
 
 TEST(CodeStore, RejectsOversizedAppendWithoutChangingEarlierCode) {
   OperationRegistry registry;
   RegisterCoreOperations(registry);
-  FunctionBody body(registry, FunctionId{0});
+  FunctionBuilder body(registry, FunctionId{0});
   body.Emit(core::kBegin, 0, 0);
   body.Emit(core::kConst, 1);
   body.Emit(core::kEnd);
-  body.Finalize();
-  CodeStore store(30);
-  store.Append(body);
+
+  const auto ready = std::move(body).Finalize();
+  CodeStore store(registry, 30);
+  store.Append(ready);
   const auto* address = store.Bytes().data();
 
-  FunctionBody second(registry, FunctionId{1});
+  FunctionBuilder second(registry, FunctionId{1});
   second.Emit(core::kBegin, 0, 0);
   second.Emit(Register(registry));
   second.Emit(core::kConst, 42);
   second.Emit(core::kEnd);
-  second.Finalize();
-  EXPECT_THROW(store.Append(second), std::length_error);
-  EXPECT_EQ(Bytes(store), Bytes(body));
 
-  EXPECT_EQ(store.Append(body), CodeIndex{15});
+  EXPECT_THROW(store.Append(std::move(second).Finalize()), std::length_error);
+  EXPECT_EQ(Bytes(store), Bytes(ready));
+
+  EXPECT_EQ(store.Append(ready), CodeIndex{15});
   EXPECT_EQ(store.Size(), store.Capacity());
   EXPECT_EQ(store.Bytes().data(), address);
-  const auto body_bytes = Bytes(body);
+  const auto body_bytes = Bytes(ready);
   auto expected = body_bytes;
   expected.insert(expected.end(), body_bytes.begin(), body_bytes.end());
   EXPECT_EQ(Bytes(store), expected);
@@ -128,15 +146,16 @@ TEST(CodeStore, RebasesForwardAndBackwardTargetsForEachPlacement) {
   const auto jump = Register(registry, {OperandKind::kCodeIndex});
   while (registry.Size() < 256) Register(registry);
   const auto extended = Register(registry, {OperandKind::kI8});
-  CodeStore store(128);
-  FunctionBody prefix(registry, FunctionId{0});
+  CodeStore store(registry, 128);
+  FunctionBuilder prefix(registry, FunctionId{0});
   prefix.Emit(core::kBegin, 0, 0);
   prefix.Emit(core::kConst, 1);
   prefix.Emit(core::kEnd);
-  prefix.Finalize();
-  store.Append(prefix);
 
-  FunctionBody body(registry, FunctionId{1});
+  const auto prefix_body = std::move(prefix).Finalize();
+  store.Append(prefix_body);
+
+  FunctionBuilder body(registry, FunctionId{1});
   body.Emit(core::kBegin, 0, 0);
   const auto start = body.NewLabel();
   const auto finish = body.NewLabel();
@@ -147,13 +166,16 @@ TEST(CodeStore, RebasesForwardAndBackwardTargetsForEachPlacement) {
   body.Bind(finish);
   body.Emit(jump, start);
   body.Emit(core::kEnd);
-  body.Finalize();
-  EXPECT_EQ(Bytes(body),
+
+  const auto ready = std::move(body).Finalize();
+  const auto local_bytes = Bytes(ready);
+  EXPECT_EQ(local_bytes,
             (std::vector<std::uint8_t>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 1, 7, 4, 18, 0, 0, 0, 3, 4, 9, 0, 0, 0, 2}));
 
-  EXPECT_EQ(store.Append(body), CodeIndex{15});
-  EXPECT_EQ(store.Append(body), CodeIndex{39});
-  auto expected = Bytes(prefix);
+  EXPECT_EQ(store.Append(ready), CodeIndex{15});
+  EXPECT_EQ(store.Append(ready), CodeIndex{39});
+  EXPECT_EQ(Bytes(ready), local_bytes);
+  auto expected = Bytes(prefix_body);
   const std::uint8_t first[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 1, 7, 4, 33, 0, 0, 0, 3, 4, 24, 0, 0, 0, 2};
   const std::uint8_t second[]{0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 1, 7, 4, 57, 0, 0, 0, 3, 4, 48, 0, 0, 0, 2};
   expected.insert(expected.end(), std::begin(first), std::end(first));
@@ -161,11 +183,12 @@ TEST(CodeStore, RebasesForwardAndBackwardTargetsForEachPlacement) {
   EXPECT_EQ(Bytes(store), expected);
 }
 
-TEST(FunctionBody, ResolvesLabelsOnlyAfterAllTargetsAreValid) {
+TEST(FunctionBuilder, ResolvesLabelsOnlyAfterAllTargetsAreValid) {
   OperationRegistry registry;
+  RegisterCoreOperations(registry);
   const auto nop = Register(registry);
   const auto jump = Register(registry, {OperandKind::kCodeIndex});
-  FunctionBody body(registry, FunctionId{0});
+  FunctionBuilder body(registry, FunctionId{0});
   const auto first = body.NewLabel();
   const auto second = body.NewLabel();
   EXPECT_THROW(body.Bind(Label{2}), std::out_of_range);
@@ -176,36 +199,40 @@ TEST(FunctionBody, ResolvesLabelsOnlyAfterAllTargetsAreValid) {
   body.Emit(jump, second);
   const auto unresolved = Bytes(body);
 
-  EXPECT_THROW(body.Finalize(), std::invalid_argument);
+  EXPECT_THROW(std::move(body).Finalize(), std::invalid_argument);
   EXPECT_EQ(Bytes(body), unresolved);
   body.Bind(second);
-  EXPECT_THROW(body.Finalize(), std::invalid_argument);
+  EXPECT_THROW(std::move(body).Finalize(), std::invalid_argument);
   body.Emit(nop);
-  body.Finalize();
-  body.Finalize();
-  EXPECT_EQ(Bytes(body), (std::vector<std::uint8_t>{1, 5, 0, 0, 0, 1, 10, 0, 0, 0, 0}));
+
+  const auto ready = std::move(body).Finalize();
+  EXPECT_EQ(Bytes(ready), (std::vector<std::uint8_t>{4, 5, 0, 0, 0, 4, 10, 0, 0, 0, 3}));
+  EXPECT_TRUE(body.Bytes().empty());
+  body.Emit(nop);
+  EXPECT_EQ(Bytes(std::move(body).Finalize()), (std::vector<std::uint8_t>{3}));
 }
 
 TEST(SourcePositions, MapsExecutionCursorsAndOutlivesTheWorkingBody) {
   OperationRegistry registry;
   RegisterCoreOperations(registry);
   const SourcePosition source{"module.bc", 17, 3};
-  CodeStore store(64);
-  FunctionBody prefix(registry, FunctionId{0});
+  CodeStore store(registry, 64);
+  FunctionBuilder prefix(registry, FunctionId{0});
   prefix.Emit(core::kBegin, 0, 0);
   prefix.Emit(core::kConst, 1);
   prefix.Emit(core::kEnd);
-  prefix.Finalize();
-  store.Append(prefix);
+
+  store.Append(std::move(prefix).Finalize());
 
   {
-    FunctionBody body(registry, FunctionId{1});
+    FunctionBuilder body(registry, FunctionId{1});
     body.Emit(core::kBegin, 0, 0);
     body.EmitAt(source, core::kConst, 42);
     body.Emit(core::kEnd);
-    body.Finalize();
-    EXPECT_EQ(store.Append(body), CodeIndex{15});
-    EXPECT_EQ(store.Append(body), CodeIndex{30});
+
+    const auto ready = std::move(body).Finalize();
+    EXPECT_EQ(store.Append(ready), CodeIndex{15});
+    EXPECT_EQ(store.Append(ready), CodeIndex{30});
   }
 
   for (const CodeIndex entry : {CodeIndex{15}, CodeIndex{30}}) {
@@ -225,27 +252,29 @@ TEST(FunctionTable, PublishesReadyCodeAndReplacesTheEntry) {
   OperationRegistry registry;
   RegisterCoreOperations(registry);
   FunctionTable functions;
-  const auto function = functions.Register("main");
-  const auto other = functions.Register("other");
+  const auto function = functions.Register();
+  const auto other = functions.Register();
+  EXPECT_TRUE(functions.Get(function).name.empty());
+  EXPECT_TRUE(functions.Get(other).name.empty());
   EXPECT_THROW(functions.GetEntry(function), std::logic_error);
   EXPECT_THROW(functions.GetEntry(FunctionId{100}), std::out_of_range);
 
-  FunctionBody body(registry, function);
+  FunctionBuilder body(registry, function);
   body.Emit(core::kBegin, 0, 0);
   body.Emit(core::kConst, 42);
   body.Emit(core::kEnd);
-  body.Finalize();
-  CodeStore store(32);
-  const auto first = store.Append(body);
+
+  CodeStore store(registry, 32);
+  const auto first = store.Append(std::move(body).Finalize());
   EXPECT_THROW(functions.GetEntry(function), std::logic_error);
   functions.Publish(function, store, first);
 
-  FunctionBody replacement(registry, function);
+  FunctionBuilder replacement(registry, function);
   replacement.Emit(core::kBegin, 0, 0);
   replacement.Emit(core::kConst, 7);
   replacement.Emit(core::kEnd);
-  replacement.Finalize();
-  const auto second = store.Append(replacement);
+
+  const auto second = store.Append(std::move(replacement).Finalize());
   EXPECT_EQ(functions.GetEntry(function), first);
   EXPECT_THROW(functions.Publish(other, store, second), std::invalid_argument);
   EXPECT_THROW(functions.Publish(function, store, CodeIndex{1}), std::out_of_range);

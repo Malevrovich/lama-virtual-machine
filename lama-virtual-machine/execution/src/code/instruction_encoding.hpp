@@ -47,7 +47,7 @@ inline void WriteOpcode(std::span<std::byte> code, std::size_t& cursor, OpId ope
   if (size == 3) WriteUnsigned(code, cursor, extension >> 7, 1);
 }
 
-// The VM supplies an unchecked reader: FunctionBody emits complete instructions, handlers consume
+// The VM supplies an unchecked reader: FunctionBuilder emits complete instructions, handlers consume
 // exactly their operands, and CodeStore::Append verifies the function before placement.
 // Other callers can supply a checked reader. EXT is limited to two explicitly decoded groups.
 template <typename TakeByte>

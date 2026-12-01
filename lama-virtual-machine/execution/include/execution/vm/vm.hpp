@@ -40,7 +40,7 @@ struct Activation {
 /// Ordinary instruction execution neither allocates temporary containers nor grows the stacks.
 class Vm {
  public:
-  /// @brief Allocates storage and installs the catalog through @ref lama::execution::RegisterCoreOperations.
+  /// @brief Allocates code, value and activation storage.
   /// @throws std::length_error If the storage size overflows or exceeds container limits.
   explicit Vm(VmLimits limits, std::uint32_t global_count = 0);
 

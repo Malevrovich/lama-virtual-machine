@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-#include "execution/code/function_body.hpp"
+#include "execution/code/function_builder.hpp"
 #include "execution/operations/core_operations.hpp"
 
 namespace lama::execution {
@@ -23,13 +23,12 @@ void Ignore(Vm&, OpId) {}
 
 class VmTest : public testing::Test {
  protected:
-  FunctionBody NewBody(std::string name = "module") {
-    return FunctionBody(vm.Operations(), vm.Functions().Register(std::move(name)));
+  FunctionBuilder NewBody(std::string name = "module") {
+    return FunctionBuilder(vm.Operations(), vm.Functions().Register(std::move(name)));
   }
 
-  FunctionId Publish(FunctionBody& body) {
-    body.Finalize();
-    vm.Functions().Publish(body.Owner(), vm.Code(), vm.Code().Append(body));
+  FunctionId Publish(FunctionBuilder& body) {
+    vm.Functions().Publish(body.Owner(), vm.Code(), vm.Code().Append(std::move(body).Finalize()));
     return body.Owner();
   }
 
@@ -45,7 +44,7 @@ TEST_F(VmTest, ReturnsSignedConstantsAndUsesTheCurrentPublishedVersion) {
   auto body = NewBody();
   for (const std::int32_t value : {-128, -1, 0, 42, 127, -129, 128, std::numeric_limits<std::int32_t>::min(),
                                    std::numeric_limits<std::int32_t>::max()}) {
-    FunctionBody version(vm.Operations(), body.Owner());
+    FunctionBuilder version(vm.Operations(), body.Owner());
     version.Emit(core::kBegin, 0, 0);
     version.Emit(core::kConst, value);
     version.Emit(core::kEnd);
@@ -195,12 +194,12 @@ TEST(VmCapacity, ChecksRootFrameAndPreservesReservedAndGlobalWords) {
   for (const std::size_t frames : {0, 1}) {
     Vm vm({.code_capacity = 64, .value_stack_capacity = 0, .activation_stack_capacity = frames}, 2);
     const auto function = vm.Functions().Register("module");
-    FunctionBody body(vm.Operations(), function);
+    FunctionBuilder body(vm.Operations(), function);
     body.Emit(core::kBegin, 0, 0);
     body.Emit(core::kConst, 42);
     body.Emit(core::kEnd);
-    body.Finalize();
-    vm.Functions().Publish(function, vm.Code(), vm.Code().Append(body));
+
+    vm.Functions().Publish(function, vm.Code(), vm.Code().Append(std::move(body).Finalize()));
     if (frames == 0) {
       EXPECT_THROW(vm.RunModule(function), std::length_error);
     } else {

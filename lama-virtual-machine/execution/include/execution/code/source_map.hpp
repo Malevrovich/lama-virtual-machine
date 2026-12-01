@@ -22,8 +22,6 @@ class SourceMap {
   /// @pre instruction_offset is greater than every previously recorded instruction offset.
   void AddInstruction(std::uint32_t instruction_offset, std::optional<SourcePosition> source);
 
-  bool IsInstructionStart(std::uint32_t instruction_offset) const noexcept;
-
   /// @brief Maps a raw next-byte cursor to the nearest preceding instruction's source position.
   /// At the first instruction's start, returns that instruction's source position.
   /// @throws std::out_of_range If the cursor precedes the first instruction or the map is empty.

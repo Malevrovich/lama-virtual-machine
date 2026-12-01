@@ -24,7 +24,7 @@ std::size_t ValueWordCount(std::size_t stack_capacity, std::uint32_t global_coun
 }  // namespace
 
 Vm::Vm(VmLimits limits, std::uint32_t global_count)
-    : code_(limits.code_capacity),
+    : code_(operations_, limits.code_capacity),
       words_(ValueWordCount(limits.value_stack_capacity, global_count), BoxInteger(0)),
       frame_capacity_(limits.activation_stack_capacity),
       origin_{limits.value_stack_capacity + 1},

@@ -1,6 +1,7 @@
 add_library(lama-execution STATIC
     src/code/code_store.cpp
     src/code/function_body.cpp
+    src/code/function_builder.cpp
     src/code/function_table.cpp
     src/code/instruction_encoding.hpp
     src/code/source_map.cpp
@@ -11,6 +12,7 @@ add_library(lama-execution STATIC
     src/verification/function_verifier.cpp
     include/execution/code/code_store.hpp
     include/execution/code/function_body.hpp
+    include/execution/code/function_builder.hpp
     include/execution/code/function_table.hpp
     include/execution/code/source_map.hpp
     include/execution/identifiers.hpp

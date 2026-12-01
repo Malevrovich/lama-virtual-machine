@@ -24,7 +24,6 @@ void VerifyFunctionBody(std::span<const std::byte> code, const OperationRegistry
 
   std::size_t cursor = 0;
   std::size_t last_offset = 0;
-  OpId last_operation;
   while (cursor < code.size()) {
     last_offset = cursor;
     try {
@@ -38,14 +37,15 @@ void VerifyFunctionBody(std::span<const std::byte> code, const OperationRegistry
         if (size > code.size() - cursor) Fail(owner, last_offset, "truncated operands for " + description.mnemonic);
         cursor += size;
       }
-      if (operation == core::kEnd && cursor != code.size())
-        Fail(owner, last_offset, "END must be the final instruction");
-      last_operation = operation;
+      if (operation == core::kEnd) {
+        if (cursor != code.size()) Fail(owner, last_offset, "END must be the final instruction");
+        return;
+      }
     } catch (const std::out_of_range& error) {
       Fail(owner, last_offset, error.what());
     }
   }
-  if (last_operation != core::kEnd) Fail(owner, last_offset, "function must end with END");
+  Fail(owner, last_offset, "function must end with END");
 }
 
 }  // namespace lama::execution

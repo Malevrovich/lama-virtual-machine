@@ -17,9 +17,9 @@ struct FunctionEntry {
 /// @brief Stable function IDs and the currently published bytecode entries of one VM.
 class FunctionTable {
  public:
-  /// @brief Registers an unpublished function; names need not be unique.
+  /// @brief Registers an unpublished function; the optional name is used for diagnostics.
   /// @throws std::length_error If the next function number cannot fit in u32.
-  FunctionId Register(std::string name);
+  FunctionId Register(std::string name = {});
 
   /// @brief Publishes only a complete version owned by this function, replacing its current entry.
   /// @throws std::out_of_range For an unknown function or version entry.

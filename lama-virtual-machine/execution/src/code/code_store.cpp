@@ -17,24 +17,19 @@ FunctionCode::FunctionCode(const FunctionBody& body, CodeIndex entry)
       byte_size(static_cast<std::uint32_t>(body.Bytes().size())),
       source_map_(body.source_map_) {}
 
-CodeStore::CodeStore(std::size_t capacity) {
+CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : registry_(registry) {
   if (capacity > std::numeric_limits<std::uint32_t>::max()) {
     throw std::length_error("code capacity exceeds the u32 code-index range");
   }
   code_.resize(capacity);
 }
 
-void CodeStore::CheckAppend(const FunctionBody& body) const {
-  if (body.Bytes().empty()) throw std::invalid_argument("cannot append an empty function body");
+CodeIndex CodeStore::Append(const FunctionBody& body) {
   if (body.Bytes().size() > Capacity() - size_) {
     throw std::length_error("code store exhausted for FunctionId " + std::to_string(body.Owner().value));
   }
-  if (!body.finalized_) throw std::logic_error("finalize the function body before placement");
-}
 
-CodeIndex CodeStore::Append(const FunctionBody& body) {
-  CheckAppend(body);
-  VerifyFunctionBody(body.Bytes(), body.registry_, body.Owner());
+  VerifyFunctionBody(body.Bytes(), registry_, body.Owner());
   const CodeIndex entry{static_cast<std::uint32_t>(size_)};
 
   // All allocations and checks finish before the non-throwing copy and relocation.
