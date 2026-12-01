@@ -18,6 +18,9 @@ namespace lama::execution {
 /// can read the handler table without accessing descriptions.
 class OperationRegistry {
  public:
+  /// @brief Installs @ref lama::execution::core::Catalog before dynamic registrations.
+  OperationRegistry();
+
   /// @brief Owns desc and returns a fresh @ref lama::execution::OpId.
   /// @throws std::invalid_argument For an empty mnemonic, null handler or inconsistent metadata.
   /// @throws std::length_error If the next ID would exceed @ref lama::execution::kMaxOpId.

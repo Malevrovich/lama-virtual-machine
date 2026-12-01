@@ -46,7 +46,6 @@ std::vector<std::uint8_t> Bytes(const Code& code) {
 
 TEST(FunctionBuilder, RejectsInvalidOperands) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   FunctionBuilder body(registry, FunctionId{0});
   struct Range {
     OperandKind kind;
@@ -72,16 +71,15 @@ TEST(FunctionBuilder, RejectsInvalidOperands) {
   EXPECT_THROW(body.Emit(call), std::invalid_argument);
   EXPECT_THROW(body.Emit(call, FunctionId{0}, 1, 2), std::invalid_argument);
   EXPECT_THROW(body.Emit(call, 0, 1), std::invalid_argument);
-  EXPECT_THROW(body.Emit(core::kConst, FunctionId{0}), std::invalid_argument);
+  EXPECT_THROW(body.Emit(core::Const::id, FunctionId{0}), std::invalid_argument);
   const auto label = body.NewLabel();
-  EXPECT_THROW(body.Emit(core::kConst, label), std::invalid_argument);
-  EXPECT_THROW(body.Emit(core::kConst, std::numeric_limits<std::uint64_t>::max()), std::invalid_argument);
+  EXPECT_THROW(body.Emit(core::Const::id, label), std::invalid_argument);
+  EXPECT_THROW(body.Emit(core::Const::id, std::numeric_limits<std::uint64_t>::max()), std::invalid_argument);
   EXPECT_THROW(body.Emit(OpId{100}), std::out_of_range);
 }
 
 TEST(FunctionBuilder, EncodesShortAndExtendedOpcodes) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   while (registry.Size() <= kMaxOpId) Register(registry);
   EXPECT_THROW(Register(registry), std::length_error);
   EXPECT_EQ(registry.Size(), 16639);
@@ -94,7 +92,6 @@ TEST(FunctionBuilder, EncodesShortAndExtendedOpcodes) {
 
 TEST(FunctionBuilder, EncodesNativeOperandWidthsAndOrder) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   const auto operation = Register(registry, {OperandKind::kI8, OperandKind::kI32, OperandKind::kU8, OperandKind::kU32,
                                              OperandKind::kFunctionId, OperandKind::kCodeIndex});
   FunctionBuilder body(registry, FunctionId{0});
@@ -110,11 +107,10 @@ TEST(FunctionBuilder, EncodesNativeOperandWidthsAndOrder) {
 
 TEST(CodeStore, RejectsOversizedAppendWithoutChangingEarlierCode) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   FunctionBuilder body(registry, FunctionId{0});
-  body.Emit(core::kBegin, 0, 0);
-  body.Emit(core::kConst, 1);
-  body.Emit(core::kEnd);
+  body.Emit(core::Begin::id, 0, 0);
+  body.Emit(core::Const::id, 1);
+  body.Emit(core::End::id);
 
   const auto ready = std::move(body).Finalize();
   CodeStore store(registry, 30);
@@ -122,10 +118,10 @@ TEST(CodeStore, RejectsOversizedAppendWithoutChangingEarlierCode) {
   const auto* address = store.Bytes().data();
 
   FunctionBuilder second(registry, FunctionId{1});
-  second.Emit(core::kBegin, 0, 0);
+  second.Emit(core::Begin::id, 0, 0);
   second.Emit(Register(registry));
-  second.Emit(core::kConst, 42);
-  second.Emit(core::kEnd);
+  second.Emit(core::Const::id, 42);
+  second.Emit(core::End::id);
 
   EXPECT_THROW(store.Append(std::move(second).Finalize()), std::length_error);
   EXPECT_EQ(Bytes(store), Bytes(ready));
@@ -141,22 +137,21 @@ TEST(CodeStore, RejectsOversizedAppendWithoutChangingEarlierCode) {
 
 TEST(CodeStore, RebasesForwardAndBackwardTargetsForEachPlacement) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   const auto nop = Register(registry);
   const auto jump = Register(registry, {OperandKind::kCodeIndex});
   while (registry.Size() < 256) Register(registry);
   const auto extended = Register(registry, {OperandKind::kI8});
   CodeStore store(registry, 128);
   FunctionBuilder prefix(registry, FunctionId{0});
-  prefix.Emit(core::kBegin, 0, 0);
-  prefix.Emit(core::kConst, 1);
-  prefix.Emit(core::kEnd);
+  prefix.Emit(core::Begin::id, 0, 0);
+  prefix.Emit(core::Const::id, 1);
+  prefix.Emit(core::End::id);
 
   const auto prefix_body = std::move(prefix).Finalize();
   store.Append(prefix_body);
 
   FunctionBuilder body(registry, FunctionId{1});
-  body.Emit(core::kBegin, 0, 0);
+  body.Emit(core::Begin::id, 0, 0);
   const auto start = body.NewLabel();
   const auto finish = body.NewLabel();
   body.Bind(start);
@@ -165,7 +160,7 @@ TEST(CodeStore, RebasesForwardAndBackwardTargetsForEachPlacement) {
   body.Emit(nop);
   body.Bind(finish);
   body.Emit(jump, start);
-  body.Emit(core::kEnd);
+  body.Emit(core::End::id);
 
   const auto ready = std::move(body).Finalize();
   const auto local_bytes = Bytes(ready);
@@ -185,7 +180,6 @@ TEST(CodeStore, RebasesForwardAndBackwardTargetsForEachPlacement) {
 
 TEST(FunctionBuilder, ResolvesLabelsOnlyAfterAllTargetsAreValid) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   const auto nop = Register(registry);
   const auto jump = Register(registry, {OperandKind::kCodeIndex});
   FunctionBuilder body(registry, FunctionId{0});
@@ -214,21 +208,20 @@ TEST(FunctionBuilder, ResolvesLabelsOnlyAfterAllTargetsAreValid) {
 
 TEST(SourcePositions, MapsExecutionCursorsAndOutlivesTheWorkingBody) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   const SourcePosition source{"module.bc", 17, 3};
   CodeStore store(registry, 64);
   FunctionBuilder prefix(registry, FunctionId{0});
-  prefix.Emit(core::kBegin, 0, 0);
-  prefix.Emit(core::kConst, 1);
-  prefix.Emit(core::kEnd);
+  prefix.Emit(core::Begin::id, 0, 0);
+  prefix.Emit(core::Const::id, 1);
+  prefix.Emit(core::End::id);
 
   store.Append(std::move(prefix).Finalize());
 
   {
     FunctionBuilder body(registry, FunctionId{1});
-    body.Emit(core::kBegin, 0, 0);
-    body.EmitAt(source, core::kConst, 42);
-    body.Emit(core::kEnd);
+    body.Emit(core::Begin::id, 0, 0);
+    body.EmitAt(source, core::Const::id, 42);
+    body.Emit(core::End::id);
 
     const auto ready = std::move(body).Finalize();
     EXPECT_EQ(store.Append(ready), CodeIndex{15});
@@ -250,7 +243,6 @@ TEST(SourcePositions, MapsExecutionCursorsAndOutlivesTheWorkingBody) {
 
 TEST(FunctionTable, PublishesReadyCodeAndReplacesTheEntry) {
   OperationRegistry registry;
-  RegisterCoreOperations(registry);
   FunctionTable functions;
   const auto function = functions.Register();
   const auto other = functions.Register();
@@ -260,9 +252,9 @@ TEST(FunctionTable, PublishesReadyCodeAndReplacesTheEntry) {
   EXPECT_THROW(functions.GetEntry(FunctionId{100}), std::out_of_range);
 
   FunctionBuilder body(registry, function);
-  body.Emit(core::kBegin, 0, 0);
-  body.Emit(core::kConst, 42);
-  body.Emit(core::kEnd);
+  body.Emit(core::Begin::id, 0, 0);
+  body.Emit(core::Const::id, 42);
+  body.Emit(core::End::id);
 
   CodeStore store(registry, 32);
   const auto first = store.Append(std::move(body).Finalize());
@@ -270,9 +262,9 @@ TEST(FunctionTable, PublishesReadyCodeAndReplacesTheEntry) {
   functions.Publish(function, store, first);
 
   FunctionBuilder replacement(registry, function);
-  replacement.Emit(core::kBegin, 0, 0);
-  replacement.Emit(core::kConst, 7);
-  replacement.Emit(core::kEnd);
+  replacement.Emit(core::Begin::id, 0, 0);
+  replacement.Emit(core::Const::id, 7);
+  replacement.Emit(core::End::id);
 
   const auto second = store.Append(std::move(replacement).Finalize());
   EXPECT_EQ(functions.GetEntry(function), first);

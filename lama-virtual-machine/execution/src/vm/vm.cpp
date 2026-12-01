@@ -8,7 +8,6 @@
 
 #include "binary_io/bytes.hpp"
 #include "code/instruction_encoding.hpp"
-#include "execution/operations/core_operations.hpp"
 
 namespace lama::execution {
 namespace {
@@ -29,7 +28,6 @@ Vm::Vm(VmLimits limits, std::uint32_t global_count)
       frame_capacity_(limits.activation_stack_capacity),
       origin_{limits.value_stack_capacity + 1},
       sp_(origin_) {
-  RegisterCoreOperations(operations_);
   frames_.reserve(frame_capacity_);
 }
 

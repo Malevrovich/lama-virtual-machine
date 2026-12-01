@@ -1,6 +1,5 @@
 #include "execution/operations/core_operations.hpp"
 
-#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -11,17 +10,15 @@
 namespace lama::execution {
 namespace {
 
-static_assert(core::kBegin == OpId{0});
-static_assert(core::kConst.value < core::kOperationCount);
-static_assert(core::kEnd.value < core::kOperationCount);
+static_assert(core::Begin::id == OpId{0});
+static_assert(core::Const::id.value < core::kOperationCount);
+static_assert(core::End::id.value < core::kOperationCount);
 
 void ExecuteDynamic(Vm&, OpId) {}
 
 TEST(CoreOperations, InstallsFixedIdsAndAppendsDynamicOperationsInEachRegistry) {
   OperationRegistry first;
   OperationRegistry second;
-  RegisterCoreOperations(first);
-  RegisterCoreOperations(second);
   EXPECT_EQ(first.Size(), core::kOperationCount);
   EXPECT_EQ(second.Size(), core::kOperationCount);
 
@@ -33,9 +30,9 @@ TEST(CoreOperations, InstallsFixedIdsAndAppendsDynamicOperationsInEachRegistry) 
   };
   const StackEffect pushes_one{.pushed = {.fixed_count = 1}};
   const Expected expected[] = {
-      {core::kBegin, "BEGIN", {OperandKind::kU32, OperandKind::kU32}, {}},
-      {core::kConst, "CONST", {OperandKind::kI32}, pushes_one},
-      {core::kEnd, "END", {}, {.required = {.fixed_count = 1}, .popped = {.fixed_count = 1}}},
+      {core::Begin::id, "BEGIN", {OperandKind::kU32, OperandKind::kU32}, {}},
+      {core::Const::id, "CONST", {OperandKind::kI32}, pushes_one},
+      {core::End::id, "END", {}, {.required = {.fixed_count = 1}, .popped = {.fixed_count = 1}}},
   };
   for (const auto& operation : expected) {
     for (const auto* registry : {&first, &second}) {
@@ -52,16 +49,7 @@ TEST(CoreOperations, InstallsFixedIdsAndAppendsDynamicOperationsInEachRegistry) 
   EXPECT_EQ(first.GetHandler(dynamic), ExecuteDynamic);
   EXPECT_EQ(second.Size(), core::kOperationCount);
   EXPECT_EQ(second.Register({.mnemonic = "OTHER"}, ExecuteDynamic), dynamic);
-  EXPECT_EQ(first.GetDescription(core::kConst).mnemonic, "CONST");
-}
-
-TEST(CoreOperations, RejectsNonemptyRegistryBeforeChangingItsEntries) {
-  OperationRegistry registry;
-  const auto existing = registry.Register({.mnemonic = "EXISTING"}, ExecuteDynamic);
-  EXPECT_THROW(RegisterCoreOperations(registry), std::logic_error);
-  EXPECT_EQ(registry.Size(), 1);
-  EXPECT_EQ(registry.GetHandler(existing), ExecuteDynamic);
-  EXPECT_EQ(registry.GetDescription(existing).mnemonic, "EXISTING");
+  EXPECT_EQ(first.GetDescription(core::Const::id).mnemonic, "CONST");
 }
 
 }  // namespace

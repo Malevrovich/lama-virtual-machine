@@ -28,8 +28,8 @@ void VerifyFunctionBody(std::span<const std::byte> code, const OperationRegistry
     last_offset = cursor;
     try {
       const auto operation = detail::ReadOpcode(code, cursor);
-      if (last_offset == 0 && operation != core::kBegin) Fail(owner, 0, "function must start with BEGIN");
-      if (last_offset != 0 && operation == core::kBegin) Fail(owner, last_offset, "BEGIN is only valid at entry");
+      if (last_offset == 0 && operation != core::Begin::id) Fail(owner, 0, "function must start with BEGIN");
+      if (last_offset != 0 && operation == core::Begin::id) Fail(owner, last_offset, "BEGIN is only valid at entry");
 
       const auto& description = operations.GetDescription(operation);
       for (const auto kind : description.operands) {
@@ -37,7 +37,7 @@ void VerifyFunctionBody(std::span<const std::byte> code, const OperationRegistry
         if (size > code.size() - cursor) Fail(owner, last_offset, "truncated operands for " + description.mnemonic);
         cursor += size;
       }
-      if (operation == core::kEnd) {
+      if (operation == core::End::id) {
         if (cursor != code.size()) Fail(owner, last_offset, "END must be the final instruction");
         return;
       }

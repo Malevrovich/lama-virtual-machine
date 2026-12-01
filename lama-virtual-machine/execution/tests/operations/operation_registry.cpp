@@ -21,7 +21,6 @@ static_assert(kDistinctFrom<FunctionId, CodeIndex, StackIndex, std::uint32_t>);
 static_assert(kDistinctFrom<CodeIndex, StackIndex, std::uint32_t>);
 static_assert(kDistinctFrom<StackIndex, std::size_t>);
 
-// Vm is intentionally incomplete: dispatch belongs to the later execution-loop substage.
 void ExecuteFirst(Vm&, OpId) {}
 void ExecuteSecond(Vm&, OpId) {}
 
@@ -48,7 +47,7 @@ TEST(OperationRegistry, OwnsDescriptionsAndKeepsThemAssociatedWithTheirHandlersA
   for (std::uint32_t index = 1; index <= 1024; ++index) {
     auto desc = Constant();
     desc.mnemonic = "specialized_" + std::to_string(index);
-    EXPECT_EQ(registry.Register(desc, ExecuteSecond), OpId{index});
+    EXPECT_EQ(registry.Register(desc, ExecuteSecond), OpId{first.value + index});
   }
 
   const auto& original = registry.GetDescription(first);
@@ -59,17 +58,18 @@ TEST(OperationRegistry, OwnsDescriptionsAndKeepsThemAssociatedWithTheirHandlersA
   EXPECT_EQ(registry.GetHandlerUnsafe(first), ExecuteFirst);
 
   for (std::uint32_t index = 1; index <= 1024; ++index) {
-    const auto& desc = registry.GetDescription(OpId{index});
+    const auto& desc = registry.GetDescription(OpId{first.value + index});
     EXPECT_EQ(desc.mnemonic, "specialized_" + std::to_string(index));
     EXPECT_EQ(desc.operands, Constant().operands);
     EXPECT_EQ(desc.stack, Constant().stack);
-    EXPECT_EQ(registry.GetHandler(OpId{index}), ExecuteSecond);
-    EXPECT_EQ(registry.GetHandlerUnsafe(OpId{index}), ExecuteSecond);
+    EXPECT_EQ(registry.GetHandler(OpId{first.value + index}), ExecuteSecond);
+    EXPECT_EQ(registry.GetHandlerUnsafe(OpId{first.value + index}), ExecuteSecond);
   }
 }
 
 TEST(OperationRegistry, ChecksEveryStackCountOperandReference) {
   OperationRegistry registry;
+  const auto initial_size = registry.Size();
   const auto first = registry.Register(Constant(), ExecuteFirst);
   for (auto member : {&StackEffect::required, &StackEffect::popped, &StackEffect::pushed}) {
     for (const auto kind : {OperandKind::kI8, OperandKind::kI32, OperandKind::kFunctionId, OperandKind::kCodeIndex}) {
@@ -86,10 +86,10 @@ TEST(OperationRegistry, ChecksEveryStackCountOperandReference) {
     (desc.stack.*member) = {0, 0};
     EXPECT_THROW(registry.Register(desc, ExecuteSecond), std::invalid_argument);
   }
-  EXPECT_EQ(registry.Size(), 1u);
+  EXPECT_EQ(registry.Size(), initial_size + 1);
   EXPECT_EQ(registry.GetHandler(first), ExecuteFirst);
   EXPECT_EQ(registry.GetDescription(first).mnemonic, "CONST");
-  EXPECT_EQ(registry.Register(Call(), ExecuteSecond), OpId{1});
+  EXPECT_EQ(registry.Register(Call(), ExecuteSecond), OpId{first.value + 1});
 }
 
 TEST(OperationRegistry, AcceptsUnsignedStackCounts) {

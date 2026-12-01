@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "execution/operations/core_operations.hpp"
 #include "operations/operation_validation.hpp"
 
 namespace lama::execution {
@@ -25,7 +26,28 @@ void ValidateDescription(const OperationDesc& desc, OperationHandler handler) {
   ValidateStackCount(desc, desc.stack.pushed);
 }
 
+template <typename Operation>
+void RegisterOperation(OperationRegistry& registry) {
+  constexpr OperationHandler handler = Operation::Execute;
+  static_assert(!Operation::mnemonic.empty() && handler != nullptr &&
+                    detail::IsValidStackCount(Operation::operands, Operation::stack.required) &&
+                    detail::IsValidStackCount(Operation::operands, Operation::stack.popped) &&
+                    detail::IsValidStackCount(Operation::operands, Operation::stack.pushed),
+                "invalid core operation");
+  registry.Register({.mnemonic = std::string(Operation::mnemonic),
+                     .operands = {Operation::operands.begin(), Operation::operands.end()},
+                     .stack = Operation::stack},
+                    handler);
+}
+
+template <typename... Operations>
+void RegisterCatalog(OperationRegistry& registry, impl::OperationCatalog<Operations...>) {
+  (RegisterOperation<Operations>(registry), ...);
+}
+
 }  // namespace
+
+OperationRegistry::OperationRegistry() { RegisterCatalog(*this, core::Catalog{}); }
 
 OpId OperationRegistry::Register(OperationDesc desc, OperationHandler handler) {
   ValidateDescription(desc, handler);

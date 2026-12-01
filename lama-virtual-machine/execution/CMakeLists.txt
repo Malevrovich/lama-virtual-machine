@@ -17,6 +17,7 @@ add_library(lama-execution STATIC
     include/execution/code/source_map.hpp
     include/execution/identifiers.hpp
     include/execution/operations/operation.hpp
+    include/execution/operations/impl/operation_catalog.hpp
     include/execution/operations/operation_registry.hpp
     include/execution/operations/core_operations.hpp
     include/execution/value.hpp

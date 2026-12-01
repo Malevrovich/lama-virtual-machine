@@ -45,9 +45,9 @@ TEST_F(VmTest, ReturnsSignedConstantsAndUsesTheCurrentPublishedVersion) {
   for (const std::int32_t value : {-128, -1, 0, 42, 127, -129, 128, std::numeric_limits<std::int32_t>::min(),
                                    std::numeric_limits<std::int32_t>::max()}) {
     FunctionBuilder version(vm.Operations(), body.Owner());
-    version.Emit(core::kBegin, 0, 0);
-    version.Emit(core::kConst, value);
-    version.Emit(core::kEnd);
+    version.Emit(core::Begin::id, 0, 0);
+    version.Emit(core::Const::id, value);
+    version.Emit(core::End::id);
     Publish(version);
     EXPECT_EQ(vm.RunModule(body.Owner()), static_cast<Value>(value) * 2 + 1);
     ExpectIdle();
@@ -68,10 +68,10 @@ void InspectLocals(Vm& vm, OpId) {
 TEST_F(VmTest, InitializesRootAndLocalsWithoutSupplyingDeclaredArguments) {
   const auto inspect = vm.Operations().Register({.mnemonic = "INSPECT"}, InspectLocals);
   auto body = NewBody();
-  body.Emit(core::kBegin, 2, 2);
+  body.Emit(core::Begin::id, 2, 2);
   body.Emit(inspect);
-  body.Emit(core::kConst, 42);
-  body.Emit(core::kEnd);
+  body.Emit(core::Const::id, 42);
+  body.Emit(core::End::id);
   EXPECT_EQ(vm.RunModule(Publish(body)), BoxInteger(42));
   ExpectIdle();
   EXPECT_EQ(vm.Values().size(), 1 + 16 + 3);
@@ -79,15 +79,15 @@ TEST_F(VmTest, InitializesRootAndLocalsWithoutSupplyingDeclaredArguments) {
 
 TEST_F(VmTest, ExecutesDynamicallyRegisteredOperationsWithExtendedOpcodes) {
   while (vm.Operations().Size() < 255) vm.Operations().Register({.mnemonic = "FILLER"}, Ignore);
-  const auto description = vm.Operations().GetDescription(core::kConst);
-  const auto handler = vm.Operations().GetHandler(core::kConst);
+  const auto description = vm.Operations().GetDescription(core::Const::id);
+  const auto handler = vm.Operations().GetHandler(core::Const::id);
   for (const std::uint32_t expected : {255, 256}) {
     const auto extended = vm.Operations().Register(description, handler);
     ASSERT_EQ(extended.value, expected);
     auto body = NewBody();
-    body.Emit(core::kBegin, 0, 0);
+    body.Emit(core::Begin::id, 0, 0);
     body.Emit(extended, -42);
-    body.Emit(core::kEnd);
+    body.Emit(core::End::id);
     EXPECT_EQ(vm.RunModule(Publish(body)), BoxInteger(-42));
     ExpectIdle();
   }
@@ -95,17 +95,17 @@ TEST_F(VmTest, ExecutesDynamicallyRegisteredOperationsWithExtendedOpcodes) {
 
 TEST_F(VmTest, ChecksValueCapacityForLocalsAndTemporaries) {
   auto fits = NewBody();
-  fits.Emit(core::kBegin, 0, 15);
-  fits.Emit(core::kConst, 1);
-  fits.Emit(core::kEnd);
+  fits.Emit(core::Begin::id, 0, 15);
+  fits.Emit(core::Const::id, 1);
+  fits.Emit(core::End::id);
   const auto valid = Publish(fits);
   EXPECT_EQ(vm.RunModule(valid), BoxInteger(1));
 
   for (const std::uint32_t locals : {16, 17}) {
     auto overflows = NewBody();
-    overflows.Emit(core::kBegin, 0, locals);
-    overflows.Emit(core::kConst, 1);
-    overflows.Emit(core::kEnd);
+    overflows.Emit(core::Begin::id, 0, locals);
+    overflows.Emit(core::Const::id, 1);
+    overflows.Emit(core::End::id);
     EXPECT_THROW(vm.RunModule(Publish(overflows)), std::runtime_error);
     ExpectIdle();
   }
@@ -117,9 +117,9 @@ void PopTemporary(Vm& vm, OpId) { vm.Pop(); }
 TEST_F(VmTest, RejectsPoppingLocalsAndIncorrectEndDepth) {
   const auto pop = vm.Operations().Register({.mnemonic = "POP"}, PopTemporary);
   auto locals = NewBody();
-  locals.Emit(core::kBegin, 0, 2);
+  locals.Emit(core::Begin::id, 0, 2);
   locals.Emit(pop);
-  locals.Emit(core::kEnd);
+  locals.Emit(core::End::id);
   try {
     vm.RunModule(Publish(locals));
     FAIL() << "locals must not be popped as temporary operands";
@@ -130,9 +130,9 @@ TEST_F(VmTest, RejectsPoppingLocalsAndIncorrectEndDepth) {
 
   for (const auto constants : {0, 2}) {
     auto body = NewBody();
-    body.Emit(core::kBegin, 0, 1);
-    for (int i = 0; i < constants; ++i) body.Emit(core::kConst, i);
-    body.Emit(core::kEnd);
+    body.Emit(core::Begin::id, 0, 1);
+    for (int i = 0; i < constants; ++i) body.Emit(core::Const::id, i);
+    body.Emit(core::End::id);
     EXPECT_THROW(vm.RunModule(Publish(body)), std::runtime_error);
     ExpectIdle();
   }
@@ -140,8 +140,8 @@ TEST_F(VmTest, RejectsPoppingLocalsAndIncorrectEndDepth) {
 
 TEST_F(VmTest, ReportsOriginalInstructionAndFunctionOnExecutionFailure) {
   auto body = NewBody("broken");
-  body.Emit(core::kBegin, 0, 0);
-  body.EmitAt(SourcePosition{.module = "module.bc", .byte_offset = 37, .line = 9}, core::kEnd);
+  body.Emit(core::Begin::id, 0, 0);
+  body.EmitAt(SourcePosition{.module = "module.bc", .byte_offset = 37, .line = 9}, core::End::id);
   const auto function = Publish(body);
   try {
     vm.RunModule(function);
@@ -159,14 +159,14 @@ TEST_F(VmTest, ReportsOriginalInstructionAndFunctionOnExecutionFailure) {
 
 TEST_F(VmTest, RecoversInstructionAfterConsumingOperandsAndExtendedOpcodes) {
   while (vm.Operations().Size() < 255) vm.Operations().Register({.mnemonic = "FILLER"}, Ignore);
-  const auto extended = vm.Operations().Register(vm.Operations().GetDescription(core::kConst),
-                                                 vm.Operations().GetHandler(core::kConst));
-  for (const auto operation : {core::kConst, extended}) {
+  const auto extended = vm.Operations().Register(vm.Operations().GetDescription(core::Const::id),
+                                                 vm.Operations().GetHandler(core::Const::id));
+  for (const auto operation : {core::Const::id, extended}) {
     auto body = NewBody();
-    body.Emit(core::kBegin, 0, 16);
+    body.Emit(core::Begin::id, 0, 16);
     body.EmitAt(SourcePosition{.module = "constant.bc", .byte_offset = 37, .line = 9}, operation, 42);
     const auto error_cursor = body.Bytes().size();
-    body.EmitAt(SourcePosition{.module = "end.bc", .byte_offset = 100}, core::kEnd);
+    body.EmitAt(SourcePosition{.module = "end.bc", .byte_offset = 100}, core::End::id);
     const auto function = Publish(body);
     try {
       vm.RunModule(function);
@@ -195,9 +195,9 @@ TEST(VmCapacity, ChecksRootFrameAndPreservesReservedAndGlobalWords) {
     Vm vm({.code_capacity = 64, .value_stack_capacity = 0, .activation_stack_capacity = frames}, 2);
     const auto function = vm.Functions().Register("module");
     FunctionBuilder body(vm.Operations(), function);
-    body.Emit(core::kBegin, 0, 0);
-    body.Emit(core::kConst, 42);
-    body.Emit(core::kEnd);
+    body.Emit(core::Begin::id, 0, 0);
+    body.Emit(core::Const::id, 42);
+    body.Emit(core::End::id);
 
     vm.Functions().Publish(function, vm.Code(), vm.Code().Append(std::move(body).Finalize()));
     if (frames == 0) {
