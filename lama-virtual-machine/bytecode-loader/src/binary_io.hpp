@@ -18,7 +18,6 @@ using BinaryFile = std::unique_ptr<std::FILE, BinaryFileCloser>;
 
 BinaryFile OpenBinaryFile(const std::filesystem::path& path);
 
-// The file handle must outlive the reader.
 class BinaryReader {
  public:
   explicit BinaryReader(std::FILE& input);

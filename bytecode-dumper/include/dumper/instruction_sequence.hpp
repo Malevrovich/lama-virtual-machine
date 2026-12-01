@@ -9,8 +9,7 @@ namespace lama::dumper {
 
 /// @brief Immutable sequence of instructions in bytecode order.
 ///
-/// Accessors provide read-only access to the entries. Instruction indices
-/// refer to this sequence. After inserting, removing or reordering instructions,
+/// After inserting, removing or reordering instructions,
 /// construct a new sequence with updated byte offsets and target indices.
 class InstructionSequence {
  public:
@@ -35,7 +34,6 @@ class InstructionSequence {
   /// @return An iterator to the instruction starting at that offset, or @ref lama::dumper::InstructionSequence::end().
   [[nodiscard]] const_iterator FindByOffset(std::size_t byte_offset) const;
 
-  /// @pre The index belongs to this sequence and is in range.
   [[nodiscard]] const Entry& operator[](InstructionIndex index) const;
 
   [[nodiscard]] const_iterator begin() const noexcept;

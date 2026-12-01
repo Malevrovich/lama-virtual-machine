@@ -8,7 +8,7 @@
 
 namespace lama::bytecode_loader {
 
-// The file handle must outlive the writer. Flush checks buffered write errors.
+// Flush checks buffered write errors.
 class BinaryWriter {
  public:
   explicit BinaryWriter(std::FILE& output);

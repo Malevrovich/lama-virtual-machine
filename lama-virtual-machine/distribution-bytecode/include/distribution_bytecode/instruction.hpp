@@ -18,7 +18,6 @@ namespace lama::distribution_bytecode {
 ///
 /// Non-static fields are operands in file order. Counts stored as uint32_t use nonnegative
 /// int32 encodings. Reference types and capture lists have their own wire encodings.
-/// Add a type here to include it in the decoder's opcode table.
 using Operation =
     std::variant<op::Add, op::Sub, op::Mul, op::Div, op::Mod, op::Lt, op::Le, op::Gt, op::Ge, op::Eq, op::Ne, op::And,
                  op::Or, op::Sta, op::Drop, op::Dup, op::Swap, op::Elem, op::Const, op::StringLiteral, op::Sexp,
@@ -40,9 +39,7 @@ constexpr bool ContainsOperation(std::variant<Ops...>*) noexcept {
 
 /// @brief An aggregate file instruction registered in @ref lama::distribution_bytecode::Operation.
 ///
-/// The type must declare constant-expression opcode and mnemonic metadata with types
-/// @ref lama::distribution_bytecode::Opcode and std::string_view. Membership matches
-/// the exact type, without removing const or reference qualifiers.
+/// Membership matches the exact type, without removing const or reference qualifiers.
 template <typename T>
 concept InstructionOperation =
     detail::ContainsOperation<T>(static_cast<Operation*>(nullptr)) && std::is_aggregate_v<T> && requires {

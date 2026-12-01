@@ -27,7 +27,6 @@ class Instruction {
     return std::holds_alternative<Op>(operation_);
   }
 
-  /// @throws std::bad_variant_access If the instruction holds a different operation.
   template <typename Op>
   [[nodiscard]] decltype(auto) As() & {
     static_assert(InstructionOperation<Op>, "As<Op>() expects a bytecode operation type, such as op::Jump");
@@ -43,7 +42,6 @@ class Instruction {
   template <typename Op>
   decltype(auto) As() const&& = delete;
 
-  /// @return A pointer to the stored operation, or nullptr if its type differs.
   template <typename Op>
   [[nodiscard]] auto TryAs() & noexcept {
     static_assert(InstructionOperation<Op>, "TryAs<Op>() expects a bytecode operation type, such as op::Jump");
@@ -73,8 +71,7 @@ class Instruction {
   decltype(auto) Visit(Visitor&& visitor) const&& = delete;
 
   /// @brief Writes the mnemonic and operands of one instruction.
-  /// @param out Destination stream. The caller supplies the offset and newline.
-  /// @param module Owning module used to resolve strings and code targets.
+  /// The caller supplies the instruction offset and newline.
   void Print(std::ostream& out, const Module& module) const;
 
  private:

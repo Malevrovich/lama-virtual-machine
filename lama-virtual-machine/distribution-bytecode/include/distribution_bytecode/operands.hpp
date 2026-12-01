@@ -52,7 +52,7 @@ using VariableRef = std::variant<GlobalSlot, ExternalSymbol, LocalSlot, Argument
 
 /// @brief Capture references in file order, prefixed with a nonnegative int32 count.
 ///
-/// Each element occupies five file bytes. The count is represented by the vector's size.
+/// Each element occupies five file bytes.
 using CaptureList = std::vector<VariableRef>;
 
 }  // namespace lama::distribution_bytecode
