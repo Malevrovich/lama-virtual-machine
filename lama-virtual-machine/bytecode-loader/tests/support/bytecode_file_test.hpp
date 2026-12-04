@@ -30,89 +30,107 @@ class BytecodeFileTest : public testing::Test {
   BytecodeFile file;
   BytecodeModule module;
 
-  void SetUp() override {
-    const char* root = std::getenv("LAMA_TEST_BYTECODE_DIR");
-    ASSERT_NE(root, nullptr);
-    const auto seed = std::filesystem::path(root) / "lama/cases/module-loading/ModuleLoading.bc";
-    module = LoadBytecodeModule(seed);
-    file = LoadBytecodeFile(seed);
+  void SetUp() override;
 
-    auto name = (std::filesystem::temp_directory_path() / "lama-malformed-XXXXXX").string();
-    const int fd = mkstemp(name.data());
-    ASSERT_NE(fd, -1);
-    output_ = name;
-    ASSERT_EQ(close(fd), 0);
-  }
-
-  void TearDown() override {
-    if (!output_.empty()) std::filesystem::remove(output_);
-  }
+  void TearDown() override;
 
   // Locate instructions in the seed before changing its layout.
-  std::size_t Offset(distribution_bytecode::Opcode opcode) const {
-    for (std::size_t offset = 0; offset < module.code.size();) {
-      const auto instruction = distribution_bytecode::DecodeInstruction(module.code, offset);
-      if (module.code.at(offset) == static_cast<std::byte>(opcode)) return offset;
-      offset = instruction.next_offset;
-    }
-    throw std::logic_error("expected opcode is missing from ModuleLoading.bc");
-  }
+  std::size_t Offset(distribution_bytecode::Opcode opcode) const;
 
-  BytecodeFile::PublicSymbol& Export(SymbolFlag flag) {
-    const auto it = std::ranges::find(file.public_symbols, flag, &BytecodeFile::PublicSymbol::flag);
-    if (it == file.public_symbols.end()) throw std::logic_error("missing export in ModuleLoading.bc");
-    return *it;
-  }
+  BytecodeFile::PublicSymbol& Export(SymbolFlag flag);
 
-  std::size_t ClosureOffset(bool has_captures) const {
-    for (std::size_t offset = 0; offset < module.code.size();) {
-      const auto instruction = distribution_bytecode::DecodeInstruction(module.code, offset);
-      const auto* closure = std::get_if<distribution_bytecode::op::Closure>(&instruction.operation);
-      if (closure && !closure->captures.empty() == has_captures) return offset;
-      offset = instruction.next_offset;
-    }
-    throw std::logic_error("expected closure is missing from ModuleLoading.bc");
-  }
+  std::size_t ClosureOffset(bool has_captures) const;
 
-  void WriteInt32(std::size_t offset, std::int32_t value) {
-    if (offset > file.code.size() || sizeof(value) > file.code.size() - offset) {
-      throw std::out_of_range("int32 patch outside code section");
-    }
+  void WriteInt32(std::size_t offset, std::int32_t value);
 
-    binary_io::WriteLittleEndian(std::span(file.code).subspan(offset), value);
-  }
+  void ExpectRejected(std::string_view reason, std::optional<std::size_t> truncate_to = {});
 
-  void ExpectRejected(std::string_view reason, std::optional<std::size_t> truncate_to = {}) {
-    SaveBytecodeFile(output_, file);
-    if (truncate_to) std::filesystem::resize_file(output_, *truncate_to);
-    try {
-      ReadModule(output_);
-      FAIL() << "Loaded malformed module; expected: " << reason;
-    } catch (const std::runtime_error& error) {
-      EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
-    }
-  }
-
-  BytecodeModule LoadSavedFile() {
-    SaveBytecodeFile(output_, file);
-    return LoadBytecodeModule(output_);
-  }
+  BytecodeModule LoadSavedFile();
 
   virtual void ReadModule(const std::filesystem::path& path) const { LoadBytecodeModule(path); }
 
-  void ExpectDecodeRejected(std::size_t offset, std::string_view reason) {
-    SaveBytecodeFile(output_, file);
-    const auto loaded = LoadBytecodeModule(output_);
-    try {
-      distribution_bytecode::DecodeInstruction(loaded.code, offset);
-      FAIL() << "Decoded malformed instruction; expected: " << reason;
-    } catch (const std::runtime_error& error) {
-      EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
-    }
-  }
+  void ExpectDecodeRejected(std::size_t offset, std::string_view reason);
 
  private:
   std::filesystem::path output_;
 };
+
+inline void BytecodeFileTest::SetUp() {
+  const char* root = std::getenv("LAMA_TEST_BYTECODE_DIR");
+  ASSERT_NE(root, nullptr);
+  const auto seed = std::filesystem::path(root) / "lama/cases/module-loading/ModuleLoading.bc";
+  module = LoadBytecodeModule(seed);
+  file = LoadBytecodeFile(seed);
+
+  auto name = (std::filesystem::temp_directory_path() / "lama-malformed-XXXXXX").string();
+  const int fd = mkstemp(name.data());
+  ASSERT_NE(fd, -1);
+  output_ = name;
+  ASSERT_EQ(close(fd), 0);
+}
+
+inline void BytecodeFileTest::TearDown() {
+  if (!output_.empty()) std::filesystem::remove(output_);
+}
+
+inline std::size_t BytecodeFileTest::Offset(distribution_bytecode::Opcode opcode) const {
+  for (std::size_t offset = 0; offset < module.code.size();) {
+    const auto instruction = distribution_bytecode::DecodeInstruction(module.code, offset);
+    if (module.code.at(offset) == static_cast<std::byte>(opcode)) return offset;
+    offset = instruction.next_offset;
+  }
+  throw std::logic_error("expected opcode is missing from ModuleLoading.bc");
+}
+
+inline BytecodeFile::PublicSymbol& BytecodeFileTest::Export(SymbolFlag flag) {
+  const auto it = std::ranges::find(file.public_symbols, flag, &BytecodeFile::PublicSymbol::flag);
+  if (it == file.public_symbols.end()) throw std::logic_error("missing export in ModuleLoading.bc");
+  return *it;
+}
+
+inline std::size_t BytecodeFileTest::ClosureOffset(bool has_captures) const {
+  for (std::size_t offset = 0; offset < module.code.size();) {
+    const auto instruction = distribution_bytecode::DecodeInstruction(module.code, offset);
+    const auto* closure = std::get_if<distribution_bytecode::op::Closure>(&instruction.operation);
+    if (closure && !closure->captures.empty() == has_captures) return offset;
+    offset = instruction.next_offset;
+  }
+  throw std::logic_error("expected closure is missing from ModuleLoading.bc");
+}
+
+inline void BytecodeFileTest::WriteInt32(std::size_t offset, std::int32_t value) {
+  if (offset > file.code.size() || sizeof(value) > file.code.size() - offset) {
+    throw std::out_of_range("int32 patch outside code section");
+  }
+
+  binary_io::WriteLittleEndian(std::span(file.code).subspan(offset), value);
+}
+
+inline void BytecodeFileTest::ExpectRejected(std::string_view reason, std::optional<std::size_t> truncate_to) {
+  SaveBytecodeFile(output_, file);
+  if (truncate_to) std::filesystem::resize_file(output_, *truncate_to);
+  try {
+    ReadModule(output_);
+    FAIL() << "Loaded malformed module; expected: " << reason;
+  } catch (const std::runtime_error& error) {
+    EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
+  }
+}
+
+inline BytecodeModule BytecodeFileTest::LoadSavedFile() {
+  SaveBytecodeFile(output_, file);
+  return LoadBytecodeModule(output_);
+}
+
+inline void BytecodeFileTest::ExpectDecodeRejected(std::size_t offset, std::string_view reason) {
+  SaveBytecodeFile(output_, file);
+  const auto loaded = LoadBytecodeModule(output_);
+  try {
+    distribution_bytecode::DecodeInstruction(loaded.code, offset);
+    FAIL() << "Decoded malformed instruction; expected: " << reason;
+  } catch (const std::runtime_error& error) {
+    EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
+  }
+}
 
 }  // namespace lama::bytecode_loader::test

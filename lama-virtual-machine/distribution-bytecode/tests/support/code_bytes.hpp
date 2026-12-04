@@ -19,16 +19,18 @@ class CodeBytes {
 
   void Byte(std::uint8_t value) { bytes_.push_back(static_cast<std::byte>(value)); }
 
-  void Int32(std::int32_t value) {
-    const auto offset = bytes_.size();
-    bytes_.resize(offset + sizeof(value));
-    binary_io::WriteLittleEndian(std::span(bytes_).subspan(offset), value);
-  }
+  void Int32(std::int32_t value);
 
   [[nodiscard]] std::span<const std::byte> View() const noexcept { return bytes_; }
 
  private:
   std::vector<std::byte> bytes_;
 };
+
+inline void CodeBytes::Int32(std::int32_t value) {
+  const auto offset = bytes_.size();
+  bytes_.resize(offset + sizeof(value));
+  binary_io::WriteLittleEndian(std::span(bytes_).subspan(offset), value);
+}
 
 }  // namespace lama::distribution_bytecode::test
