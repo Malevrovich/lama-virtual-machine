@@ -28,11 +28,11 @@ TEST_F(ExecutionSmoke, ExecutesConstantsAndNativeWrite) {
   const auto difference = vm.Functions().RegisterNative({2, Difference});
   const auto write = RegisterWrite(vm.Functions());
   auto body = Body(root, 2);
-  body.Emit(core::Const{}, std::numeric_limits<std::int32_t>::min());
-  body.Emit(core::Const{}, std::numeric_limits<std::int32_t>::max());
-  body.Emit(core::Call{}, difference, 2);
-  body.Emit(core::Call{}, write, 1);
-  body.Emit(core::End{});
+  body.Emit(core::Const{}, std::numeric_limits<std::int32_t>::min())
+      .Emit(core::Const{}, std::numeric_limits<std::int32_t>::max())
+      .Emit(core::Call{}, difference, 2)
+      .Emit(core::Call{}, write, 1)
+      .Emit(core::End{});
   Publish(std::move(body));
 
   testing::internal::CaptureStdout();
@@ -50,17 +50,15 @@ TEST_F(ExecutionSmoke, CallsBytecodeWithArgumentsLocalsAndAnOlderTemporary) {
   const auto forward = vm.Operations().Register(
       {.mnemonic = "FORWARD_ARGUMENTS", .stack = {.pushed = {.fixed_count = 2}}}, ForwardArguments);
   auto main = Body(root);
-  main.Emit(core::Const{}, 99);
-  main.Emit(core::Const{}, 50);
-  main.Emit(core::Const{}, 8);
-  main.Emit(core::Call{}, leaf, 2);
-  main.Emit(core::Call{}, add, 2);
-  main.Emit(core::End{});
+  main.Emit(core::Const{}, 99)
+      .Emit(core::Const{}, 50)
+      .Emit(core::Const{}, 8)
+      .Emit(core::Call{}, leaf, 2)
+      .Emit(core::Call{}, add, 2)
+      .Emit(core::End{});
   Publish(std::move(main));
   auto callee = Body(leaf, 2, 1);
-  callee.Emit(forward);
-  callee.Emit(core::Call{}, difference, 2);
-  callee.Emit(core::End{});
+  callee.Emit(forward).Emit(core::Call{}, difference, 2).Emit(core::End{});
   Publish(std::move(callee));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(141));
 }
@@ -71,8 +69,7 @@ TEST_F(ExecutionSmoke, ExecutesADynamicallyRegisteredExtendedInstruction) {
       PushImmediate);
   const auto root = vm.Functions().Register();
   auto body = Body(root);
-  body.Emit(operation, 123456);
-  body.Emit(core::End{});
+  body.Emit(operation, 123456).Emit(core::End{});
   Publish(std::move(body));
   EXPECT_GE(operation.Value(), 255);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(123456));
@@ -82,9 +79,7 @@ TEST_F(ExecutionSmoke, RestartsAtEofAndPreservesGlobals) {
   const auto root = vm.Functions().Register();
   const auto count = vm.Operations().Register({.mnemonic = "COUNT_ENTRY"}, CountEntry);
   auto body = Body(root, 0, 1);
-  body.Emit(count);
-  body.Emit(core::Const{}, 42);
-  body.Emit(core::End{});
+  body.Emit(count).Emit(core::Const{}, 42).Emit(core::End{});
   Publish(std::move(body));
   int callbacks = 0;
   try {
@@ -120,8 +115,7 @@ TEST_F(ExecutionSmoke, RejectsValueStackExhaustion) {
 TEST_F(ExecutionSmoke, RejectsActivationStackExhaustion) {
   const auto root = vm.Functions().Register();
   auto body = Body(root);
-  body.Emit(core::Call{}, root, 0);
-  body.Emit(core::End{});
+  body.Emit(core::Call{}, root, 0).Emit(core::End{});
   Publish(std::move(body));
   ExpectError(root, "activation stack exhausted");
 }

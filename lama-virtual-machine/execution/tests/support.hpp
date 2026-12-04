@@ -66,8 +66,7 @@ inline CodeIndex ExecutionSmoke::Publish(FunctionBuilder&& body) {
 
 inline void ExecutionSmoke::PublishConstant(FunctionId function, int value) {
   auto body = Body(function);
-  body.Emit(core::Const{}, value);
-  body.Emit(core::End{});
+  body.Emit(core::Const{}, value).Emit(core::End{});
   Publish(std::move(body));
 }
 

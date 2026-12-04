@@ -25,10 +25,7 @@ int main() {
     const auto module = vm.Functions().Register();
 
     FunctionBuilder builder(vm.Operations(), module);
-    builder.Emit(core::Begin{}, 2, 0);
-    builder.Emit(core::Const{}, 42);
-    builder.Emit(core::Call{}, write, 1);
-    builder.Emit(core::End{});
+    builder.Emit(core::Begin{}, 2, 0).Emit(core::Const{}, 42).Emit(core::Call{}, write, 1).Emit(core::End{});
 
     const auto body = std::move(builder).Finalize();
     const auto entry = vm.Code().Append(body);

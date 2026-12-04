@@ -36,10 +36,10 @@ class FunctionBuilder {
   /// Label fields are resolved by @ref lama::execution::FunctionBuilder::Finalize.
   /// Failure leaves the body unchanged.
   template <typename... Args>
-  void Emit(OpId operation, Args... operands);
+  FunctionBuilder& Emit(OpId operation, Args... operands);
 
   template <typename... Args>
-  void EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands);
+  FunctionBuilder& EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands);
 
   Label NewLabel();
   /// @brief Binds a label before the next emitted instruction.
@@ -88,16 +88,17 @@ class FunctionBuilder {
 };
 
 template <typename... Args>
-void FunctionBuilder::Emit(OpId operation, Args... operands) {
-  EmitAt(std::nullopt, operation, operands...);
+FunctionBuilder& FunctionBuilder::Emit(OpId operation, Args... operands) {
+  return EmitAt(std::nullopt, operation, operands...);
 }
 
 template <typename... Args>
-void FunctionBuilder::EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands) {
+FunctionBuilder& FunctionBuilder::EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands) {
   const auto& desc = CheckOperation(operation, sizeof...(Args));
   [[maybe_unused]] std::size_t index = 0;
   const std::array<EncodedOperand, sizeof...(Args)> encoded{EncodeOperand(desc.operands[index++], operands)...};
   AppendInstruction(operation, desc, encoded, std::move(source));
+  return *this;
 }
 
 template <std::integral T>

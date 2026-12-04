@@ -31,8 +31,7 @@ TEST_F(ExecutionSmoke, ReplacesBytecodeWithNativeAndBack) {
   const auto leaf = Constant(42);
   const auto root = vm.Functions().Register();
   auto main = Body(root);
-  main.Emit(core::Call{}, leaf, 0);
-  main.Emit(core::End{});
+  main.Emit(core::Call{}, leaf, 0).Emit(core::End{});
   Publish(std::move(main));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
   vm.Functions().Publish(leaf, vm.Code(), NativeFunction{0, Seven});
@@ -49,15 +48,10 @@ TEST_F(ExecutionSmoke, FinishesTheActiveBodyAfterPublishingANativeReplacement) {
   const auto publish = vm.Operations().Register({.mnemonic = "PUBLISH_NATIVE", .operands = {OperandKind::kFunctionId}},
                                                 PublishNativeSeven);
   auto main = Body(root);
-  main.Emit(core::Call{}, leaf, 0);
-  main.Emit(core::Call{}, leaf, 0);
-  main.Emit(core::Call{}, difference, 2);
-  main.Emit(core::End{});
+  main.Emit(core::Call{}, leaf, 0).Emit(core::Call{}, leaf, 0).Emit(core::Call{}, difference, 2).Emit(core::End{});
   Publish(std::move(main));
   auto callee = Body(leaf);
-  callee.Emit(publish, leaf);
-  callee.Emit(core::Const{}, 42);
-  callee.Emit(core::End{});
+  callee.Emit(publish, leaf).Emit(core::Const{}, 42).Emit(core::End{});
   Publish(std::move(callee));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(35));
 }
@@ -66,8 +60,7 @@ TEST_F(ExecutionSmoke, LeavesAFailedReplacementInstalledAndRequiresReverificatio
   const auto root = Constant(42);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
   auto broken = Body(root);
-  broken.Emit(core::Call{}, FunctionId{999}, 0);
-  broken.Emit(core::End{});
+  broken.Emit(core::Call{}, FunctionId{999}, 0).Emit(core::End{});
   const auto entry = vm.Code().Append(std::move(broken).Finalize());
   EXPECT_THROW(vm.Functions().Publish(root, vm.Code(), entry), std::runtime_error);
   EXPECT_EQ(vm.Functions().GetEntry(root), entry);
@@ -109,13 +102,10 @@ TEST_F(ExecutionSmoke, RejectsAnUnknownReachableCallBeforeExecutingTheModule) {
   const auto leaf = vm.Functions().Register();
   const auto effect = vm.Functions().RegisterNative({0, SideEffect});
   auto main = Body(root);
-  main.Emit(core::Call{}, effect, 0);
-  main.Emit(core::Call{}, leaf, 1);
-  main.Emit(core::End{});
+  main.Emit(core::Call{}, effect, 0).Emit(core::Call{}, leaf, 1).Emit(core::End{});
   Publish(std::move(main));
   auto callee = Body(leaf, 1);
-  callee.Emit(core::Call{}, FunctionId{999}, 0);
-  callee.Emit(core::End{});
+  callee.Emit(core::Call{}, FunctionId{999}, 0).Emit(core::End{});
   Publish(std::move(callee));
   ExpectError(root, "unknown FunctionId 999");
   EXPECT_EQ(side_effects, 0);
@@ -125,8 +115,7 @@ TEST_F(ExecutionSmoke, RejectsACallWithMismatchedArity) {
   const auto native = vm.Functions().RegisterNative({1, Seven});
   const auto root = vm.Functions().Register();
   auto body = Body(root);
-  body.Emit(core::Call{}, native, 0);
-  body.Emit(core::End{});
+  body.Emit(core::Call{}, native, 0).Emit(core::End{});
   Publish(std::move(body));
   ExpectError(root, "arity mismatch");
 }
@@ -136,8 +125,7 @@ TEST_F(ExecutionSmoke, TraversesACycleOnceUsingTheProvidedMarks) {
   const auto second = vm.Functions().Register();
   for (const auto [owner, target] : {std::pair{first, second}, std::pair{second, first}}) {
     auto body = Body(owner);
-    body.Emit(core::Call{}, target, 0);
-    body.Emit(core::End{});
+    body.Emit(core::Call{}, target, 0).Emit(core::End{});
     Publish(std::move(body));
   }
   std::vector<std::uint8_t> visited(vm.Functions().Size());

@@ -47,11 +47,11 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
       FinishGc);
   const auto root = vm.Functions().Register();
   auto body = Body(root, 0, 1);
-  body.Emit(core::Call{}, make, 0);
-  body.Emit(core::Call{}, make, 0);
-  body.Emit(core::Call{}, collect, 1);
-  body.Emit(finish);
-  body.Emit(core::End{});
+  body.Emit(core::Call{}, make, 0)
+      .Emit(core::Call{}, make, 0)
+      .Emit(core::Call{}, collect, 1)
+      .Emit(finish)
+      .Emit(core::End{});
   Publish(std::move(body));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(0));
 }
