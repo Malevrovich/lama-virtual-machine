@@ -1,12 +1,4 @@
-add_executable(execution-unit-tests
-    operations/operation_registry.cpp
-    operations/core_operations.cpp
-    code/code_publication.cpp
-    code/instruction_encoding.cpp
-    verification/function_verifier.cpp
-    value.cpp
-    vm/vm.cpp
-)
-target_include_directories(execution-unit-tests PRIVATE ../src ../../../Lama/runtime)
-target_link_libraries(execution-unit-tests PRIVATE lama-execution lama-binary-io GTest::gtest_main)
-gtest_discover_tests(execution-unit-tests PROPERTIES LABELS execution)
+add_executable(execution-smoke-tests execution.cpp functions.cpp gc.cpp)
+target_include_directories(execution-smoke-tests PRIVATE ../src "${LAMA_RUNTIME_SOURCE_DIR}")
+target_link_libraries(execution-smoke-tests PRIVATE lama-execution lama-runtime GTest::gtest_main)
+gtest_discover_tests(execution-smoke-tests PROPERTIES LABELS execution TIMEOUT 10)

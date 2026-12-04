@@ -6,13 +6,33 @@
 
 namespace lama::execution {
 
+class OperationRegistry;
+
+namespace impl {
+template <typename Operation, typename Catalog>
+struct CatalogEntry;
+}
+
+/// @brief First operation ID encoded through EXT rather than a single byte.
+inline constexpr std::uint32_t kFirstExtendedOpId = 255;
+
 /// @brief Largest encodable operation ID: EXT carries at most two seven-bit groups.
 inline constexpr std::uint32_t kMaxOpId = 255 + 0x3fff;
 
 /// @brief Operation number in one @ref lama::execution::OperationRegistry, independent of file opcodes.
-struct OpId {
-  std::uint32_t value{};
+/// Obtained from the registry or conversion of a catalog instruction; direct construction from an integer is private.
+class OpId {
+ public:
+  constexpr std::uint32_t Value() const noexcept { return value_; }
   auto operator<=>(const OpId&) const = default;
+
+ private:
+  friend class OperationRegistry;
+  template <typename Operation, typename Catalog>
+  friend struct impl::CatalogEntry;
+  explicit constexpr OpId(std::uint32_t value) noexcept : value_(value) {}
+
+  std::uint32_t value_;
 };
 
 /// @brief Stable function number, independent of the entry of its current code version.

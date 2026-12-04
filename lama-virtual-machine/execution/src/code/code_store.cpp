@@ -7,6 +7,9 @@
 #include <stdexcept>
 #include <string>
 
+#include "binary_io/bytes.hpp"
+#include "code/instruction_encoding.hpp"
+#include "execution/operations/core_operations.hpp"
 #include "execution/verification/function_verifier.hpp"
 
 namespace lama::execution {
@@ -15,13 +18,19 @@ FunctionCode::FunctionCode(const FunctionBody& body, CodeIndex entry)
     : owner(body.Owner()),
       entry_ip(entry),
       byte_size(static_cast<std::uint32_t>(body.Bytes().size())),
+      argument_count(
+          binary_io::ReadNativeUnsafe<std::uint32_t>(body.Bytes().data() + detail::OpcodeSize(core::Begin::id))),
       source_map_(body.source_map_) {}
 
 CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : registry_(registry) {
+  if (capacity < detail::OpcodeSize(core::Eof::id)) {
+    throw std::length_error("code capacity cannot fit EOF");
+  }
   if (capacity > std::numeric_limits<std::uint32_t>::max()) {
     throw std::length_error("code capacity exceeds the u32 code-index range");
   }
   code_.resize(capacity);
+  detail::WriteOpcode(code_, size_, core::Eof::id);
 }
 
 CodeIndex CodeStore::Append(const FunctionBody& body) {
@@ -29,7 +38,7 @@ CodeIndex CodeStore::Append(const FunctionBody& body) {
     throw std::length_error("code store exhausted for FunctionId " + std::to_string(body.Owner().value));
   }
 
-  VerifyFunctionBody(body.Bytes(), registry_, body.Owner());
+  VerifyFunctionBodyStructure(body.Bytes(), registry_, body.Owner());
   const CodeIndex entry{static_cast<std::uint32_t>(size_)};
 
   // All allocations and checks finish before the non-throwing copy and relocation.
@@ -42,7 +51,7 @@ CodeIndex CodeStore::Append(const FunctionBody& body) {
 const FunctionCode& CodeStore::GetFunctionCode(CodeIndex entry) const {
   const auto found = std::lower_bound(
       entries_.begin(), entries_.end(), entry,
-      [](const FunctionCode& function_code, CodeIndex value) { return function_code.entry_ip < value; });
+      [](const FunctionCode& function_code, CodeIndex value) noexcept { return function_code.entry_ip < value; });
   if (found == entries_.end() || found->entry_ip != entry) {
     throw std::out_of_range("unknown function code at CodeIndex " + std::to_string(entry.value));
   }

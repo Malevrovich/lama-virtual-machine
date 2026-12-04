@@ -1,8 +1,7 @@
 #pragma once
 
 #include <cstddef>
-#include <stdexcept>
-#include <string>
+#include <cstdint>
 #include <vector>
 
 #include "execution/identifiers.hpp"
@@ -12,13 +11,13 @@ namespace lama::execution {
 
 /// @brief Append-only registry of internal operation descriptions and handlers.
 ///
-/// IDs are consecutive from zero and keep their meaning for this registry's lifetime;
-/// there is no removal or replacement. Names need not be unique: identity is the ID.
+/// Short and extended IDs are allocated independently. Mnemonics may repeat.
 /// Handlers and descriptions occupy separate arrays indexed by the same ID, so dispatch
 /// can read the handler table without accessing descriptions.
+/// A code-building/execution context uses one registry; IDs from unrelated registries must not be mixed.
 class OperationRegistry {
  public:
-  /// @brief Installs @ref lama::execution::core::Catalog before dynamic registrations.
+  /// @brief Installs the core operations.
   OperationRegistry();
 
   /// @brief Owns desc and returns a fresh @ref lama::execution::OpId.
@@ -27,30 +26,36 @@ class OperationRegistry {
   /// A failed registration leaves previous entries and the next ID unchanged.
   OpId Register(OperationDesc desc, OperationHandler handler);
 
-  /// @brief Returns a handler by value without accessing the description array.
-  /// @throws std::out_of_range With the numeric OpId if it is unknown.
-  /// The returned pointer remains valid after further registrations.
-  OperationHandler GetHandler(OpId id) const {
-    if (id.value >= handlers_.size()) [[unlikely]] {
-      throw std::out_of_range("unknown OpId " + std::to_string(id.value));
-    }
-    return GetHandlerUnsafe(id);
-  }
+  /// @brief Registers starting at @ref lama::execution::kFirstExtendedOpId, preserving short IDs.
+  /// Shares the extended sequence with @ref lama::execution::OperationRegistry::Register once short IDs run out.
+  /// Validation and failure guarantees are the same as for Register.
+  OpId RegisterExtended(OperationDesc desc, OperationHandler handler);
 
-  /// @brief Returns a handler without checking the ID, for dispatch of validated code.
-  /// The returned pointer remains valid after further registrations.
-  OperationHandler GetHandlerUnsafe(OpId id) const noexcept { return handlers_[id.value]; }
+  /// @brief Converts a numeric opcode to a registered operation ID.
+  /// @throws std::out_of_range If opcode exceeds the encodable range or has not been registered.
+  OpId Cast(std::uint32_t opcode) const;
 
-  /// @brief Looks up an owned description, checking that its ID has been registered.
-  /// @throws std::out_of_range With the numeric OpId if it is unknown.
-  /// The returned reference may be invalidated by @ref lama::execution::OperationRegistry::Register.
-  const OperationDesc& GetDescription(OpId id) const;
+  /// @brief Converts an opcode without checks when executing verified code.
+  /// The caller guarantees that opcode is in range and registered in the execution registry.
+  static constexpr OpId CastUnsafe(std::uint32_t opcode) noexcept { return OpId{opcode}; }
+
+  /// @brief Returns the stored handler of a registered ID without checks.
+  OperationHandler GetHandler(OpId id) const noexcept { return handlers_[id.Value()]; }
+
+  /// @brief Returns the owned description of a registered ID without checks.
+  /// The returned reference remains valid after further registrations.
+  const OperationDesc& GetDescription(OpId id) const noexcept { return descriptions_[id.Value()]; }
 
   std::size_t Size() const noexcept;
 
  private:
+  OpId RegisterAt(std::uint32_t& next, OperationDesc desc, OperationHandler handler);
+
   std::vector<OperationHandler> handlers_;
   std::vector<OperationDesc> descriptions_;
+  std::uint32_t next_short_{};
+  std::uint32_t next_extended_{kFirstExtendedOpId};
+  std::size_t size_{};
 };
 
 }  // namespace lama::execution

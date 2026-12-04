@@ -1,0 +1,89 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include <gtest/gtest.h>
+
+#include "execution/code/function_builder.hpp"
+#include "execution/operations/core_operations.hpp"
+#include "execution/vm/vm.hpp"
+
+namespace lama::execution::test {
+
+struct Finished {
+  Value result;
+};
+
+inline Value RunOnce(Vm& vm, FunctionId function) {
+  try {
+    vm.RunModule(function, [](const Value& result) { throw Finished{result}; });
+  } catch (const Finished& finished) {
+    return finished.result;
+  }
+}
+
+class ExecutionSmoke : public testing::Test {
+ protected:
+  static constexpr std::size_t kValueStackCapacity = 8;
+
+  void SetUp() override { vm.Globals().Allocate(1); }
+  void TearDown() override;
+  FunctionBuilder Body(FunctionId owner, std::uint32_t arguments = 0, std::uint32_t locals = 0);
+  CodeIndex Publish(FunctionBuilder&& body);
+  void PublishConstant(FunctionId function, int value);
+  FunctionId Constant(int value);
+  void ExpectError(FunctionId function, std::string_view message);
+
+  Vm vm{{.code_capacity = 1024,
+         .value_stack_capacity = kValueStackCapacity,
+         .activation_stack_capacity = 4,
+         .function_capacity = 8},
+        1};
+};
+
+inline void ExecutionSmoke::TearDown() {
+  EXPECT_TRUE(vm.Frames().Empty());
+  EXPECT_EQ(vm.StackPointer(), vm.StackOrigin());
+}
+
+inline FunctionBuilder ExecutionSmoke::Body(FunctionId owner, std::uint32_t arguments, std::uint32_t locals) {
+  FunctionBuilder body(vm.Operations(), owner);
+  body.Emit(core::Begin{}, arguments, locals);
+  return body;
+}
+
+inline CodeIndex ExecutionSmoke::Publish(FunctionBuilder&& body) {
+  const auto owner = body.Owner();
+  const auto entry = vm.Code().Append(std::move(body).Finalize());
+  vm.Functions().Publish(owner, vm.Code(), entry);
+  return entry;
+}
+
+inline void ExecutionSmoke::PublishConstant(FunctionId function, int value) {
+  auto body = Body(function);
+  body.Emit(core::Const{}, value);
+  body.Emit(core::End{});
+  Publish(std::move(body));
+}
+
+inline FunctionId ExecutionSmoke::Constant(int value) {
+  const auto function = vm.Functions().Register();
+  PublishConstant(function, value);
+  return function;
+}
+
+inline void ExecutionSmoke::ExpectError(FunctionId function, std::string_view message) {
+  try {
+    RunOnce(vm, function);
+    FAIL() << "invalid program succeeded";
+  } catch (const std::runtime_error& error) {
+    EXPECT_NE(std::string(error.what()).find(message), std::string::npos);
+  }
+}
+
+}  // namespace lama::execution::test

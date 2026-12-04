@@ -15,7 +15,7 @@ Linux x86_64, Clang 18, C++20, CMake 3.26+.
 | `make lama` | Собрать и установить Lama |
 | `make tooling` | Обновить `compile_commands.json` для Lama и обоих CMake-проектов |
 | `make bytecode-dumper` | Собрать [дампер](bytecode-dumper/README.md) |
-| `make lama-virtual-machine` | Собрать каркас интерпретатора в `build/clang18/lama-virtual-machine/` |
+| `make lama-virtual-machine` | Собрать ВМ в `build/clang18/lama-virtual-machine/` |
 | `make test` | Собрать ВМ и дампер, запустить тесты |
 | `make update-goldens` | Принять изменения эталонов дампера из последнего прогона через `dune promote` |
 
@@ -23,14 +23,24 @@ Linux x86_64, Clang 18, C++20, CMake 3.26+.
 добавьте `PRESET=clang18-release`. `make tooling` обновляет базы clangd в
 стандартном каталоге `build/`.
 
-Чтобы загрузить секции файла байткода:
+Запуск демонстрационной ВМ:
 
 ```sh
-./build/clang18/lama-virtual-machine/lama-virtual-machine path/to/program.bc
+./build/clang18/lama-virtual-machine/lama-virtual-machine
 ```
 
-Загрузчик проверяет заголовок, границы секций, таблицу строк и метаданные,
-сохраняет код как массив байтов.
-Семантические проверки индексированной последовательности сейчас выполняет
-дампер. Каркас ВМ пока только загружает модуль; полный контроль входного
-байткода перед исполнением будет добавлен на следующих этапах.
+## Рантайм Lama
+
+По умолчанию CMake собирает `Lama/runtime/` с `LAMA_ENV=0` при сборке ВМ.
+Архив лежит в `lama-runtime/runtime.a` внутри каталога сборки.
+
+Готовый архив с [ABI рантайма Lama](lama-virtual-machine/execution/src/runtime/runtime_abi.hpp)
+передаётся через `LAMA_RUNTIME_ARCHIVE`.
+
+```sh
+make lama-virtual-machine LAMA_RUNTIME_ARCHIVE=/path/to/runtime.a
+```
+
+При прямом запуске CMake задайте `-DLAMA_RUNTIME_ARCHIVE=/path/to/runtime.a`.
+Для другого каталога исходников или заголовков используйте
+`LAMA_RUNTIME_SOURCE_DIR`.

@@ -20,6 +20,8 @@ struct FunctionCode {
   FunctionId owner;
   CodeIndex entry_ip;
   std::uint32_t byte_size{};
+  /// @brief Arity from the verified BEGIN, cached when this version is placed.
+  std::uint32_t argument_count{};
 
  private:
   friend class CodeStore;
@@ -32,10 +34,14 @@ struct FunctionCode {
 /// @brief Append-only shared executable bytes, allocated to final capacity at construction.
 ///
 /// The byte allocation never moves or grows. Appending a version neither publishes it nor
-/// changes old versions. Every placed version has passed @ref lama::execution::VerifyFunctionBody.
+/// changes old versions. A reserved EOF precedes all function versions; it is not itself a function.
+/// Every placed version has passed @ref lama::execution::VerifyFunctionBodyStructure.
 class CodeStore {
  public:
-  /// @throws std::length_error If capacity exceeds the u32 code-index range.
+  static constexpr CodeIndex kEofEntry{0};
+
+  /// @brief Allocates the final byte capacity and writes EOF at @ref lama::execution::CodeStore::kEofEntry.
+  /// @throws std::length_error If capacity cannot fit EOF or exceeds the u32 code-index range.
   CodeStore(const OperationRegistry& registry, std::size_t capacity);
 
   /// @brief Verifies a finalized function, then places it and rebases its targets to absolute code indices.
@@ -55,10 +61,11 @@ class CodeStore {
   /// The end cursor belongs to this version even if another version starts at that same index.
   std::optional<SourcePosition> GetSourcePositionBefore(CodeIndex entry, CodeIndex cursor) const;
 
-  /// @brief Only initialized code bytes; existing byte views remain valid after append.
+  /// @brief Initialized code bytes, including EOF; existing byte views remain valid after append.
   std::span<const std::byte> Bytes() const noexcept { return {code_.data(), size_}; }
   std::size_t Size() const noexcept { return size_; }
   std::size_t Capacity() const noexcept { return code_.size(); }
+  const OperationRegistry& Operations() const noexcept { return registry_; }
 
  private:
   const OperationRegistry& registry_;

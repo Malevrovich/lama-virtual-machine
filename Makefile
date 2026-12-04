@@ -3,6 +3,8 @@ export CC
 
 BUILD_DIR ?= build
 PRESET ?= clang18
+LAMA_RUNTIME_SOURCE_DIR ?= $(CURDIR)/Lama/runtime
+LAMA_RUNTIME_ARCHIVE ?=
 
 ifneq ($(words $(abspath $(BUILD_DIR))),1)
 $(error BUILD_DIR must be a non-empty path without spaces)
@@ -13,13 +15,16 @@ vm_build_dir := $(preset_build_dir)/lama-virtual-machine
 dumper_build_dir := $(preset_build_dir)/bytecode-dumper
 cmake_testing := $(if $(filter test test-lama-virtual-machine,$(MAKECMDGOALS)),-DBUILD_TESTING=ON)
 
-.PHONY: lama tooling
+.PHONY: lama lama-runtime tooling
 .PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
 .PHONY: test test-lama-virtual-machine update-goldens
 
 lama:
 	cd Lama && GNUMAKEFLAGS="CC=$(CC)" opam exec -- dune build --profile=release @install
 	cd Lama && opam exec -- dune install --profile=release
+
+lama-runtime: configure-lama-virtual-machine
+	cmake --build "$(vm_build_dir)" --target lama-runtime-archive
 
 # Bear needs a full rebuild to record all compile commands.
 tooling:
@@ -35,7 +40,8 @@ bytecode-dumper: configure-bytecode-dumper
 	cmake --build "$(dumper_build_dir)"
 
 configure-lama-virtual-machine:
-	cmake --preset "$(PRESET)" -S lama-virtual-machine -B "$(vm_build_dir)" $(cmake_testing)
+	cmake --preset "$(PRESET)" -S lama-virtual-machine -B "$(vm_build_dir)" $(cmake_testing) \
+		-DLAMA_RUNTIME_ARCHIVE="$(LAMA_RUNTIME_ARCHIVE)" -DLAMA_RUNTIME_SOURCE_DIR="$(LAMA_RUNTIME_SOURCE_DIR)"
 
 lama-virtual-machine: configure-lama-virtual-machine
 	cmake --build "$(vm_build_dir)"

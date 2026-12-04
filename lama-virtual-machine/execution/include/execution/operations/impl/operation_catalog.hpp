@@ -9,33 +9,66 @@
 
 namespace lama::execution::impl {
 
-/// @brief Ordered operation types with compile-time IDs.
+/// @brief Catalog delimiter: subsequent operations use IDs starting at @ref lama::execution::kFirstExtendedOpId.
+struct Extended {};
+
+/// @brief Ordered operation types with compile-time IDs and an optional @ref lama::execution::impl::Extended delimiter.
 template <typename... Operations>
 struct OperationCatalog {
+  static_assert((std::size_t{0} + ... + std::is_same_v<Operations, Extended>) <= 1,
+                "the extended-operation delimiter must occur at most once");
+
+  /// @brief Number of instructions, excluding the delimiter.
   static constexpr std::size_t Size() noexcept;
+  /// @brief Number of instructions before the delimiter, or all instructions if it is absent.
+  static constexpr std::size_t ShortSize() noexcept;
 
   template <typename Operation>
-  static consteval OpId Id();
+  static consteval std::uint32_t Index();
 };
 
+/// @brief Stateless instruction tag with an implicit conversion to its catalog operation ID.
 template <typename Operation, typename Catalog>
 struct CatalogEntry {
-  static constexpr OpId id = Catalog::template Id<Operation>();
+  static constexpr OpId id{Catalog::template Index<Operation>()};
+
+  /// @brief Converts an instruction tag to its registered operation ID without storing per-instance state.
+  constexpr operator OpId() const noexcept { return id; }
 };
 
 template <typename... Operations>
 constexpr std::size_t OperationCatalog<Operations...>::Size() noexcept {
+  return (std::size_t{0} + ... + !std::is_same_v<Operations, Extended>);
+}
+
+template <typename... Operations>
+constexpr std::size_t OperationCatalog<Operations...>::ShortSize() noexcept {
+  constexpr std::array<bool, sizeof...(Operations)> delimiters{std::is_same_v<Operations, Extended>...};
+  for (std::size_t index = 0; index < delimiters.size(); ++index) {
+    if (delimiters[index]) return index;
+  }
   return sizeof...(Operations);
 }
 
 template <typename... Operations>
 template <typename Operation>
-consteval OpId OperationCatalog<Operations...>::Id() {
+consteval std::uint32_t OperationCatalog<Operations...>::Index() {
+  static_assert(!std::is_same_v<Operation, Extended>, "the delimiter is not an instruction");
   static_assert((std::size_t{0} + ... + std::is_same_v<Operation, Operations>) == 1,
                 "an operation must occur exactly once in the catalog");
-  constexpr std::array matches{std::is_same_v<Operation, Operations>...};
-  for (std::uint32_t index = 0; index < matches.size(); ++index) {
-    if (matches[index]) return OpId{index};
+  static_assert(ShortSize() <= kFirstExtendedOpId, "short operations exceed the single-byte opcode range");
+  static_assert(Size() - ShortSize() <= kMaxOpId + 1 - kFirstExtendedOpId,
+                "extended operations exceed the EXT opcode range");
+  constexpr std::array<bool, sizeof...(Operations)> matches{std::is_same_v<Operation, Operations>...};
+  constexpr std::array<bool, sizeof...(Operations)> delimiters{std::is_same_v<Operations, Extended>...};
+  std::uint32_t id = 0;
+  for (std::size_t index = 0; index < matches.size(); ++index) {
+    if (delimiters[index]) {
+      id = kFirstExtendedOpId;
+    } else {
+      if (matches[index]) return id;
+      ++id;
+    }
   }
   throw "operation is missing from the catalog";
 }

@@ -1,125 +1,83 @@
 #include "execution/vm/vm.hpp"
 
-#include <algorithm>
 #include <exception>
-#include <limits>
+#include <functional>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
-#include "binary_io/bytes.hpp"
 #include "code/instruction_encoding.hpp"
 
 namespace lama::execution {
-namespace {
+Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
+    : functions_(limits.function_capacity),
+      code_(operations_, limits.code_capacity),
+      values_(limits.value_stack_capacity, global_capacity, runtime_),
+      operands_(values_),
+      globals_(values_),
+      frames_(limits.activation_stack_capacity, operands_) {}
 
-std::size_t ValueWordCount(std::size_t stack_capacity, std::uint32_t global_count) {
-  const auto max = std::numeric_limits<std::size_t>::max();
-  if (stack_capacity == max || global_count > max - 1 - stack_capacity) {
-    throw std::length_error("value storage size overflows");
-  }
-  return 1 + stack_capacity + global_count;
-}
-
-}  // namespace
-
-Vm::Vm(VmLimits limits, std::uint32_t global_count)
-    : code_(operations_, limits.code_capacity),
-      words_(ValueWordCount(limits.value_stack_capacity, global_count), BoxInteger(0)),
-      frame_capacity_(limits.activation_stack_capacity),
-      origin_{limits.value_stack_capacity + 1},
-      sp_(origin_) {
-  frames_.reserve(frame_capacity_);
-}
-
-Value Vm::RunModule(FunctionId function) {
-  if (!frames_.empty()) throw std::logic_error("VM is already running");
+[[noreturn]] void Vm::RunModuleImpl(FunctionId function, void* context, CompletionHandler on_finished) {
+  if (on_finished_ != nullptr) throw std::logic_error("VM is already running");
   const auto entry = functions_.GetEntry(function);
-  if (frame_capacity_ == 0) throw std::length_error("activation stack exhausted");
+  functions_.VerifyCalls(function, code_);
+  values_.InitializeRuntime();
 
+  auto cleanup = std::mem_fn(&Vm::CleanupExecution);
+  const std::unique_ptr<Vm, decltype(cleanup)> execution(this, cleanup);
+
+  frames_.EnterRoot(entry, CodeStore::kEofEntry);
   ip_ = entry;
-  frames_.push_back({.body_entry_ip = entry, .return_ip = std::nullopt, .base = origin_, .restore_sp = origin_});
+  start_function_ = function;
+  completion_context_ = context;
+  on_finished_ = on_finished;
 
   try {
-    while (!frames_.empty()) {
+    for (;;) {
       const auto operation = TakeOpcode();
-      operations_.GetHandlerUnsafe(operation)(*this, operation);
+      operations_.GetHandler(operation)(*this, operation);
     }
-    return result_;
   } catch (const std::exception& error) {
-    const auto message = DescribeError(function, entry, error.what());
-    ResetExecution();
-    throw std::runtime_error(message);
+    if (frames_.Empty()) throw;  // EOF belongs to the host, not a bytecode activation.
+    throw std::runtime_error(DescribeError(error.what()));
   } catch (...) {
-    const auto message = DescribeError(function, entry, "unknown exception");
-    ResetExecution();
-    throw std::runtime_error(message);
+    if (frames_.Empty()) throw;
+    throw std::runtime_error(DescribeError("unknown exception"));
   }
 }
 
-template <typename T>
-T Vm::TakeNative() {
-  const auto value = binary_io::ReadNativeUnsafe<T>(code_.Bytes().data() + ip_.value);
-  ip_.value += sizeof(T);
-  return value;
+void Vm::CleanupExecution() noexcept {
+  frames_.Reset();
+  PublishRoots();
+  on_finished_ = nullptr;
+  completion_context_ = nullptr;
 }
 
-OpId Vm::TakeOpcode() {
-  const auto code = code_.Bytes();
-  return detail::DecodeOpcode([&]() { return std::to_integer<std::uint32_t>(code[ip_.value++]); });
+void Vm::FinishModule() {
+  PublishRoots();
+  on_finished_(completion_context_, values_.Values()[operands_.Pointer().value]);
+  operands_.Reset();
+  const auto entry = functions_.GetEntry(start_function_);
+  frames_.EnterRoot(entry, CodeStore::kEofEntry);
+  ip_ = entry;
 }
 
-std::uint8_t Vm::TakeU8() { return TakeNative<std::uint8_t>(); }
+OpId Vm::TakeOpcode() noexcept { return detail::DecodeOpcode(code_.Bytes(), ip_.value); }
 
-std::int8_t Vm::TakeI8() { return TakeNative<std::int8_t>(); }
-
-std::int32_t Vm::TakeI32() { return TakeNative<std::int32_t>(); }
-
-std::uint32_t Vm::TakeU32() { return TakeNative<std::uint32_t>(); }
-
-void Vm::Push(Value value) {
-  if (sp_.value == 1) throw std::length_error("value stack exhausted");
-  words_[--sp_.value] = value;
-}
-
-Value Vm::Pop() {
-  if (sp_ == frames_.back().base) throw std::out_of_range("temporary value stack is empty");
-  return words_[sp_.value++];
-}
-
-void Vm::Begin(std::uint32_t local_count) {
-  if (local_count > sp_.value - 1) throw std::length_error("value stack exhausted by local slots");
-  const auto base = sp_.value - local_count;
-  std::fill(words_.begin() + base, words_.begin() + sp_.value, BoxInteger(0));
-  sp_.value = base;
-  frames_.back().base = sp_;
-}
-
-void Vm::Return() {
-  const auto& frame = frames_.back();
-  if (frame.base.value - sp_.value != 1) throw std::runtime_error("END requires exactly one temporary result");
-  result_ = Pop();
-  sp_ = frame.restore_sp;
-  frames_.pop_back();
-}
-
-std::string Vm::DescribeError(FunctionId function, CodeIndex entry, const char* message) const {
+std::string Vm::DescribeError(const char* message) const {
+  const auto entry = frames_.Current().body_entry_ip;
+  const auto function = code_.GetFunctionCode(entry).owner;
   std::optional<SourcePosition> source;
   try {
     source = code_.GetSourcePositionBefore(entry, ip_);
   } catch (const std::out_of_range&) {
   }
-  std::string location = "FunctionId " + std::to_string(function.value) + " (" + functions_.Get(function).name +
-                         "), IP " + std::to_string(ip_.value);
+  std::string location = "FunctionId " + std::to_string(function.value) + ", IP " + std::to_string(ip_.value);
   if (source) {
     location += ", " + source->module + " byte " + std::to_string(source->byte_offset);
     if (source->line) location += " line " + std::to_string(*source->line);
   }
   return location + ": " + message;
-}
-
-void Vm::ResetExecution() noexcept {
-  frames_.clear();
-  sp_ = origin_;
 }
 
 }  // namespace lama::execution

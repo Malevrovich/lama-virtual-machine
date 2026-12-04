@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "execution/operations/core_operations.hpp"
@@ -34,45 +35,61 @@ void RegisterOperation(OperationRegistry& registry) {
                     detail::IsValidStackCount(Operation::operands, Operation::stack.popped) &&
                     detail::IsValidStackCount(Operation::operands, Operation::stack.pushed),
                 "invalid core operation");
-  registry.Register({.mnemonic = std::string(Operation::mnemonic),
+  OperationDesc desc{.mnemonic = std::string(Operation::mnemonic),
                      .operands = {Operation::operands.begin(), Operation::operands.end()},
-                     .stack = Operation::stack},
-                    handler);
+                     .stack = Operation::stack};
+  if constexpr (Operation::id.Value() < kFirstExtendedOpId) {
+    registry.Register(std::move(desc), handler);
+  } else {
+    registry.RegisterExtended(std::move(desc), handler);
+  }
 }
 
 template <typename... Operations>
 void RegisterCatalog(OperationRegistry& registry, impl::OperationCatalog<Operations...>) {
-  (RegisterOperation<Operations>(registry), ...);
+  (
+      [&] {
+        if constexpr (!std::is_same_v<Operations, impl::Extended>) RegisterOperation<Operations>(registry);
+      }(),
+      ...);
 }
 
 }  // namespace
 
-OperationRegistry::OperationRegistry() { RegisterCatalog(*this, core::Catalog{}); }
+OperationRegistry::OperationRegistry() : handlers_(kMaxOpId + 1), descriptions_(kMaxOpId + 1) {
+  RegisterCatalog(*this, core::Catalog{});
+}
 
 OpId OperationRegistry::Register(OperationDesc desc, OperationHandler handler) {
+  auto& next = next_short_ < kFirstExtendedOpId ? next_short_ : next_extended_;
+  return RegisterAt(next, std::move(desc), handler);
+}
+
+OpId OperationRegistry::RegisterExtended(OperationDesc desc, OperationHandler handler) {
+  return RegisterAt(next_extended_, std::move(desc), handler);
+}
+
+OpId OperationRegistry::RegisterAt(std::uint32_t& next, OperationDesc desc, OperationHandler handler) {
   ValidateDescription(desc, handler);
-  if (handlers_.size() > kMaxOpId) {
+  if (next > kMaxOpId) {
     throw std::length_error("operation registry exhausted the two-byte EXT opcode range");
   }
 
-  const OpId id{static_cast<std::uint32_t>(handlers_.size())};
-  descriptions_.push_back(std::move(desc));
-  try {
-    handlers_.push_back(handler);
-  } catch (...) {
-    descriptions_.pop_back();
-    throw;
-  }
+  const OpId id{next};
+  descriptions_[next] = std::move(desc);
+  handlers_[next] = handler;
+  ++next;
+  ++size_;
   return id;
 }
 
-const OperationDesc& OperationRegistry::GetDescription(OpId id) const {
-  if (id.value >= descriptions_.size()) {
-    throw std::out_of_range("unknown OpId " + std::to_string(id.value));
+OpId OperationRegistry::Cast(std::uint32_t opcode) const {
+  if (opcode > kMaxOpId || handlers_[opcode] == nullptr) {
+    throw std::out_of_range("unknown OpId " + std::to_string(opcode));
   }
-  return descriptions_[id.value];
+  return CastUnsafe(opcode);
 }
 
-std::size_t OperationRegistry::Size() const noexcept { return handlers_.size(); }
+std::size_t OperationRegistry::Size() const noexcept { return size_; }
 
 }  // namespace lama::execution

@@ -32,6 +32,7 @@ class FunctionBuilder {
 
   /// @brief Immediately encodes an instruction, checking operand count, types and ranges.
   ///
+  /// Catalog tags such as @ref lama::execution::core::Begin convert to @ref lama::execution::OpId.
   /// Label fields are resolved by @ref lama::execution::FunctionBuilder::Finalize.
   /// Failure leaves the body unchanged.
   template <typename... Args>
