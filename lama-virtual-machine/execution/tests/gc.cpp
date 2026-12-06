@@ -2,6 +2,7 @@
 #include "support.hpp"
 
 extern "C" void* LmakeString(aint length);
+extern "C" void* gc_alloc(std::size_t size);
 
 namespace lama::execution::test {
 namespace {
@@ -16,12 +17,15 @@ Value MakeString(NativeArguments) {
 Value CollectWithRoots(NativeArguments arguments) {
   auto* roots = reinterpret_cast<Value*>(__gc_stack_top) + 1;
   auto* end = reinterpret_cast<Value*>(__gc_stack_bottom);
-  EXPECT_EQ(end - roots, 4);  // Argument, older temporary, local and global.
+  if (end - roots != 4) {
+    ADD_FAILURE() << "expected argument, older temporary, local and global roots";
+    return BoxInteger(0);
+  }
   roots[2] = arguments[0];
   end[-1] = roots[1];
   const auto old_argument = arguments[0];
   const auto old_temporary = roots[1];
-  LmakeString(BoxInteger(4096));
+  gc_alloc(0);
   EXPECT_NE(arguments[0], old_argument);
   EXPECT_NE(roots[1], old_temporary);
   EXPECT_EQ(roots[2], arguments[0]);
