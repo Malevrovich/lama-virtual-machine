@@ -78,7 +78,7 @@ struct Line {
   static constexpr Opcode opcode = Opcode::kLine;
   static constexpr std::string_view mnemonic = "LINE";
 
-  std::int32_t number{};
+  std::uint32_t number{};
 };
 
 struct End {

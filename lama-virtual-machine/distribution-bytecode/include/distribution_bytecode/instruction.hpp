@@ -16,7 +16,7 @@ namespace lama::distribution_bytecode {
 
 /// @brief Supported file instructions, each identified by its static opcode.
 ///
-/// Non-static fields are operands in file order. Counts stored as uint32_t use nonnegative
+/// Non-static fields are operands in file order. Operands stored as uint32_t use nonnegative
 /// int32 encodings. Reference types and capture lists have their own wire encodings.
 using Operation =
     std::variant<op::Add, op::Sub, op::Mul, op::Div, op::Mod, op::Lt, op::Le, op::Gt, op::Ge, op::Eq, op::Ne, op::And,

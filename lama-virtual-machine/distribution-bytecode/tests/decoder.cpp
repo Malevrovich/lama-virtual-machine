@@ -59,5 +59,19 @@ TEST(FileDecoderSmoke, ReadsClosureWithCapturesAndExternalReferences) {
   EXPECT_EQ(std::get<ExternalSymbol>(closure.captures[1]).name.byte_offset, 0u);
 }
 
+TEST(FileDecoderSmoke, RejectsNegativeLineNumber) {
+  test::CodeBytes code;
+  code.Byte(0xfe);
+  code.Op(Opcode::kLine);
+  code.Int32(-1);
+
+  try {
+    DecodeInstruction(code.View(), 1);
+    ADD_FAILURE() << "Expected a negative line number error";
+  } catch (const std::runtime_error& error) {
+    EXPECT_STREQ(error.what(), "code at 0x00000001: negative number: -1");
+  }
+}
+
 }  // namespace
 }  // namespace lama::distribution_bytecode
