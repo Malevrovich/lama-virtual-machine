@@ -65,7 +65,9 @@ class Vm {
 
   /// @brief Executes a published module indefinitely, invoking on_finished at EOF after each root return.
   ///
-  /// The host supplies no arguments, even if BEGIN declares them.
+  /// Provide arguments in source order. Their count must match the entry's BEGIN.
+  /// The VM copies them into the root frame using the CALL layout. The argument slots remain GC roots
+  /// through the callback and are reused on restart.
   /// Reachable core CALL targets and arities are verified before executing any instruction.
   /// The callback receives a live const reference to the result slot, which remains a GC root during the call.
   /// It may capture host state and invoke GC, but must not mutate the VM's operand stack or frames.
@@ -75,10 +77,11 @@ class Vm {
   /// The callable is borrowed for this invocation; callback dispatch does not allocate memory.
   /// @throws std::logic_error For a recursive host entry, a non-bytecode/unpublished function or another runtime owner.
   /// @throws std::out_of_range For an unknown function.
-  /// @throws std::length_error If there is no room for the root frame.
+  /// @throws std::invalid_argument If the entry's declared arity differs from the number of host arguments.
+  /// @throws std::length_error If there is no room for the root frame or its arguments.
   /// @throws std::runtime_error With the function, raw IP and nearest preceding source position on execution errors.
   template <typename Callback>
-  [[noreturn]] void RunModule(FunctionId entry, Callback&& on_finished);
+  [[noreturn]] void RunModule(FunctionId entry, std::span<const Value> arguments, Callback&& on_finished);
 
   /// @brief Invokes the completion callback and restarts the module if it returns; called only by EOF.
   void FinishModule();
@@ -105,7 +108,8 @@ class Vm {
  private:
   using CompletionHandler = void (*)(void*, const Value&);
 
-  [[noreturn]] void RunModuleImpl(FunctionId entry, void* context, CompletionHandler on_finished);
+  [[noreturn]] void RunModuleImpl(FunctionId entry, std::span<const Value> arguments, void* context,
+                                  CompletionHandler on_finished);
   void CleanupExecution() noexcept;
 
   template <typename T>
@@ -152,9 +156,9 @@ inline T Vm::TakeNative() noexcept {
 }
 
 template <typename Callback>
-[[noreturn]] void Vm::RunModule(FunctionId entry, Callback&& on_finished) {
+[[noreturn]] void Vm::RunModule(FunctionId entry, std::span<const Value> arguments, Callback&& on_finished) {
   auto callback = [&](const Value& result) { on_finished(result); };
-  RunModuleImpl(entry, &callback,
+  RunModuleImpl(entry, arguments, &callback,
                 [](void* context, const Value& result) { (*static_cast<decltype(callback)*>(context))(result); });
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 
 #include "execution/code/native_function.hpp"
@@ -19,6 +20,9 @@ class OperandStack {
   OperandStack& operator=(const OperandStack&) = delete;
 
   void Push(Value value);
+
+  /// @brief Pushes host arguments in source order using the ordinary call layout.
+  void PushArguments(std::span<const Value> arguments);
 
   /// @brief Pops only within the current frame's temporary range [Pointer(), base).
   Value Pop(StackIndex base);

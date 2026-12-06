@@ -1,6 +1,7 @@
 #include "execution/values/operand_stack.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <stdexcept>
 
 namespace lama::execution {
@@ -11,6 +12,18 @@ namespace lama::execution {
 
 [[noreturn]] void OperandStack::ThrowMissingArguments() {
   throw std::out_of_range("not enough temporary arguments for CALL");
+}
+
+void OperandStack::PushArguments(std::span<const Value> arguments) {
+  if (arguments.empty()) return;
+  const auto sp = Pointer().value;
+  if (arguments.size() > sp - 1) ThrowExhausted();
+
+  const auto base = sp - arguments.size();
+  auto* const slots = storage_.words_.data() + base;
+  std::memmove(slots, arguments.data(), arguments.size_bytes());
+  std::reverse(slots, slots + arguments.size());
+  storage_.SetOperandBegin(StackIndex{base});
 }
 
 void OperandStack::AllocateLocals(std::uint32_t count) {

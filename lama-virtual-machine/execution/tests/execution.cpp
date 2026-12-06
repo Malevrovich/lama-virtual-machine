@@ -1,5 +1,8 @@
+#include <array>
 #include <cstdint>
 #include <limits>
+#include <span>
+#include <stdexcept>
 
 #include "execution/runtime/runtime_functions.hpp"
 #include "support.hpp"
@@ -27,7 +30,7 @@ TEST_F(ExecutionSmoke, ExecutesConstantsAndNativeWrite) {
   const auto root = vm.Functions().Register();
   const auto difference = vm.Functions().RegisterNative({2, Difference});
   const auto write = RegisterWrite(vm.Functions());
-  auto body = Body(root, 2);
+  auto body = Body(root);
   body.Emit(core::Const{}, std::numeric_limits<std::int32_t>::min())
       .Emit(core::Const{}, std::numeric_limits<std::int32_t>::max())
       .Emit(core::Call{}, difference, 2)
@@ -83,7 +86,7 @@ TEST_F(ExecutionSmoke, RestartsAtEofAndPreservesGlobals) {
   Publish(std::move(body));
   int callbacks = 0;
   try {
-    vm.RunModule(root, [&](const Value& result) {
+    vm.RunModule(root, {}, [&](const Value& result) {
       EXPECT_TRUE(vm.Frames().Empty());
       EXPECT_EQ(result, BoxInteger(42));
       if (++callbacks == 3) throw Finished{result};
@@ -92,6 +95,56 @@ TEST_F(ExecutionSmoke, RestartsAtEofAndPreservesGlobals) {
   }
   EXPECT_EQ(callbacks, 3);
   EXPECT_EQ(vm.Globals().At(0), BoxInteger(3));
+}
+
+TEST_F(ExecutionSmoke, PassesHostArgumentsInOrderAcrossRestarts) {
+  const auto root = vm.Functions().Register();
+  const auto difference = vm.Functions().RegisterNative({2, Difference});
+  const auto forward = vm.Operations().Register(
+      {.mnemonic = "FORWARD_ARGUMENTS", .stack = {.pushed = {.fixed_count = 2}}}, ForwardArguments);
+  auto body = Body(root, 2, 1);
+  body.Emit(forward).Emit(core::Call{}, difference, 2).Emit(core::End{});
+  Publish(std::move(body));
+
+  const std::array arguments{BoxInteger(50), BoxInteger(8)};
+  int callbacks = 0;
+  try {
+    vm.RunModule(root, arguments, [&](const Value& result) {
+      EXPECT_TRUE(vm.Frames().Empty());
+      EXPECT_EQ(result, BoxInteger(42));
+      EXPECT_EQ(vm.StackPointer().value + arguments.size() + 1, vm.StackOrigin().value);
+      if (++callbacks == 2) throw Finished{result};
+    });
+  } catch (const Finished&) {
+  }
+  EXPECT_EQ(callbacks, 2);
+}
+
+TEST_F(ExecutionSmoke, RejectsHostArityMismatchBeforeExecution) {
+  const auto root = vm.Functions().Register();
+  const auto count = vm.Operations().Register({.mnemonic = "COUNT_ENTRY"}, CountEntry);
+  auto body = Body(root, 1);
+  body.Emit(count).Emit(core::Const{}, 42).Emit(core::End{});
+  Publish(std::move(body));
+
+  const std::array arguments{BoxInteger(10), BoxInteger(20)};
+  EXPECT_THROW(RunOnce(vm, root), std::invalid_argument);
+  EXPECT_THROW(RunOnce(vm, root, arguments), std::invalid_argument);
+  EXPECT_EQ(vm.Globals().At(0), BoxInteger(0));
+  EXPECT_EQ(RunOnce(vm, root, std::span(arguments).first<1>()), BoxInteger(42));
+  EXPECT_EQ(vm.Globals().At(0), BoxInteger(1));
+}
+
+TEST_F(ExecutionSmoke, RejectsHostArgumentsThatExceedStackCapacity) {
+  const auto root = vm.Functions().Register();
+  auto body = Body(root, kValueStackCapacity + 1);
+  body.Emit(core::Const{}, 42).Emit(core::End{});
+  Publish(std::move(body));
+
+  std::array<Value, kValueStackCapacity + 1> arguments;
+  arguments.fill(BoxInteger(0));
+  EXPECT_THROW(RunOnce(vm, root, arguments), std::length_error);
+  EXPECT_EQ(RunOnce(vm, Constant(42)), BoxInteger(42));
 }
 
 TEST_F(ExecutionSmoke, ReportsTheOriginalSourceAndCleansUpAfterARuntimeError) {

@@ -6,7 +6,7 @@ namespace lama::execution::core {
 
 void Begin::Execute(Vm& vm, OpId) {
   const auto argument_count = vm.TakeU32();
-  (void)argument_count;  // Call verification checks arity; the host's root entry supplies no arguments.
+  (void)argument_count;
   const auto local_count = vm.TakeU32();
   vm.Frames().AllocateLocals(local_count);
 }

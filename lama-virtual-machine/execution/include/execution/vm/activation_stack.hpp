@@ -11,7 +11,8 @@
 namespace lama::execution {
 
 /// @brief One active bytecode version and the boundaries needed to resume its caller.
-/// Temporaries occupy [sp, base); slots occupy [base, restore_sp). The root returns to EOF.
+/// Temporaries occupy [sp, base). Frame slots lie in [base, restore_sp) for ordinary calls.
+/// The root retains its arguments in [restore_sp, origin) across the return to EOF.
 struct Activation {
   CodeIndex body_entry_ip;
   CodeIndex return_ip;
@@ -28,7 +29,7 @@ class ActivationStack {
   ActivationStack(const ActivationStack&) = delete;
   ActivationStack& operator=(const ActivationStack&) = delete;
 
-  /// @brief Enters the host's root without arguments, with an ordinary continuation address.
+  /// @brief Enters the host's root with its arguments already on the operand stack.
   void EnterRoot(CodeIndex entry, CodeIndex return_ip);
   /// @brief Saves the caller's continuation and retains arguments as the callee's slots.
   void Enter(CodeIndex entry, std::uint32_t argument_count, CodeIndex return_ip);

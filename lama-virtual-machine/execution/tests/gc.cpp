@@ -1,3 +1,5 @@
+#include <array>
+
 #include "runtime/runtime_abi.hpp"
 #include "support.hpp"
 
@@ -58,6 +60,42 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
       .Emit(core::End{});
   Publish(std::move(body));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(0));
+}
+
+TEST_F(ExecutionSmoke, MovingGcUpdatesHostArgumentsDuringEofCallback) {
+  const auto make = vm.Functions().RegisterNative({0, MakeString});
+  const auto producer = vm.Functions().Register();
+  auto producer_body = Body(producer);
+  producer_body.Emit(core::Call{}, make, 0).Emit(core::End{});
+  Publish(std::move(producer_body));
+  const std::array arguments{RunOnce(vm, producer)};
+
+  const auto load_argument =
+      vm.Operations().Register({.mnemonic = "LOAD_ROOT_ARGUMENT", .stack = {.pushed = {.fixed_count = 1}}},
+                               [](Vm& vm, OpId) { vm.Push(vm.Values()[vm.Frames().Current().base.value]); });
+  const auto root = vm.Functions().Register();
+  auto body = Body(root, 1);
+  body.Emit(load_argument).Emit(core::End{});
+  Publish(std::move(body));
+
+  int callbacks = 0;
+  Value moved{};
+  try {
+    vm.RunModule(root, arguments, [&](const Value& result) {
+      if (++callbacks == 1) {
+        EXPECT_EQ(result, arguments.front());
+        gc_alloc(0);
+        EXPECT_NE(result, arguments.front());
+        moved = result;
+        return;
+      }
+      EXPECT_EQ(result, moved);
+      EXPECT_STREQ(reinterpret_cast<const char*>(result), "r");
+      throw Finished{result};
+    });
+  } catch (const Finished&) {
+  }
+  EXPECT_EQ(callbacks, 2);
 }
 
 }  // namespace

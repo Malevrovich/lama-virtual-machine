@@ -12,8 +12,8 @@ ActivationStack::ActivationStack(std::size_t capacity, OperandStack& operands)
 void ActivationStack::EnterRoot(CodeIndex entry, CodeIndex return_ip) {
   if (!Empty()) throw std::logic_error("VM is already running");
   CheckCapacity();
-  const auto origin = operands_.Origin();
-  frames_[size_++] = {.body_entry_ip = entry, .return_ip = return_ip, .base = origin, .restore_sp = origin};
+  const auto sp = operands_.Pointer();
+  frames_[size_++] = {.body_entry_ip = entry, .return_ip = return_ip, .base = sp, .restore_sp = sp};
 }
 
 void ActivationStack::AllocateLocals(std::uint32_t count) {

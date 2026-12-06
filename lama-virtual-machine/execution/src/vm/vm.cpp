@@ -17,15 +17,22 @@ Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
       globals_(values_),
       frames_(limits.activation_stack_capacity, operands_) {}
 
-[[noreturn]] void Vm::RunModuleImpl(FunctionId function, void* context, CompletionHandler on_finished) {
+[[noreturn]] void Vm::RunModuleImpl(FunctionId function, std::span<const Value> arguments, void* context,
+                                    CompletionHandler on_finished) {
   if (on_finished_ != nullptr) throw std::logic_error("VM is already running");
   const auto entry = functions_.GetEntry(function);
+  const auto expected = code_.GetFunctionCode(entry).argument_count;
+  if (expected != arguments.size()) {
+    throw std::invalid_argument("entry FunctionId " + std::to_string(function.value) + " expects " +
+                                std::to_string(expected) + " arguments, got " + std::to_string(arguments.size()));
+  }
   functions_.VerifyCalls(function, code_);
   values_.InitializeRuntime();
 
   auto cleanup = std::mem_fn(&Vm::CleanupExecution);
   const std::unique_ptr<Vm, decltype(cleanup)> execution(this, cleanup);
 
+  operands_.PushArguments(arguments);
   frames_.EnterRoot(entry, CodeStore::kEofEntry);
   ip_ = entry;
   start_function_ = function;
@@ -56,7 +63,7 @@ void Vm::CleanupExecution() noexcept {
 void Vm::FinishModule() {
   PublishRoots();
   on_finished_(completion_context_, values_.Values()[operands_.Pointer().value]);
-  operands_.Reset();
+  operands_.Pop(operands_.Origin());
   const auto entry = functions_.GetEntry(start_function_);
   frames_.EnterRoot(entry, CodeStore::kEofEntry);
   ip_ = entry;
