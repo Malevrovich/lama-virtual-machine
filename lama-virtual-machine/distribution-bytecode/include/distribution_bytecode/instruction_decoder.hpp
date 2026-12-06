@@ -1,8 +1,17 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
+#include <type_traits>
+#include <utility>
+#include <variant>
 
+#include <boost/pfr/core.hpp>
+#include <boost/pfr/core_name.hpp>
+
+#include "distribution_bytecode/impl/operand_reader.hpp"
 #include "distribution_bytecode/instruction.hpp"
 
 namespace lama::distribution_bytecode {
@@ -19,5 +28,54 @@ namespace lama::distribution_bytecode {
 /// invalid operand encoding, negative count or unknown capture kind. The error includes
 /// the starting byte offset.
 DecodedInstruction DecodeInstruction(std::span<const std::byte> code, std::size_t byte_offset);
+
+/// @brief Reads one file instruction and returns the byte offset immediately after it.
+///
+/// The consumer must accept each concrete operation type as an rvalue. It is called exactly
+/// once after all operands have been read. The operation exists for the duration of the call.
+/// Offset and read errors follow the same rules as the overload returning
+/// @ref lama::distribution_bytecode::DecodedInstruction. Consumer exceptions propagate unchanged.
+template <typename Consumer>
+std::size_t DecodeInstruction(std::span<const std::byte> code, std::size_t byte_offset, Consumer&& consume);
+
+namespace detail {
+
+template <InstructionOperation Op, typename Consumer>
+void DecodeOperation(OperandReader& reader, Consumer&& consume) {
+  Op operation{};
+  boost::pfr::for_each_field(operation, [&](auto& field, auto index) {
+    using Field = std::remove_cvref_t<decltype(field)>;
+    field = reader.Read<Field>(boost::pfr::get_name<decltype(index)::value, Op>());
+  });
+  std::forward<Consumer>(consume)(std::move(operation));
+}
+
+template <typename Consumer, InstructionOperation... Ops>
+consteval auto MakeDecoders(std::variant<Ops...>*) {
+  using Decoder = void (*)(OperandReader&, Consumer&&);
+  std::array<Decoder, 256> decoders{};
+  const auto add = [&]<typename Op>() {
+    auto& decoder = decoders[static_cast<std::uint8_t>(Op::opcode)];
+    if (decoder) throw "duplicate file opcode";
+    decoder = &DecodeOperation<Op, Consumer>;
+  };
+  (add.template operator()<Ops>(), ...);
+  return decoders;
+}
+
+}  // namespace detail
+
+template <typename Consumer>
+std::size_t DecodeInstruction(std::span<const std::byte> code, std::size_t byte_offset, Consumer&& consume) {
+  static constexpr auto kDecoders = detail::MakeDecoders<Consumer>(static_cast<Operation*>(nullptr));
+
+  detail::OperandReader reader(code, byte_offset);
+  const auto opcode = reader.ReadByte();
+  const auto decode = kDecoders[opcode];
+  if (!decode) reader.FailUnknownOpcode(opcode);
+
+  decode(reader, std::forward<Consumer>(consume));
+  return reader.Position();
+}
 
 }  // namespace lama::distribution_bytecode

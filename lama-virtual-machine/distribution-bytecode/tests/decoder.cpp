@@ -1,3 +1,5 @@
+#include <concepts>
+#include <stdexcept>
 #include <variant>
 
 #include <gtest/gtest.h>
@@ -17,6 +19,26 @@ TEST(FileDecoderSmoke, ReadsConstantAtTheSuppliedOffset) {
   EXPECT_EQ(decoded.byte_offset, 1u);
   EXPECT_EQ(decoded.next_offset, 6u);
   EXPECT_EQ(std::get<op::Const>(decoded.operation).value, -1000);
+
+  int calls = 0;
+  const auto consume = [&calls]<typename Op>(const Op& operation) {
+    ++calls;
+    if constexpr (std::same_as<Op, op::Const>) {
+      EXPECT_EQ(operation.value, -1000);
+    } else {
+      ADD_FAILURE() << "Expected op::Const";
+    }
+  };
+  EXPECT_EQ(DecodeInstruction(code.View(), 1, consume), 6u);
+  EXPECT_EQ(calls, 1);
+
+  try {
+    DecodeInstruction(code.View().first(5), 1, consume);
+    ADD_FAILURE() << "Expected a truncated operand error";
+  } catch (const std::runtime_error& error) {
+    EXPECT_STREQ(error.what(), "code at 0x00000001: truncated operand");
+  }
+  EXPECT_EQ(calls, 1);
 }
 
 TEST(FileDecoderSmoke, ReadsClosureWithCapturesAndExternalReferences) {

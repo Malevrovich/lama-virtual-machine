@@ -1,8 +1,10 @@
-#include "operand_reader.hpp"
+#include "distribution_bytecode/impl/operand_reader.hpp"
 
 #include <format>
 #include <stdexcept>
 #include <variant>
+
+#include "binary_io/bytes.hpp"
 
 namespace lama::distribution_bytecode::detail {
 
@@ -12,6 +14,12 @@ OperandReader::OperandReader(std::span<const std::byte> code, std::size_t offset
 }
 
 std::size_t OperandReader::Position() const noexcept { return position_; }
+
+[[noreturn]] void OperandReader::FailUnknownOpcode(std::uint8_t opcode) const {
+  Fail(std::format("unknown opcode 0x{:02x}", opcode));
+}
+
+std::uint8_t OperandReader::ReadByte() { return std::to_integer<std::uint8_t>(TakeBytes(1).front()); }
 
 [[noreturn]] void OperandReader::Fail(std::string_view reason) const {
   throw std::runtime_error(std::format("code at 0x{:08x}: {}", start_, reason));
@@ -52,7 +60,7 @@ ExternalSymbol OperandReader::External(std::int32_t value) {
 }
 
 VariableRef OperandReader::ReadCapture() {
-  const auto kind = ReadTrivial<VariableKind>();
+  const auto kind = static_cast<VariableKind>(ReadByte());
   switch (kind) {
     case VariableKind::kGlobal:
       return std::visit([](auto ref) noexcept(noexcept(VariableRef(ref))) -> VariableRef { return ref; },

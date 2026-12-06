@@ -15,7 +15,7 @@ target_include_directories(lama-boost-pfr SYSTEM INTERFACE "${boost_pfr_SOURCE_D
 add_library(lama-distribution-bytecode STATIC
     src/instruction_decoder.cpp
     src/operand_reader.cpp
-    src/operand_reader.hpp
+    include/distribution_bytecode/impl/operand_reader.hpp
     include/distribution_bytecode/instruction.hpp
     include/distribution_bytecode/instruction_decoder.hpp
     include/distribution_bytecode/opcode.hpp
@@ -27,5 +27,5 @@ add_library(lama-distribution-bytecode STATIC
     include/distribution_bytecode/instructions/variables.hpp
 )
 target_include_directories(lama-distribution-bytecode PUBLIC include)
-target_link_libraries(lama-distribution-bytecode PRIVATE lama-boost-pfr lama-binary-io)
+target_link_libraries(lama-distribution-bytecode PUBLIC lama-boost-pfr PRIVATE lama-binary-io)
 target_compile_features(lama-distribution-bytecode PUBLIC cxx_std_20)

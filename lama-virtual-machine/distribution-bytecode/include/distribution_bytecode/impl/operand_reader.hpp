@@ -6,7 +6,6 @@
 #include <string_view>
 #include <type_traits>
 
-#include "binary_io/bytes.hpp"
 #include "distribution_bytecode/operands.hpp"
 
 namespace lama::distribution_bytecode::detail {
@@ -17,17 +16,16 @@ class OperandReader {
 
   std::size_t Position() const noexcept;
 
-  [[noreturn]] void Fail(std::string_view reason) const;
+  [[noreturn]] void FailUnknownOpcode(std::uint8_t opcode) const;
 
-  // Copies the native object representation; wire decoding and validation belong to Read().
-  template <typename T>
-    requires std::is_trivially_copyable_v<T>
-  T ReadTrivial();
+  std::uint8_t ReadByte();
 
   template <typename T>
   T Read(std::string_view field);
 
  private:
+  [[noreturn]] void Fail(std::string_view reason) const;
+
   std::span<const std::byte> TakeBytes(std::size_t count);
 
   std::int32_t ReadInt();
@@ -48,12 +46,6 @@ class OperandReader {
   std::size_t position_;
   std::size_t start_;
 };
-
-template <typename T>
-  requires std::is_trivially_copyable_v<T>
-inline T OperandReader::ReadTrivial() {
-  return binary_io::ReadNative<T>(TakeBytes(sizeof(T)));
-}
 
 template <typename T>
 inline T OperandReader::Read(std::string_view field) {
