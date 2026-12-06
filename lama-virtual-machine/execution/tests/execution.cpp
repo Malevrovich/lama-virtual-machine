@@ -29,7 +29,7 @@ void CountEntry(Vm& vm, OpId) { vm.Globals().At(0) = BoxInteger(UnboxInteger(vm.
 TEST_F(ExecutionSmoke, ExecutesConstantsAndNativeWrite) {
   const auto root = vm.Functions().Register();
   const auto difference = vm.Functions().RegisterNative({2, Difference});
-  const auto write = RegisterWrite(vm.Functions());
+  const auto write = RegisterStdFunction(vm.Functions(), "write");
   auto body = Body(root);
   body.Emit(core::Const{}, std::numeric_limits<std::int32_t>::min())
       .Emit(core::Const{}, std::numeric_limits<std::int32_t>::max())

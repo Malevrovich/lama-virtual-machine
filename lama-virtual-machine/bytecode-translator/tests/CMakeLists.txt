@@ -1,5 +1,5 @@
-add_executable(bytecode-translator-tests prepare_modules.cpp)
-target_link_libraries(bytecode-translator-tests PRIVATE
-    lama-bytecode-translator lama-distribution-bytecode-test-support lama-execution lama-runtime GTest::gtest_main
+add_executable(bytecode-translator-smoke-tests smoke.cpp)
+target_link_libraries(bytecode-translator-smoke-tests PRIVATE
+    lama-bytecode-translator lama-distribution-bytecode-test-support GTest::gtest_main
 )
-gtest_discover_tests(bytecode-translator-tests PROPERTIES LABELS bytecode-translator)
+gtest_discover_tests(bytecode-translator-smoke-tests PROPERTIES LABELS bytecode-translator)

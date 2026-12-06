@@ -18,7 +18,7 @@ class Vm;
 
 namespace bytecode_translator {
 
-/// @brief A loaded module and its name for source positions and diagnostics.
+/// @brief A loaded module with the name used by imports and source positions.
 struct NamedBytecodeModule {
   std::string_view name;
   const BytecodeModule& module;
@@ -31,11 +31,12 @@ struct PreparedFunction {
   execution::FunctionId id;
 };
 
-/// @brief Translates straight-line bodies into the VM and returns their IDs in file order within each module.
-/// Supports BEGIN, CONST and END, with LINE and EOF consumed as file metadata.
-/// The function table and code store are updated as bodies are prepared. On failure, earlier
-/// publications and any function ID already reserved for the failing body remain in the VM.
-/// @throws std::runtime_error For malformed or unsupported instructions, with the module and file code offset.
+/// @brief Links direct calls and publishes straight-line bodies, returning their IDs in file order within each module.
+/// External calls see public functions from the caller's imports. Std provides native adapters from
+/// @ref lama::execution::StdFunctions, each registered once for the supplied set of modules.
+/// On failure, earlier publications and registered function IDs remain in the VM.
+/// @throws std::runtime_error For invalid code or unresolved targets, with the module, file code offset and source line
+/// when known.
 std::vector<PreparedFunction> PrepareModules(execution::Vm& vm, std::span<const NamedBytecodeModule> modules);
 
 }  // namespace bytecode_translator

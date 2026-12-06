@@ -26,7 +26,7 @@ int main() {
            .value_stack_capacity = arguments.size() + 1,
            .activation_stack_capacity = 1,
            .function_capacity = 2});
-    const auto write = RegisterWrite(vm.Functions());
+    const auto write = RegisterStdFunction(vm.Functions(), "write");
     const auto module = vm.Functions().Register();
 
     FunctionBuilder builder(vm.Operations(), module);
