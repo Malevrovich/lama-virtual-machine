@@ -35,7 +35,7 @@ endif
 
 .PHONY: lama lama-runtime tooling
 .PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
-.PHONY: run run-bc test test-vm test-dumper test-lama-virtual-machine
+.PHONY: run run-bc test test-vm test-dumper test-lama-virtual-machine test-lama-regressions
 .PHONY: update-goldens update-vm-goldens update-dumper-goldens
 
 lama:
@@ -78,6 +78,14 @@ test-lama-virtual-machine: test-vm
 
 test-vm: lama-virtual-machine
 	ctest --test-dir "$(vm_build_dir)" --output-on-failure --no-tests=error
+
+test-lama-regressions: lama-virtual-machine
+	cd Lama && \
+		LAMA_VM="$(vm_build_dir)/lama-virtual-machine" \
+		MAKEFILES="$(CURDIR)/lama-virtual-machine/tests/upstream_vm.mk" \
+		GNUMAKEFLAGS="CC=$(CC)" opam exec -- \
+		dune runtest --profile release --build-dir "$(preset_build_dir)/lama-regressions" \
+			--disable-promotion --force regression/vm stdlib/regression/vm
 
 test-dumper: bytecode-dumper
 	ctest --test-dir "$(dumper_build_dir)" --output-on-failure --no-tests=error
