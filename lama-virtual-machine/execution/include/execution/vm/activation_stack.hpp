@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "execution/identifiers.hpp"
+#include "code/identifiers.hpp"
 #include "execution/values/operand_stack.hpp"
 
 namespace lama::execution {

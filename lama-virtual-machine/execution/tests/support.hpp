@@ -10,8 +10,8 @@
 
 #include <gtest/gtest.h>
 
-#include "execution/code/function_builder.hpp"
-#include "execution/operations/core_operations.hpp"
+#include "code/code/function_builder.hpp"
+#include "code/operations/core_operations.hpp"
 #include "execution/vm/vm.hpp"
 
 namespace lama::execution::test {

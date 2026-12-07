@@ -9,5 +9,8 @@ add_library(lama-bytecode-translator STATIC
     include/bytecode_translator/prepare_modules.hpp
 )
 target_include_directories(lama-bytecode-translator PUBLIC include PRIVATE src)
-target_link_libraries(lama-bytecode-translator PUBLIC lama-bytecode-loader lama-execution PRIVATE lama-runtime)
+target_link_libraries(lama-bytecode-translator
+    PUBLIC lama-bytecode-loader lama-code
+    PRIVATE lama-distribution-bytecode lama-stdlib
+)
 target_compile_features(lama-bytecode-translator PUBLIC cxx_std_20)

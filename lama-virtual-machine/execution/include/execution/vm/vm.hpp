@@ -6,14 +6,14 @@
 #include <string>
 
 #include "binary_io/bytes.hpp"
-#include "execution/code/code_store.hpp"
-#include "execution/code/function_table.hpp"
-#include "execution/identifiers.hpp"
-#include "execution/operations/operation_registry.hpp"
+#include "code/code/code_store.hpp"
+#include "code/code/function_table.hpp"
+#include "code/identifiers.hpp"
+#include "code/operations/operation_registry.hpp"
 #include "execution/runtime/runtime_context.hpp"
 #include "execution/values/global_variables.hpp"
 #include "execution/values/operand_stack.hpp"
-#include "execution/values/value.hpp"
+#include "code/values/value.hpp"
 #include "execution/values/value_storage.hpp"
 #include "execution/vm/activation_stack.hpp"
 

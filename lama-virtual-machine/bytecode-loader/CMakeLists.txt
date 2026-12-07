@@ -1,3 +1,10 @@
+if(NOT TARGET lama-binary-io)
+    add_subdirectory(../binary-io lama-binary-io)
+endif()
+if(NOT TARGET lama-bytecode-format)
+    add_subdirectory(../bytecode-format lama-bytecode-format)
+endif()
+
 add_library(lama-bytecode-loader STATIC
     src/binary_io.cpp
     src/binary_io.hpp
@@ -9,5 +16,5 @@ add_library(lama-bytecode-loader STATIC
     include/bytecode_loader/string_table.hpp
 )
 target_include_directories(lama-bytecode-loader PUBLIC include)
-target_link_libraries(lama-bytecode-loader PUBLIC lama-distribution-bytecode PRIVATE lama-binary-io)
+target_link_libraries(lama-bytecode-loader PUBLIC lama-bytecode-format PRIVATE lama-binary-io)
 target_compile_features(lama-bytecode-loader PUBLIC cxx_std_20)

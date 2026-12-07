@@ -4,8 +4,8 @@
 #include <span>
 #include <stdexcept>
 
-#include "execution/code/native_function.hpp"
-#include "execution/identifiers.hpp"
+#include "code/code/native_function.hpp"
+#include "code/identifiers.hpp"
 #include "execution/values/value_storage.hpp"
 
 namespace lama::execution {

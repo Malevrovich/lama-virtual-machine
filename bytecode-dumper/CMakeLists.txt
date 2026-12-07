@@ -23,7 +23,10 @@ add_library(lama-bytecode-dumper STATIC
     include/dumper/operands.hpp
 )
 target_include_directories(lama-bytecode-dumper PUBLIC include)
-target_link_libraries(lama-bytecode-dumper PUBLIC lama-bytecode-loader PRIVATE lama-boost-pfr)
+target_link_libraries(lama-bytecode-dumper
+    PUBLIC lama-bytecode-loader lama-distribution-bytecode
+    PRIVATE lama-boost-pfr
+)
 
 add_executable(bytecode-dumper main.cpp)
 target_link_libraries(bytecode-dumper PRIVATE lama-bytecode-dumper)

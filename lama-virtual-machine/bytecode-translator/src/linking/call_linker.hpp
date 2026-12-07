@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "bytecode_translator/prepare_modules.hpp"
-#include "distribution_bytecode/operands.hpp"
+#include "bytecode_format/operands.hpp"
 
 namespace lama::execution {
 class FunctionTable;

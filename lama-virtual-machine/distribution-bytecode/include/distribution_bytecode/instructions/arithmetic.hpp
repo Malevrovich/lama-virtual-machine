@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "distribution_bytecode/opcode.hpp"
+#include "bytecode_format/opcode.hpp"
 
 namespace lama::distribution_bytecode::op {
 

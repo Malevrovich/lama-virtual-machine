@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "binary_io/bytes.hpp"
-#include "distribution_bytecode/opcode.hpp"
-#include "distribution_bytecode/operands.hpp"
+#include "bytecode_format/opcode.hpp"
+#include "bytecode_format/operands.hpp"
 
 namespace lama::distribution_bytecode::test {
 

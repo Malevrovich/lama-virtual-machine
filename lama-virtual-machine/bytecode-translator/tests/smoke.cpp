@@ -7,8 +7,8 @@
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/prepare_modules.hpp"
 #include "code_bytes.hpp"
-#include "execution/runtime/runtime_functions.hpp"
 #include "execution/vm/vm.hpp"
+#include "stdlib/std_functions.hpp"
 
 namespace lama::bytecode_translator {
 namespace {
@@ -17,14 +17,6 @@ using distribution_bytecode::CodeOffset;
 using distribution_bytecode::Opcode;
 using distribution_bytecode::test::CodeBytes;
 using namespace execution;
-
-class BytecodeTranslatorSmoke : public testing::Test {
- protected:
-  Vm vm{{.code_capacity = 128,
-         .value_stack_capacity = 8,
-         .activation_stack_capacity = 3,
-         .function_capacity = 3 + StdFunctions().size()}};
-};
 
 void AddBegin(CodeBytes& code, std::int32_t args = 0, std::int32_t locals = 0) {
   code.Op(Opcode::kBegin);
@@ -51,7 +43,7 @@ void AddConstantFunction(CodeBytes& code, std::int32_t value) {
   code.Op(Opcode::kEnd);
 }
 
-TEST_F(BytecodeTranslatorSmoke, RunsLinkedModule) {
+TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
   CodeBytes main_code;
   AddBegin(main_code, 2, 1);
   AddCall(main_code, -1, 0);  // External answer at string offset 0.
@@ -74,9 +66,13 @@ TEST_F(BytecodeTranslatorSmoke, RunsLinkedModule) {
                                .code = {library_code.View().begin(), library_code.View().end()}};
   const std::array inputs{NamedBytecodeModule{"Main", main}, NamedBytecodeModule{"Library", library}};
 
-  const auto functions = PrepareModules(vm, inputs);
+  Vm vm{{.code_capacity = 128,
+         .value_stack_capacity = 8,
+         .activation_stack_capacity = 3,
+         .function_capacity = 3 + stdlib::StdFunctions().size()}};
+  const auto functions = PrepareModules(vm.Code(), vm.Functions(), inputs);
   ASSERT_EQ(functions.size(), 3u);
-  EXPECT_EQ(vm.Functions().Size(), functions.size() + StdFunctions().size());
+  EXPECT_EQ(vm.Functions().Size(), functions.size() + stdlib::StdFunctions().size());
 
   const auto helper = vm.Functions().GetEntry(functions.back().id);
   // The execution cursor is after BEGIN (9) and CONST (5), the file offset after BEGIN (9) and LINE (5).
@@ -95,7 +91,7 @@ TEST_F(BytecodeTranslatorSmoke, RunsLinkedModule) {
   EXPECT_EQ(testing::internal::GetCapturedStdout(), "73\n");
 }
 
-TEST_F(BytecodeTranslatorSmoke, ReportsInvalidForwardCallAtItsSource) {
+TEST(BytecodeTranslatorSmoke, ReportsInvalidForwardCallAtItsSource) {
   CodeBytes code;
   AddBegin(code);
   AddLine(code, 17);
@@ -105,9 +101,12 @@ TEST_F(BytecodeTranslatorSmoke, ReportsInvalidForwardCallAtItsSource) {
   code.Op(Opcode::kEof);
   const BytecodeModule module{.code = {code.View().begin(), code.View().end()}};
   const std::array inputs{NamedBytecodeModule{"LocalCalls", module}};
+  const OperationRegistry operations;
+  CodeStore store(operations, 128);
+  FunctionTable functions(3);
 
   try {
-    PrepareModules(vm, inputs);
+    PrepareModules(store, functions, inputs);
     FAIL() << "Expected an invalid forward CALL error";
   } catch (const std::runtime_error& error) {
     EXPECT_STREQ(

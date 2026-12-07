@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "code/instruction_encoding.hpp"
+#include "code/code/impl/instruction_encoding.hpp"
 
 namespace lama::execution {
 Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
@@ -15,7 +15,9 @@ Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
       values_(limits.value_stack_capacity, global_capacity, runtime_),
       operands_(values_),
       globals_(values_),
-      frames_(limits.activation_stack_capacity, operands_) {}
+      frames_(limits.activation_stack_capacity, operands_) {
+  detail::BindCoreHandlers(operations_);
+}
 
 [[noreturn]] void Vm::RunModuleImpl(FunctionId function, std::span<const Value> arguments, void* context,
                                     CompletionHandler on_finished) {

@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "binary_io.hpp"
-#include "distribution_bytecode/opcode.hpp"
+#include "bytecode_format/opcode.hpp"
 
 namespace lama {
 namespace {

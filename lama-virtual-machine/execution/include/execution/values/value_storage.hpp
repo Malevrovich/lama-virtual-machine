@@ -5,9 +5,9 @@
 #include <span>
 #include <vector>
 
-#include "execution/identifiers.hpp"
+#include "code/identifiers.hpp"
 #include "execution/runtime/runtime_context.hpp"
-#include "execution/values/value.hpp"
+#include "code/values/value.hpp"
 
 namespace lama::execution {
 

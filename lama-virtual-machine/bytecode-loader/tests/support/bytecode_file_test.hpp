@@ -19,7 +19,7 @@
 #include "bytecode_file_writer.hpp"
 #include "bytecode_loader/bytecode_module.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
-#include "distribution_bytecode/opcode.hpp"
+#include "bytecode_format/opcode.hpp"
 
 namespace lama::bytecode_loader::test {
 

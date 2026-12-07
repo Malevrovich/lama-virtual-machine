@@ -3,8 +3,8 @@
 #include <string_view>
 #include <vector>
 
-#include "execution/code/function_traversal.hpp"
-#include "execution/verification/function_verifier.hpp"
+#include "code/code/function_traversal.hpp"
+#include "code/verification/function_verifier.hpp"
 #include "support.hpp"
 
 namespace lama::execution::test {

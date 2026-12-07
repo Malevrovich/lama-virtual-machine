@@ -12,5 +12,4 @@ static_assert(sizeof(aint) == sizeof(void*));
 extern "C" {
 void __init();
 void __shutdown();
-aint Lwrite(aint value);
 }

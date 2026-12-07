@@ -13,9 +13,9 @@
 
 #include "bytecode_translator/prepare_modules.hpp"
 #include "distribution_bytecode/instruction.hpp"
-#include "distribution_bytecode/operands.hpp"
-#include "execution/code/function_builder.hpp"
-#include "execution/operations/core_operations.hpp"
+#include "bytecode_format/operands.hpp"
+#include "code/code/function_builder.hpp"
+#include "code/operations/core_operations.hpp"
 
 namespace lama::bytecode_translator::detail {
 
@@ -26,8 +26,8 @@ class CallLinker;
 
 class ModuleTranslator {
  public:
-  ModuleTranslator(execution::Vm& vm, CallLinker& linker, std::string_view name, std::size_t module_index,
-                   std::vector<PreparedFunction>& functions) noexcept;
+  ModuleTranslator(execution::CodeStore& code, execution::FunctionTable& function_table, CallLinker& linker,
+                   std::string_view name, std::size_t module_index, std::vector<PreparedFunction>& functions) noexcept;
 
   void Translate(std::span<const std::byte> code);
 
@@ -58,7 +58,8 @@ class ModuleTranslator {
   execution::FunctionBuilder& RequireBody(std::uint32_t offset, std::string_view mnemonic);
   execution::SourcePosition SourceAt(std::uint32_t offset) const { return {std::string(name_), offset, line_}; }
 
-  execution::Vm& vm_;
+  execution::CodeStore& code_;
+  execution::FunctionTable& function_table_;
   CallLinker& linker_;
   std::string_view name_;
   std::size_t module_index_;

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <variant>
 
-#include "distribution_bytecode/operands.hpp"
+#include "bytecode_format/operands.hpp"
 
 namespace lama::dumper {
 

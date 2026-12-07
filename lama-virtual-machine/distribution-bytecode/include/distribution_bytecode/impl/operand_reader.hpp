@@ -6,7 +6,7 @@
 #include <string_view>
 #include <type_traits>
 
-#include "distribution_bytecode/operands.hpp"
+#include "bytecode_format/operands.hpp"
 
 namespace lama::distribution_bytecode::detail {
 

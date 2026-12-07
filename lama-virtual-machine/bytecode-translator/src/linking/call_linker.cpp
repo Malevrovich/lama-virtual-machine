@@ -6,8 +6,8 @@
 
 #include "bytecode_loader/bytecode_module.hpp"
 #include "diagnostics.hpp"
-#include "execution/code/function_table.hpp"
-#include "execution/runtime/runtime_functions.hpp"
+#include "code/code/function_table.hpp"
+#include "stdlib/std_functions.hpp"
 
 namespace lama::bytecode_translator::detail {
 namespace {
@@ -53,7 +53,7 @@ CallLinker::Names CallLinker::RegisterExports(std::size_t module) {
 
 CallLinker::Names CallLinker::RegisterStd() {
   Names names;
-  for (const auto& entry : execution::StdFunctions()) {
+  for (const auto& entry : stdlib::StdFunctions()) {
     names.emplace(entry.name, functions_.RegisterNative(entry.target));
   }
   return names;

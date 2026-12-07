@@ -1,6 +1,9 @@
 if(NOT TARGET lama-binary-io)
     add_subdirectory(../binary-io lama-binary-io)
 endif()
+if(NOT TARGET lama-bytecode-format)
+    add_subdirectory(../bytecode-format lama-bytecode-format)
+endif()
 
 include(FetchContent)
 FetchContent_Declare(boost_pfr
@@ -18,8 +21,6 @@ add_library(lama-distribution-bytecode STATIC
     include/distribution_bytecode/impl/operand_reader.hpp
     include/distribution_bytecode/instruction.hpp
     include/distribution_bytecode/instruction_decoder.hpp
-    include/distribution_bytecode/opcode.hpp
-    include/distribution_bytecode/operands.hpp
     include/distribution_bytecode/instructions/arithmetic.hpp
     include/distribution_bytecode/instructions/control_flow.hpp
     include/distribution_bytecode/instructions/patterns.hpp
@@ -27,5 +28,5 @@ add_library(lama-distribution-bytecode STATIC
     include/distribution_bytecode/instructions/variables.hpp
 )
 target_include_directories(lama-distribution-bytecode PUBLIC include)
-target_link_libraries(lama-distribution-bytecode PUBLIC lama-boost-pfr PRIVATE lama-binary-io)
+target_link_libraries(lama-distribution-bytecode PUBLIC lama-bytecode-format lama-boost-pfr PRIVATE lama-binary-io)
 target_compile_features(lama-distribution-bytecode PUBLIC cxx_std_20)

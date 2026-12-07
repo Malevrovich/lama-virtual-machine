@@ -1,6 +1,6 @@
 add_executable(execution-smoke-tests execution.cpp functions.cpp)
 target_include_directories(execution-smoke-tests PRIVATE ../src)
-target_link_libraries(execution-smoke-tests PRIVATE lama-execution lama-runtime GTest::gtest_main)
+target_link_libraries(execution-smoke-tests PRIVATE lama-execution lama-stdlib lama-runtime GTest::gtest_main)
 gtest_discover_tests(execution-smoke-tests PROPERTIES LABELS execution TIMEOUT 10)
 
 add_executable(execution-gc-tests gc.cpp fake_runtime.cpp)
