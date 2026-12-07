@@ -11,6 +11,7 @@
 #include "code/code/function_table.hpp"
 
 extern "C" aint Lwrite(aint value);
+extern "C" aint Lread();
 
 namespace lama::stdlib {
 namespace {
@@ -19,8 +20,11 @@ static_assert(std::is_same_v<execution::Value, aint>);
 
 execution::Value Write(execution::NativeArguments arguments) { return Lwrite(arguments[0]); }
 
+execution::Value Read(execution::NativeArguments) { return Lread(); }
+
 constexpr StdFunction kStdFunctions[] = {
     {"write", {.argument_count = 1, .adapter = Write}},
+    {"read", {.argument_count = 0, .adapter = Read}},
 };
 
 }  // namespace
