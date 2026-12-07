@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <span>
 #include <vector>
 
@@ -13,7 +14,7 @@ namespace lama::distribution_bytecode::test {
 
 class CodeBytes {
  public:
-  void Op(Opcode opcode) { Byte(static_cast<std::uint8_t>(opcode)); }
+  void Op(Opcode opcode, std::initializer_list<std::int32_t> operands = {});
 
   void CaptureKind(VariableKind kind) { Byte(static_cast<std::uint8_t>(kind)); }
 
@@ -26,6 +27,11 @@ class CodeBytes {
  private:
   std::vector<std::byte> bytes_;
 };
+
+inline void CodeBytes::Op(Opcode opcode, std::initializer_list<std::int32_t> operands) {
+  Byte(static_cast<std::uint8_t>(opcode));
+  for (const auto operand : operands) Int32(operand);
+}
 
 inline void CodeBytes::Int32(std::int32_t value) {
   const auto offset = bytes_.size();

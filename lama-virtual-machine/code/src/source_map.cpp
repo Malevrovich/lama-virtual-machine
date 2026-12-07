@@ -10,8 +10,19 @@
 
 namespace lama::execution {
 
+diagnostics::ModuleLocation ToDiagnosticLocation(const SourcePosition& source) {
+  return {source.module, source.line, source.byte_offset};
+}
+
 void SourceMap::AddInstruction(std::uint32_t instruction_offset, std::optional<SourcePosition> source) {
   positions_.push_back({instruction_offset, std::move(source)});
+}
+
+void SourceMap::SetEntryLine(std::optional<std::uint32_t> line) {
+  if (positions_.empty() || !positions_.front().source) {
+    throw std::logic_error("function entry has no source position");
+  }
+  positions_.front().source->line = line;
 }
 
 std::optional<SourcePosition> SourceMap::GetSourcePositionBefore(std::uint32_t cursor_offset) const {

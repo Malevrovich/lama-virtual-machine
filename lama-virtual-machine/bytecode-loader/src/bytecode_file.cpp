@@ -5,12 +5,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <format>
-#include <stdexcept>
 #include <string_view>
 #include <vector>
 
 #include "binary_io.hpp"
 #include "bytecode_format/opcode.hpp"
+#include "diagnostics/program_error.hpp"
 
 namespace lama {
 namespace {
@@ -25,11 +25,11 @@ using SymbolFlag = BytecodeFile::PublicSymbol::Flag;
 
 std::uint64_t GetFileSizeAndRewind(std::FILE& input) {
   if (std::fseek(&input, 0, SEEK_END) != 0) {
-    throw std::runtime_error("cannot seek in bytecode file");
+    throw diagnostics::ProgramError("cannot seek in bytecode file");
   }
   const auto size = std::ftell(&input);
   if (size < 0 || std::fseek(&input, 0, SEEK_SET) != 0) {
-    throw std::runtime_error("cannot seek in bytecode file");
+    throw diagnostics::ProgramError("cannot seek in bytecode file");
   }
   return static_cast<std::uint64_t>(size);
 }
@@ -38,7 +38,7 @@ std::vector<std::byte> ReadByteSection(bytecode_loader::BinaryReader& reader, st
                                        std::string_view section) {
   std::vector<std::byte> bytes;
   if (size > bytes.max_size()) {
-    throw std::runtime_error(std::format("{} is too large to read", section));
+    throw diagnostics::ProgramError(std::format("{} is too large to read", section));
   }
 
   bytes.resize(static_cast<std::size_t>(size));
@@ -48,16 +48,16 @@ std::vector<std::byte> ReadByteSection(bytecode_loader::BinaryReader& reader, st
 
 void CheckNonNegative(std::int32_t value, std::string_view field) {
   if (value < 0) {
-    throw std::runtime_error(std::format("negative {} in header: {}", field, value));
+    throw diagnostics::ProgramError(std::format("negative {} in header: {}", field, value));
   }
 }
 
 void ValidateHeader(const BytecodeFile::Header& header) {
   if (header.magic != kMagic) {
-    throw std::runtime_error("invalid bytecode magic (expected LaMa)");
+    throw diagnostics::ProgramError("invalid bytecode magic (expected LaMa)");
   }
   if (header.version != kVersion) {
-    throw std::runtime_error(std::format("unsupported bytecode version: {}", header.version));
+    throw diagnostics::ProgramError(std::format("unsupported bytecode version: {}", header.version));
   }
   CheckNonNegative(header.string_table_size, "string_table_size");
   CheckNonNegative(header.globals_count, "globals_count");
@@ -80,7 +80,7 @@ BytecodeFile::Header ReadHeader(bytecode_loader::BinaryReader& reader) {
 std::uint64_t GetCodeSectionSize(const BytecodeFile::Header& header, std::uint64_t remaining) {
   const auto consume_section = [&remaining](std::uint64_t size, std::string_view section) {
     if (size > remaining) {
-      throw std::runtime_error(std::format("truncated {} (expected {} bytes, {} remain)", section, size, remaining));
+      throw diagnostics::ProgramError(std::format("truncated {} (expected {} bytes, {} remain)", section, size, remaining));
     }
     remaining -= size;
   };
@@ -91,14 +91,14 @@ std::uint64_t GetCodeSectionSize(const BytecodeFile::Header& header, std::uint64
                   "public symbols section");
 
   if (remaining == 0) {
-    throw std::runtime_error("missing code section");
+    throw diagnostics::ProgramError("missing code section");
   }
   return remaining;
 }
 
 void CheckNameOffset(std::int32_t offset, std::int32_t string_table_size, std::string_view entry, std::int32_t index) {
   if (offset < 0 || offset >= string_table_size) {
-    throw std::runtime_error(std::format("{} {} has a name offset outside the string table: {}", entry, index, offset));
+    throw diagnostics::ProgramError(std::format("{} {} has a name offset outside the string table: {}", entry, index, offset));
   }
 }
 
@@ -131,19 +131,19 @@ std::vector<BytecodeFile::PublicSymbol> ReadPublicSymbols(bytecode_loader::Binar
     switch (flag) {
       case SymbolFlag::kFunction:
         if (code_offset < 0 || static_cast<std::uint64_t>(code_offset) >= code_size - 1) {
-          throw std::runtime_error(
+          throw diagnostics::ProgramError(
               std::format("public symbol {} has a function offset outside the code: {}", i, code_offset));
         }
         break;
 
       case SymbolFlag::kGlobal:
         if (code_offset < 0 || code_offset >= header.globals_count) {
-          throw std::runtime_error(std::format("public symbol {} has an invalid global index: {}", i, code_offset));
+          throw diagnostics::ProgramError(std::format("public symbol {} has an invalid global index: {}", i, code_offset));
         }
         break;
 
       default:
-        throw std::runtime_error(std::format("public symbol {} has invalid flag: {}", i, raw_flag));
+        throw diagnostics::ProgramError(std::format("public symbol {} has invalid flag: {}", i, raw_flag));
     }
 
     symbols.push_back({.name_offset = name_offset, .code_offset = code_offset, .flag = flag});
@@ -154,7 +154,7 @@ std::vector<BytecodeFile::PublicSymbol> ReadPublicSymbols(bytecode_loader::Binar
 std::vector<std::byte> ReadCodeSection(bytecode_loader::BinaryReader& reader, std::uint64_t code_size) {
   auto code = ReadByteSection(reader, code_size, "code section");
   if (code.back() != static_cast<std::byte>(distribution_bytecode::Opcode::kEof)) {
-    throw std::runtime_error("code section must end with byte 0xFF");
+    throw diagnostics::ProgramError("code section must end with byte 0xFF");
   }
   return code;
 }
@@ -165,7 +165,7 @@ BytecodeFile LoadBytecodeFile(const std::filesystem::path& path) {
   const auto input = bytecode_loader::OpenBinaryFile(path);
   const auto file_size = GetFileSizeAndRewind(*input);
   if (file_size < kHeaderSize) {
-    throw std::runtime_error("truncated bytecode header");
+    throw diagnostics::ProgramError("truncated bytecode header");
   }
 
   bytecode_loader::BinaryReader reader(*input);

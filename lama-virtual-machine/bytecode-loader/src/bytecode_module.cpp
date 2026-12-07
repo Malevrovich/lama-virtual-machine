@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <span>
-#include <stdexcept>
 #include <utility>
 
 #include "bytecode_file.hpp"
+#include "diagnostics/program_error.hpp"
 
 namespace lama {
 namespace {
@@ -16,7 +16,7 @@ StringTable DecodeStringTable(std::span<const std::byte> bytes) {
   while (!bytes.empty()) {
     const auto end = std::ranges::find(bytes, std::byte{0});
     if (end == bytes.end()) {
-      throw std::runtime_error("unterminated entry in string table");
+      throw diagnostics::ProgramError("unterminated entry in string table");
     }
     const auto size = static_cast<std::size_t>(end - bytes.begin());
     table.Append(std::string(reinterpret_cast<const char*>(bytes.data()), size));

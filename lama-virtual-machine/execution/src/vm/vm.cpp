@@ -1,12 +1,17 @@
 #include "execution/vm/vm.hpp"
 
 #include <exception>
+#include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <variant>
 
+#include "diagnostics/program_error.hpp"
 #include "code/code/impl/instruction_encoding.hpp"
+#include "code/code/source_map.hpp"
 
 namespace lama::execution {
 Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
@@ -25,6 +30,11 @@ Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
   const auto entry = functions_.GetEntry(function);
   const auto expected = code_.GetFunctionCode(entry).argument_count;
   if (expected != arguments.size()) {
+    if (const auto source = code_.GetSourcePositionBefore(entry, entry)) {
+      throw diagnostics::ProgramError(
+          std::format("entry function has the wrong argument count (expected {}, got {})", expected, arguments.size()),
+          ToDiagnosticLocation(*source));
+    }
     throw std::invalid_argument("entry FunctionId " + std::to_string(function.value) + " expects " +
                                 std::to_string(expected) + " arguments, got " + std::to_string(arguments.size()));
   }
@@ -46,6 +56,13 @@ Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
       const auto operation = TakeOpcode();
       operations_.GetHandler(operation)(*this, operation);
     }
+  } catch (const diagnostics::ProgramError& error) {
+    if (!frames_.Empty() && std::holds_alternative<std::monostate>(error.Where())) {
+      if (const auto source = CurrentSourcePosition()) {
+        throw diagnostics::ProgramError(error.Reason(), ToDiagnosticLocation(*source));
+      }
+    }
+    throw;
   } catch (const std::exception& error) {
     if (frames_.Empty()) throw;  // EOF belongs to the host, not a bytecode activation.
     throw std::runtime_error(DescribeError(error.what()));
@@ -73,20 +90,20 @@ void Vm::FinishModule() {
 
 OpId Vm::TakeOpcode() noexcept { return detail::DecodeOpcode(code_.Bytes(), ip_.value); }
 
-std::string Vm::DescribeError(const char* message) const {
-  const auto entry = frames_.Current().body_entry_ip;
-  const auto function = code_.GetFunctionCode(entry).owner;
-  std::optional<SourcePosition> source;
+std::optional<SourcePosition> Vm::CurrentSourcePosition() const {
   try {
-    source = code_.GetSourcePositionBefore(entry, ip_);
+    return code_.GetSourcePositionBefore(frames_.Current().body_entry_ip, ip_);
   } catch (const std::out_of_range&) {
+    return std::nullopt;
   }
-  std::string location = "FunctionId " + std::to_string(function.value) + ", IP " + std::to_string(ip_.value);
-  if (source) {
-    location += ", " + source->module + " byte " + std::to_string(source->byte_offset);
-    if (source->line) location += " line " + std::to_string(*source->line);
+}
+
+std::string Vm::DescribeError(const char* message) const {
+  if (const auto source = CurrentSourcePosition()) {
+    return diagnostics::FormatError(message, ToDiagnosticLocation(*source));
   }
-  return location + ": " + message;
+  const auto function = code_.GetFunctionCode(frames_.Current().body_entry_ip).owner;
+  return std::format("FunctionId {}, IP {}: {}", function.value, ip_.value, message);
 }
 
 }  // namespace lama::execution

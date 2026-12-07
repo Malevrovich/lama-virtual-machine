@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -77,9 +78,10 @@ class Vm {
   /// The callable is borrowed for this invocation; callback dispatch does not allocate memory.
   /// @throws std::logic_error For a recursive host entry, a non-bytecode/unpublished function or another runtime owner.
   /// @throws std::out_of_range For an unknown function.
-  /// @throws std::invalid_argument If the entry's declared arity differs from the number of host arguments.
+  /// @throws lama::diagnostics::ProgramError For an entry arity mismatch with source information or a program error.
+  /// @throws std::invalid_argument If host arguments mismatch an entry without a source position.
   /// @throws std::length_error If there is no room for the root frame or its arguments.
-  /// @throws std::runtime_error With the function, raw IP and nearest preceding source position on execution errors.
+  /// @throws std::runtime_error With execution context on an unexpected exception from an instruction handler.
   template <typename Callback>
   [[noreturn]] void RunModule(FunctionId entry, std::span<const Value> arguments, Callback&& on_finished);
 
@@ -118,6 +120,7 @@ class Vm {
   void CallBytecode(const BytecodeFunction& function, std::uint32_t argument_count);
   OpId TakeOpcode() noexcept;
   std::string DescribeError(const char* message) const;
+  std::optional<SourcePosition> CurrentSourcePosition() const;
 
   OperationRegistry operations_;
   FunctionTable functions_;

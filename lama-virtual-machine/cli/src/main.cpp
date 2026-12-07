@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "code/values/value.hpp"
+#include "report_error.hpp"
 #include "run_bytecode.hpp"
 
 namespace {
@@ -26,7 +27,10 @@ int main(int argc, char** argv) {
   } catch (const ModuleFinished& finished) {
     return finished.result == lama::execution::BoxInteger(0) ? 0 : 1;
   } catch (const std::exception& error) {
-    std::cerr << error.what() << '\n';
+    std::cerr << lama::cli::FormatCliError(&error, argv[1]) << '\n';
+    return 1;
+  } catch (...) {
+    std::cerr << lama::cli::FormatCliError(nullptr, argv[1]) << '\n';
     return 1;
   }
 }

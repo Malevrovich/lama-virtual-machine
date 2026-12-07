@@ -117,7 +117,7 @@ TEST_F(ExecutionSmoke, RejectsACallWithMismatchedArity) {
   auto body = Body(root);
   body.Emit(core::Call{}, native, 0).Emit(core::End{});
   Publish(std::move(body));
-  ExpectError(root, "arity mismatch");
+  ExpectError(root, "CALL to a native function has the wrong argument count (expected 1, got 0)");
 }
 
 TEST_F(ExecutionSmoke, TraversesACycleOnceUsingTheProvidedMarks) {

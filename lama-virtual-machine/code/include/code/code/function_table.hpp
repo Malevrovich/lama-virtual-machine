@@ -3,6 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -35,7 +38,13 @@ class FunctionTable {
   /// @brief Registers a native target; its signature counts Lama value arguments.
   /// @throws std::invalid_argument For a null adapter.
   /// @throws std::length_error If the table is full.
-  FunctionId RegisterNative(NativeFunction function);
+  FunctionId RegisterNative(NativeFunction function, std::string diagnostic_name = {});
+
+  /// @brief Associates an owned display name with a registered function ID for diagnostics.
+  void SetDiagnosticName(FunctionId function, std::string name);
+
+  /// @brief Returns the qualified name, or an empty view for an unnamed function.
+  std::string_view GetDiagnosticName(FunctionId function) const;
 
   /// @brief Publishes a bytecode target, reanalyzing it only if the function was already verified.
   /// @throws std::out_of_range For an unknown function or version entry.
@@ -76,9 +85,10 @@ class FunctionTable {
 
  private:
   void PublishTarget(FunctionId function, const CodeStore& code, FunctionEntry target);
-  FunctionId Add(FunctionEntry entry);
+  FunctionId Add(FunctionEntry entry, std::string diagnostic_name = {});
   std::vector<FunctionEntry> functions_;
   std::vector<std::uint8_t> verified_;
+  std::unordered_map<std::uint32_t, std::string> diagnostic_names_;
   std::size_t size_{};
 };
 

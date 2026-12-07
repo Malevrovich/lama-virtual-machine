@@ -4,6 +4,9 @@ endif()
 if(NOT TARGET lama-bytecode-format)
     add_subdirectory(../bytecode-format lama-bytecode-format)
 endif()
+if(NOT TARGET lama-diagnostics)
+    add_subdirectory(../diagnostics lama-diagnostics)
+endif()
 
 include(FetchContent)
 FetchContent_Declare(boost_pfr
@@ -28,5 +31,8 @@ add_library(lama-distribution-bytecode STATIC
     include/distribution_bytecode/instructions/variables.hpp
 )
 target_include_directories(lama-distribution-bytecode PUBLIC include)
-target_link_libraries(lama-distribution-bytecode PUBLIC lama-bytecode-format lama-boost-pfr PRIVATE lama-binary-io)
+target_link_libraries(lama-distribution-bytecode
+    PUBLIC lama-bytecode-format lama-boost-pfr lama-diagnostics
+    PRIVATE lama-binary-io
+)
 target_compile_features(lama-distribution-bytecode PUBLIC cxx_std_20)

@@ -1,10 +1,11 @@
 #include "distribution_bytecode/impl/operand_reader.hpp"
 
 #include <format>
-#include <stdexcept>
+#include <string>
 #include <variant>
 
 #include "binary_io/bytes.hpp"
+#include "diagnostics/program_error.hpp"
 
 namespace lama::distribution_bytecode::detail {
 
@@ -22,7 +23,7 @@ std::size_t OperandReader::Position() const noexcept { return position_; }
 std::uint8_t OperandReader::ReadByte() { return std::to_integer<std::uint8_t>(TakeBytes(1).front()); }
 
 [[noreturn]] void OperandReader::Fail(std::string_view reason) const {
-  throw std::runtime_error(std::format("code at 0x{:08x}: {}", start_, reason));
+  throw diagnostics::ProgramError(std::string(reason), diagnostics::CodeLocation{start_});
 }
 
 std::span<const std::byte> OperandReader::TakeBytes(std::size_t count) {

@@ -1,8 +1,8 @@
 #include "module_translator.hpp"
 
 #include <format>
-#include <stdexcept>
 #include <utility>
+#include <variant>
 
 #include "diagnostics.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
@@ -22,8 +22,11 @@ ModuleTranslator::ModuleTranslator(execution::CodeStore& code, execution::Functi
 void ModuleTranslator::Translate(std::span<const std::byte> code) {
   try {
     TranslateInstructions(code);
-  } catch (const std::runtime_error& error) {
-    FailInModule(name_, line_, error.what());
+  } catch (const diagnostics::ProgramError& error) {
+    if (const auto* code = std::get_if<diagnostics::CodeLocation>(&error.Where())) {
+      FailInModule(name_, line_, code->byte_offset, error.Reason());
+    }
+    throw;
   }
 }
 
@@ -42,7 +45,10 @@ void ModuleTranslator::TranslateInstructions(std::span<const std::byte> code) {
   FailAtCodeOffset(code.size(), "missing EOF instruction");
 }
 
-void ModuleTranslator::Translate(const file::Line& operation, std::uint32_t) { line_ = operation.number; }
+void ModuleTranslator::Translate(const file::Line& operation, std::uint32_t) {
+  line_ = operation.number;
+  if (body_ && !first_body_line_) first_body_line_ = operation.number;
+}
 
 void ModuleTranslator::Translate(const file::Eof&, std::uint32_t offset) {
   if (body_) FailAtCodeOffset(offset, "EOF inside a function");

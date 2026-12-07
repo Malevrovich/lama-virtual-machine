@@ -36,6 +36,7 @@ if(BUILD_TESTING)
 endif()
 
 add_subdirectory(binary-io)
+add_subdirectory(diagnostics)
 add_subdirectory(bytecode-format)
 add_subdirectory(distribution-bytecode)
 add_subdirectory(bytecode-loader)

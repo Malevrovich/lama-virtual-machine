@@ -68,6 +68,7 @@ class ModuleTranslator {
   std::optional<execution::FunctionBuilder> body_;
   std::uint32_t begin_offset_{};
   std::optional<std::uint32_t> line_;
+  std::optional<std::uint32_t> first_body_line_;
   bool reached_eof_{};
 };
 

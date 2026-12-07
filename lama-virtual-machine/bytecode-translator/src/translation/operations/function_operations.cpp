@@ -14,12 +14,14 @@ void ModuleTranslator::Translate(const file::Begin& operation, std::uint32_t off
 
   body_.emplace(code_.Operations(), linker_.FunctionAt(module_index_, offset));
   begin_offset_ = offset;
+  first_body_line_.reset();
   EmitFields<core::Begin>(operation, offset);
 }
 
 void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offset) {
   EmitFields<core::End>(operation, offset);
 
+  body_->SetEntryLine(first_body_line_);
   const auto id = body_->Owner();
   const auto body = std::move(*body_).Finalize();
   const auto entry = code_.Append(body);

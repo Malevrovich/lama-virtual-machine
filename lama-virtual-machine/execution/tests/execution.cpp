@@ -152,7 +152,7 @@ TEST_F(ExecutionSmoke, ReportsTheOriginalSourceAndCleansUpAfterARuntimeError) {
   auto body = Body(root);
   body.EmitAt(SourcePosition{"broken.bc", 37, 9}, core::End{});
   Publish(std::move(body));
-  ExpectError(root, "broken.bc byte 37 line 9");
+  ExpectError(root, "module 'broken.bc:9': code at 0x00000025: END requires exactly one temporary result");
   EXPECT_EQ(RunOnce(vm, Constant(42)), BoxInteger(42));
 }
 

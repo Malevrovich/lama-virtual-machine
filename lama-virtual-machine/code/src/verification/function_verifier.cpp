@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <variant>
 
+#include "diagnostics/program_error.hpp"
 #include "code/code/code_store.hpp"
 #include "code/code/function_table.hpp"
 #include "code/code/function_traversal.hpp"
@@ -27,18 +29,30 @@ namespace {
 void CheckCallArity(const CodeStore& code, const FunctionTable& functions, const FunctionCode& caller,
                     std::size_t cursor, FunctionId target, std::uint32_t argument_count) {
   const auto& record = functions.GetUnsafe(target).target;
-  std::uint32_t expected;
-  if (const auto* native = std::get_if<NativeFunction>(&record)) {
-    expected = native->argument_count;
-  } else {
-    const auto entry = functions.GetEntryUnsafe(target);
-    expected = code.GetFunctionCode(entry).argument_count;
+  const auto* native = std::get_if<NativeFunction>(&record);
+  const auto* callee = native ? nullptr : &code.GetFunctionCode(functions.GetEntryUnsafe(target));
+  const auto expected = native ? native->argument_count : callee->argument_count;
+  if (argument_count == expected) return;
+
+  std::string description;
+  if (const auto name = functions.GetDiagnosticName(target); !name.empty()) {
+    description = std::format("'{}'", name);
   }
-  if (argument_count != expected) {
-    detail::FailFunctionAt(code, caller, cursor,
-                           "arity mismatch for FunctionId " + std::to_string(target.value) + ": expected " +
-                               std::to_string(expected) + ", got " + std::to_string(argument_count));
+  if (callee) {
+    if (const auto source = code.GetSourcePositionBefore(callee->entry_ip, callee->entry_ip)) {
+      if (description.empty()) description = "function";
+      description += std::format(" at bytecode offset 0x{:08x} in {}", source->byte_offset,
+                                 diagnostics::DescribeModule(source->module, source->line));
+    }
   }
+  if (description.empty()) description = native ? "a native function" : "a bytecode function";
+  const auto message = std::format("CALL to {} has the wrong argument count (expected {}, got {})", description,
+                                   expected, argument_count);
+  const CodeIndex position{caller.entry_ip.value + static_cast<std::uint32_t>(cursor)};
+  if (const auto source = code.GetSourcePositionBefore(caller.entry_ip, position)) {
+    throw diagnostics::ProgramError(message, ToDiagnosticLocation(*source));
+  }
+  detail::FailFunctionAt(code, caller, cursor, message);
 }
 
 }  // namespace

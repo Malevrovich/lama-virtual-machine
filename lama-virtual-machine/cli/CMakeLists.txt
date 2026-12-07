@@ -1,5 +1,6 @@
 add_executable(lama-virtual-machine
     src/main.cpp
+    src/report_error.hpp
     src/run_bytecode.cpp
     src/run_bytecode.hpp
 )

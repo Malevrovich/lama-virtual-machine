@@ -41,6 +41,9 @@ class FunctionBuilder {
   template <typename... Args>
   FunctionBuilder& EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands);
 
+  /// @brief Sets the line of the entry instruction after its source position has been emitted.
+  void SetEntryLine(std::optional<std::uint32_t> line) { source_map_.SetEntryLine(line); }
+
   Label NewLabel();
   /// @brief Binds a label before the next emitted instruction.
   void Bind(Label label);

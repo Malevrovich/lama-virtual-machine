@@ -45,7 +45,10 @@ CallLinker::Names CallLinker::RegisterExports(std::size_t module) {
     if (offset == nullptr) continue;
 
     auto& target = ReserveTarget(module, offset->byte_offset);
-    if (!target.export_name) target.export_name = symbol.name;
+    if (!target.export_name) {
+      target.export_name = symbol.name;
+      functions_.SetDiagnosticName(target.id, std::format("{}.{}", modules_[module].name, symbol.name));
+    }
     names.try_emplace(symbol.name, target.id);
   }
   return names;
@@ -54,7 +57,7 @@ CallLinker::Names CallLinker::RegisterExports(std::size_t module) {
 CallLinker::Names CallLinker::RegisterStd() {
   Names names;
   for (const auto& entry : stdlib::StdFunctions()) {
-    names.emplace(entry.name, functions_.RegisterNative(entry.target));
+    names.emplace(entry.name, functions_.RegisterNative(entry.target, std::format("Std.{}", entry.name)));
   }
   return names;
 }
@@ -108,10 +111,10 @@ void CallLinker::VerifyTargets(std::size_t module) const {
 
     if (const auto& site = target.first_reference) {
       const auto reason = std::format("local {} target 0x{:08x} is not a function entry", site->mnemonic, offset);
-      FailInModule(name, site->line, DescribeCodeOffset(site->offset, reason));
+      FailInModule(name, site->line, site->offset, reason);
     }
     const auto reason = std::format("exported function '{}' is not at a function entry", *target.export_name);
-    FailInModule(name, std::nullopt, DescribeCodeOffset(offset, reason));
+    FailInModule(name, std::nullopt, offset, reason);
   }
 }
 

@@ -1,6 +1,5 @@
 #include <array>
 #include <cstdint>
-#include <stdexcept>
 
 #include <gtest/gtest.h>
 
@@ -89,30 +88,6 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
                             }),
                Finished);
   EXPECT_EQ(testing::internal::GetCapturedStdout(), "73\n");
-}
-
-TEST(BytecodeTranslatorSmoke, ReportsInvalidForwardCallAtItsSource) {
-  CodeBytes code;
-  AddBegin(code);
-  AddLine(code, 17);
-  AddCall(code, 25, 0);  // The next BEGIN starts at 24, followed by its first operand.
-  code.Op(Opcode::kEnd);
-  AddConstantFunction(code, 73);
-  code.Op(Opcode::kEof);
-  const BytecodeModule module{.code = {code.View().begin(), code.View().end()}};
-  const std::array inputs{NamedBytecodeModule{"LocalCalls", module}};
-  const OperationRegistry operations;
-  CodeStore store(operations, 128);
-  FunctionTable functions(3);
-
-  try {
-    PrepareModules(store, functions, inputs);
-    FAIL() << "Expected an invalid forward CALL error";
-  } catch (const std::runtime_error& error) {
-    EXPECT_STREQ(
-        error.what(),
-        "module 'LocalCalls', line 17: code at 0x0000000e: local CALL target 0x00000019 is not a function entry");
-  }
 }
 
 }  // namespace

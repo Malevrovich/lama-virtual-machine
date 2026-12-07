@@ -26,5 +26,5 @@ add_library(lama-code STATIC
     include/code/verification/function_verifier.hpp
 )
 target_include_directories(lama-code PUBLIC include PRIVATE src)
-target_link_libraries(lama-code PUBLIC lama-binary-io)
+target_link_libraries(lama-code PUBLIC lama-binary-io lama-diagnostics)
 target_compile_features(lama-code PUBLIC cxx_std_20)

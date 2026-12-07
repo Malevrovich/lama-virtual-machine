@@ -4,6 +4,8 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "code/verification/function_verifier.hpp"
 
@@ -27,14 +29,26 @@ FunctionTable::FunctionTable(std::size_t capacity) {
 
 FunctionId FunctionTable::Register() { return Add({BytecodeFunction{}}); }
 
-FunctionId FunctionTable::RegisterNative(NativeFunction function) {
+FunctionId FunctionTable::RegisterNative(NativeFunction function, std::string diagnostic_name) {
   if (function.adapter == nullptr) throw std::invalid_argument("native function requires an adapter");
-  return Add({function});
+  return Add({function}, std::move(diagnostic_name));
 }
 
-FunctionId FunctionTable::Add(FunctionEntry entry) {
+void FunctionTable::SetDiagnosticName(FunctionId function, std::string name) {
+  Get(function);
+  diagnostic_names_.insert_or_assign(function.value, std::move(name));
+}
+
+std::string_view FunctionTable::GetDiagnosticName(FunctionId function) const {
+  const auto found = diagnostic_names_.find(function.value);
+  if (found == diagnostic_names_.end()) return {};
+  return found->second;
+}
+
+FunctionId FunctionTable::Add(FunctionEntry entry, std::string diagnostic_name) {
   if (size_ == Capacity()) throw std::length_error("function table exhausted");
   const FunctionId id{static_cast<std::uint32_t>(size_)};
+  if (!diagnostic_name.empty()) diagnostic_names_.emplace(id.value, std::move(diagnostic_name));
   functions_[size_++] = entry;
   return id;
 }
