@@ -49,7 +49,7 @@ class ExecutionSmoke : public testing::Test {
 
 inline void ExecutionSmoke::TearDown() {
   EXPECT_TRUE(vm.Frames().Empty());
-  EXPECT_EQ(vm.StackPointer(), vm.StackOrigin());
+  EXPECT_EQ(vm.Operands().Pointer(), vm.Operands().Origin());
 }
 
 inline FunctionBuilder ExecutionSmoke::Body(FunctionId owner, std::uint32_t arguments, std::uint32_t locals) {

@@ -31,7 +31,7 @@ struct VmLimits {
 
 /// @brief Iterative executor of the internal byte stream, independent of the distribution format.
 ///
-/// Values grow toward lower addresses from @ref lama::execution::Vm::StackOrigin; globals follow that origin.
+/// Values grow toward lower addresses from @ref lama::execution::OperandStack::Origin; globals follow that origin.
 /// Storage includes one reserved word below the usable stack for GC publication.
 /// Ordinary instruction execution neither allocates temporary containers nor grows the stacks.
 class Vm {
@@ -50,6 +50,11 @@ class Vm {
   const FunctionTable& Functions() const noexcept { return functions_; }
   CodeStore& Code() noexcept { return code_; }
   const CodeStore& Code() const noexcept { return code_; }
+
+  /// @brief Returns the stack used by instruction handlers.
+  /// Pass the current activation's base to operations that inspect or remove temporaries.
+  OperandStack& Operands() noexcept { return operands_; }
+  const OperandStack& Operands() const noexcept { return operands_; }
 
   GlobalVariables& Globals() noexcept { return globals_; }
   const GlobalVariables& Globals() const noexcept { return globals_; }
@@ -98,9 +103,6 @@ class Vm {
   std::int32_t TakeI32() noexcept { return TakeNative<std::int32_t>(); }
   std::uint32_t TakeU32() noexcept { return TakeNative<std::uint32_t>(); }
 
-  void Push(Value value) { operands_.Push(value); }
-  Value Pop() { return operands_.Pop(frames_.Current().base); }
-
   /// @brief Calls the current bytecode or native target; bytecode calls add an activation and return through END.
   /// Requires a published target, matching arity and verified reachable calls; core CALLs are checked by
   /// @ref lama::execution::FunctionTable::VerifyCalls. Extension handlers must ensure these preconditions themselves.
@@ -108,8 +110,6 @@ class Vm {
 
   std::span<const Value> Values() const noexcept { return values_.Values(); }
   std::span<const Activation> Activations() const noexcept { return frames_.Frames(); }
-  StackIndex StackPointer() const noexcept { return operands_.Pointer(); }
-  StackIndex StackOrigin() const noexcept { return operands_.Origin(); }
 
  private:
   using CompletionHandler = void (*)(void*, const Value&);
@@ -124,6 +124,7 @@ class Vm {
   void CallBytecode(const BytecodeFunction& function, std::uint32_t argument_count);
   OpId TakeOpcode() noexcept;
   std::string DescribeError(const char* message) const;
+  std::string DescribeFunctionError(const char* message) const;
   std::optional<SourcePosition> CurrentSourcePosition() const;
 
   OperationRegistry operations_;

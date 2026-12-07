@@ -35,6 +35,22 @@ class ModuleTranslator {
   // Emit the operands in file order after applying conversions.
   static auto DirectTarget(const file::Const&) -> core::Const;
   static auto DirectTarget(const file::Call&) -> core::Call;
+  static auto DirectTarget(const file::Add&) -> core::Add;
+  static auto DirectTarget(const file::Sub&) -> core::Sub;
+  static auto DirectTarget(const file::Mul&) -> core::Mul;
+  static auto DirectTarget(const file::Div&) -> core::Div;
+  static auto DirectTarget(const file::Mod&) -> core::Mod;
+  static auto DirectTarget(const file::Lt&) -> core::Lt;
+  static auto DirectTarget(const file::Le&) -> core::Le;
+  static auto DirectTarget(const file::Gt&) -> core::Gt;
+  static auto DirectTarget(const file::Ge&) -> core::Ge;
+  static auto DirectTarget(const file::Eq&) -> core::Eq;
+  static auto DirectTarget(const file::Ne&) -> core::Ne;
+  static auto DirectTarget(const file::And&) -> core::And;
+  static auto DirectTarget(const file::Or&) -> core::Or;
+  static auto DirectTarget(const file::Drop&) -> core::Drop;
+  static auto DirectTarget(const file::Dup&) -> core::Dup;
+  static auto DirectTarget(const file::Swap&) -> core::Swap;
 
   // Dedicated handlers for function boundaries and file metadata.
   void Translate(const file::Begin& operation, std::uint32_t offset);

@@ -16,12 +16,12 @@ Value Difference(NativeArguments arguments) {
   return BoxInteger(UnboxInteger(arguments[0]) - UnboxInteger(arguments[1]));
 }
 
-void PushImmediate(Vm& vm, OpId) { vm.Push(BoxInteger(vm.TakeI32())); }
+void PushImmediate(Vm& vm, OpId) { vm.Operands().Push(BoxInteger(vm.TakeI32())); }
 
 void ForwardArguments(Vm& vm, OpId) {
   const auto base = vm.Frames().Current().base.value;
-  vm.Push(vm.Values()[base + 2]);  // One local, then arguments in reverse memory order.
-  vm.Push(vm.Values()[base + 1]);
+  vm.Operands().Push(vm.Values()[base + 2]);  // One local, then arguments in reverse memory order.
+  vm.Operands().Push(vm.Values()[base + 1]);
 }
 
 void CountEntry(Vm& vm, OpId) { vm.Globals().At(0) = BoxInteger(UnboxInteger(vm.Globals().At(0)) + 1); }
@@ -112,7 +112,7 @@ TEST_F(ExecutionSmoke, PassesHostArgumentsInOrderAcrossRestarts) {
     vm.RunModule(root, arguments, [&](const Value& result) {
       EXPECT_TRUE(vm.Frames().Empty());
       EXPECT_EQ(result, BoxInteger(42));
-      EXPECT_EQ(vm.StackPointer().value + arguments.size() + 1, vm.StackOrigin().value);
+      EXPECT_EQ(vm.Operands().Pointer().value + arguments.size() + 1, vm.Operands().Origin().value);
       if (++callbacks == 2) throw Finished{result};
     });
   } catch (const Finished&) {

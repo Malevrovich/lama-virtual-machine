@@ -12,6 +12,10 @@ namespace lama::execution {
 
 [[noreturn]] void OperandStack::ThrowEmpty() { throw diagnostics::ProgramError("temporary value stack is empty"); }
 
+[[noreturn]] void OperandStack::ThrowMissingPair() {
+  throw diagnostics::ProgramError("temporary value stack needs two operands");
+}
+
 [[noreturn]] void OperandStack::ThrowMissingArguments() {
   throw diagnostics::ProgramError("not enough temporary arguments for CALL");
 }

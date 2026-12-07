@@ -14,7 +14,7 @@
 #include "code/code/function_table.hpp"
 #include "code/code/function_traversal.hpp"
 #include "code/code/impl/instruction_encoding.hpp"
-#include "code/operations/core_operations.hpp"
+#include "code/operations/core/control_flow.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "function_diagnostics.hpp"
 

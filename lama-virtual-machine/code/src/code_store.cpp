@@ -9,7 +9,7 @@
 
 #include "binary_io/bytes.hpp"
 #include "code/code/impl/instruction_encoding.hpp"
-#include "code/operations/core_operations.hpp"
+#include "code/operations/core/control_flow.hpp"
 #include "code/verification/function_verifier.hpp"
 
 namespace lama::execution {

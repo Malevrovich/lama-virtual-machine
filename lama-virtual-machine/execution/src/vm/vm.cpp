@@ -66,6 +66,7 @@ CodeIndex Vm::VerifyModuleEntry(FunctionId function, std::size_t argument_count)
       if (const auto source = CurrentSourcePosition()) {
         throw diagnostics::ProgramError(error.Reason(), ToDiagnosticLocation(*source));
       }
+      throw diagnostics::ProgramError(DescribeFunctionError(error.Reason().c_str()));
     }
     throw;
   } catch (const std::exception& error) {
@@ -107,6 +108,10 @@ std::string Vm::DescribeError(const char* message) const {
   if (const auto source = CurrentSourcePosition()) {
     return diagnostics::FormatError(message, ToDiagnosticLocation(*source));
   }
+  return DescribeFunctionError(message);
+}
+
+std::string Vm::DescribeFunctionError(const char* message) const {
   const auto function = code_.GetFunctionCode(frames_.Current().body_entry_ip).owner;
   return std::format("FunctionId {}, IP {}: {}", function.value, ip_.value, message);
 }

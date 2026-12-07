@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <utility>
 
 #include "code/code/native_function.hpp"
 #include "code/identifiers.hpp"
@@ -26,6 +28,17 @@ class OperandStack {
 
   /// @brief Pops only within the current frame's temporary range [Pointer(), base).
   Value Pop(StackIndex base);
+
+  /// @brief Copies the current frame's top temporary onto the stack.
+  void Duplicate(StackIndex base);
+
+  /// @brief Exchanges the current frame's top two temporaries.
+  void Swap(StackIndex base);
+
+  /// @brief Replaces two temporaries with the operation's result, passing the top as the right operand.
+  /// The operation must leave the stack untouched and must not enter the Lama runtime.
+  template <typename Operation>
+  void ApplyBinary(StackIndex base, const Operation& operation);
 
   /// @brief Adds local slots initialized to @ref lama::execution::BoxInteger (0).
   void AllocateLocals(std::uint32_t count);
@@ -51,7 +64,10 @@ class OperandStack {
  private:
   [[noreturn]] static void ThrowExhausted();
   [[noreturn]] static void ThrowEmpty();
+  [[noreturn]] static void ThrowMissingPair();
   [[noreturn]] static void ThrowMissingArguments();
+
+  std::size_t RequirePair(StackIndex base) const;
 
   ValueStorage& storage_;
 };
@@ -71,6 +87,32 @@ inline Value OperandStack::Pop(StackIndex base) {
   const auto value = storage_.words_[sp.value];
   storage_.SetOperandBegin(StackIndex{sp.value + 1});
   return value;
+}
+
+inline void OperandStack::Duplicate(StackIndex base) {
+  const auto sp = Pointer();
+  if (sp >= base) [[unlikely]]
+    ThrowEmpty();
+  Push(storage_.words_[sp.value]);
+}
+
+inline void OperandStack::Swap(StackIndex base) {
+  const auto sp = RequirePair(base);
+  std::swap(storage_.words_[sp], storage_.words_[sp + 1]);
+}
+
+template <typename Operation>
+void OperandStack::ApplyBinary(StackIndex base, const Operation& operation) {
+  const auto sp = RequirePair(base);
+  storage_.words_[sp + 1] = operation(storage_.words_[sp + 1], storage_.words_[sp]);
+  storage_.SetOperandBegin(StackIndex{sp + 1});
+}
+
+inline std::size_t OperandStack::RequirePair(StackIndex base) const {
+  const auto sp = Pointer().value;
+  if (base.value - sp < 2) [[unlikely]]
+    ThrowMissingPair();
+  return sp;
 }
 
 inline void OperandStack::Restore(StackIndex position) {

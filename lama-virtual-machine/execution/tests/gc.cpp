@@ -1,6 +1,7 @@
 #include <array>
 
-#include "runtime/runtime_abi.hpp"
+#include <runtime_common.h>
+
 #include "support.hpp"
 
 extern "C" void* LmakeString(aint length);
@@ -36,12 +37,14 @@ Value CollectWithRoots(NativeArguments arguments) {
 }
 
 void FinishGc(Vm& vm, OpId) {
-  EXPECT_EQ(vm.Pop(), BoxInteger(0));
-  const auto temporary = vm.Pop();
+  auto& operands = vm.Operands();
+  const auto base = vm.Frames().Current().base;
+  EXPECT_EQ(operands.Pop(base), BoxInteger(0));
+  const auto temporary = operands.Pop(base);
   EXPECT_EQ(vm.Globals().At(0), temporary);
   EXPECT_STREQ(reinterpret_cast<const char*>(temporary), "r");
-  EXPECT_STREQ(reinterpret_cast<const char*>(vm.Values()[vm.Frames().Current().base.value]), "r");
-  vm.Push(BoxInteger(0));
+  EXPECT_STREQ(reinterpret_cast<const char*>(vm.Values()[base.value]), "r");
+  operands.Push(BoxInteger(0));
 }
 
 TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
@@ -72,7 +75,7 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesHostArgumentsDuringEofCallback) {
 
   const auto load_argument =
       vm.Operations().Register({.mnemonic = "LOAD_ROOT_ARGUMENT", .stack = {.pushed = {.fixed_count = 1}}},
-                               [](Vm& vm, OpId) { vm.Push(vm.Values()[vm.Frames().Current().base.value]); });
+                               [](Vm& vm, OpId) { vm.Operands().Push(vm.Values()[vm.Frames().Current().base.value]); });
   const auto root = vm.Functions().Register();
   auto body = Body(root, 1);
   body.Emit(load_argument).Emit(core::End{});

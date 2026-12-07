@@ -3,7 +3,7 @@
 #include "diagnostics.hpp"
 #include "code/code/code_store.hpp"
 #include "code/code/function_table.hpp"
-#include "code/operations/core_operations.hpp"
+#include "code/operations/core/control_flow.hpp"
 #include "linking/call_linker.hpp"
 #include "translation/module_translator.hpp"
 
