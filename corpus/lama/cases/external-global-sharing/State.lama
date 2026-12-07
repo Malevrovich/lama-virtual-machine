@@ -1,0 +1,3 @@
+public value = 7;
+
+public fun readValue () { value }

@@ -1,0 +1,5 @@
+import Shared;
+
+public fun leftValue () { sharedValue () }
+
+write (20)

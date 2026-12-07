@@ -1,0 +1,5 @@
+import State;
+
+write (value);
+value := 9;
+write (readValue ())

@@ -1,0 +1,3 @@
+public fun sharedValue () { 73 }
+
+write (10)

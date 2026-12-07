@@ -1,0 +1,3 @@
+Shared.lama
+Left.lama
+Right.lama
