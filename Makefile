@@ -15,9 +15,26 @@ vm_build_dir := $(preset_build_dir)/lama-virtual-machine
 dumper_build_dir := $(preset_build_dir)/bytecode-dumper
 cmake_testing := $(if $(filter test test-lama-virtual-machine,$(MAKECMDGOALS)),-DBUILD_TESTING=ON)
 
+run_goal := $(firstword $(filter run run-bc,$(MAKECMDGOALS)))
+ifneq ($(run_goal),)
+run_extension := $(if $(filter run,$(run_goal)),lama,bc)
+export LAMA_RUN_MODULE := $(filter %.$(run_extension),$(MAKECMDGOALS))
+ifneq ($(words $(MAKECMDGOALS)),2)
+$(error usage: make $(run_goal) path/to/Main.$(run_extension))
+endif
+ifeq ($(LAMA_RUN_MODULE),)
+$(error usage: make $(run_goal) path/to/Main.$(run_extension))
+endif
+
+# Make parses the module path as a second goal.
+.PHONY: $(LAMA_RUN_MODULE)
+$(LAMA_RUN_MODULE):
+	@:
+endif
+
 .PHONY: lama lama-runtime tooling
 .PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
-.PHONY: test test-lama-virtual-machine update-goldens
+.PHONY: run run-bc test test-lama-virtual-machine update-goldens
 
 lama:
 	cd Lama && GNUMAKEFLAGS="CC=$(CC)" opam exec -- dune build --profile=release @install
@@ -45,6 +62,13 @@ configure-lama-virtual-machine:
 
 lama-virtual-machine: configure-lama-virtual-machine
 	cmake --build "$(vm_build_dir)"
+
+run: lama-virtual-machine
+	@cd "$$(dirname -- "$$LAMA_RUN_MODULE")" && lamac -b -I . "./$$(basename -- "$$LAMA_RUN_MODULE")"
+	@"$(vm_build_dir)/lama-virtual-machine" "$${LAMA_RUN_MODULE%.lama}.bc"
+
+run-bc: lama-virtual-machine
+	@"$(vm_build_dir)/lama-virtual-machine" "$$LAMA_RUN_MODULE"
 
 test test-lama-virtual-machine: lama-virtual-machine
 	ctest --test-dir "$(vm_build_dir)" --output-on-failure --no-tests=error

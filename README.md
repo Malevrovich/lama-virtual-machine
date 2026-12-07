@@ -8,7 +8,9 @@ Linux x86_64, Clang 18, C++20, CMake 3.26+.
 В CMake Tools можно выбрать проект `bytecode-dumper` или `lama-virtual-machine`
 и пресет `Lama Devcontainer Clang 18`.
 
-Команды из корня проекта:
+## Цели Make
+
+Команды из корня проекта.
 
 | Команда | Действие |
 | --- | --- |
@@ -16,31 +18,34 @@ Linux x86_64, Clang 18, C++20, CMake 3.26+.
 | `make tooling` | Обновить `compile_commands.json` для Lama и обоих CMake-проектов |
 | `make bytecode-dumper` | Собрать [дампер](bytecode-dumper/README.md) |
 | `make lama-virtual-machine` | Собрать ВМ в `build/clang18/lama-virtual-machine/` |
+| `make run path/to/Main.lama` | Скомпилировать исходник через `lamac -b` и выполнить его на ВМ |
+| `make run-bc path/to/Main.bc` | Собрать ВМ и выполнить готовый байткод |
 | `make test` | Собрать ВМ и дампер, запустить тесты |
 | `make update-goldens` | Принять изменения эталонов дампера из последнего прогона через `dune promote` |
 
-Для другого каталога сборки используйте `make test BUILD_DIR=out`. Для Release
-добавьте `PRESET=clang18-release`. `make tooling` обновляет базы clangd в
-стандартном каталоге `build/`.
+`make tooling` обновляет базы clangd в стандартном каталоге `build/`.
 
-Запуск демонстрационной ВМ:
-
-```sh
-./build/clang18/lama-virtual-machine/lama-virtual-machine
-```
-
-## Рантайм Lama
-
-По умолчанию CMake собирает `Lama/runtime/` с `LAMA_ENV=0` при сборке ВМ.
-Архив лежит в `lama-runtime/runtime.a` внутри каталога сборки.
-
-Готовый архив с [ABI рантайма Lama](lama-virtual-machine/execution/src/runtime/runtime_abi.hpp)
-передаётся через `LAMA_RUNTIME_ARCHIVE`.
+Чтобы выполнить байткод, передайте путь к основному модулю. Его файловые
+зависимости (`<имя модуля>.bc`) должны лежать рядом с ним. CLI связывает вызовы
+между модулями и запускает точку входа основного модуля. `Std` предоставляет ВМ.
 
 ```sh
-make lama-virtual-machine LAMA_RUNTIME_ARCHIVE=/path/to/runtime.a
+make run path/to/Main.lama
+make run-bc path/to/Main.bc
 ```
 
-При прямом запуске CMake задайте `-DLAMA_RUNTIME_ARCHIVE=/path/to/runtime.a`.
-Для другого каталога исходников или заголовков используйте
+`make run` сохраняет `.bc` рядом с исходником. Для компиляции модулей с импортами
+в том же каталоге должны быть их интерфейсы `.i`.
+
+## Флаги Make
+
+| Флаг | По умолчанию | Действие |
+| --- | --- | --- |
+| `BUILD_DIR=out` | `build` | Выбрать другой каталог сборки |
+| `PRESET=clang18-release` | `clang18` | Собрать в режиме Release |
+| `LAMA_RUNTIME_ARCHIVE=/path/to/runtime.a` | Пусто | Использовать готовый архив с [ABI рантайма Lama](lama-virtual-machine/execution/src/runtime/runtime_abi.hpp) |
+| `LAMA_RUNTIME_SOURCE_DIR=/path/to/runtime` | `Lama/runtime` | Выбрать каталог исходников и заголовков рантайма |
+
+Рантайм либо берётся из готового архива (`LAMA_RUNTIME_ARCHIVE`), либо собирается
+из исходников (`LAMA_RUNTIME_SOURCE_DIR`). Заголовки в обоих случаях берутся из
 `LAMA_RUNTIME_SOURCE_DIR`.

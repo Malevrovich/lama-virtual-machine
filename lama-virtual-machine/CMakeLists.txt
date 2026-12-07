@@ -66,5 +66,10 @@ if(BUILD_TESTING)
     add_subdirectory(../bytecode-dumper/tests bytecode-dumper/tests)
 endif()
 
-add_executable(lama-virtual-machine main.cpp)
-target_link_libraries(lama-virtual-machine PRIVATE lama-execution lama-runtime)
+add_executable(lama-virtual-machine
+    main.cpp
+    src/cli/run_bytecode.cpp
+    src/cli/run_bytecode.hpp
+)
+target_include_directories(lama-virtual-machine PRIVATE src)
+target_link_libraries(lama-virtual-machine PRIVATE lama-bytecode-translator lama-execution lama-runtime)
