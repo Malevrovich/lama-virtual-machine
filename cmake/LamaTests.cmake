@@ -18,27 +18,26 @@ add_test(NAME prepare-lama-bytecode
 set_tests_properties(prepare-lama-bytecode PROPERTIES FIXTURES_SETUP lama_bytecode)
 
 function(add_lama_golden_tests name suffix executable)
-    set(examples "${LAMA_CORPUS_DIR}/examples")
     file(GLOB_RECURSE snapshots CONFIGURE_DEPENDS
-        RELATIVE "${examples}" "${examples}/*.${suffix}.t"
+        RELATIVE "${LAMA_CORPUS_DIR}" "${LAMA_CORPUS_DIR}/*.${suffix}.t"
     )
     if(NOT snapshots)
-        message(FATAL_ERROR "No *.${suffix}.t snapshots in ${examples}")
+        message(FATAL_ERROR "No *.${suffix}.t snapshots in ${LAMA_CORPUS_DIR}")
     endif()
 
-    set(dune_workspace --root "${examples}" --build-dir "${CMAKE_CURRENT_BINARY_DIR}/cram")
+    set(dune_workspace --root "${LAMA_CORPUS_DIR}" --build-dir "${CMAKE_CURRENT_BINARY_DIR}/cram")
     # The executables and bytecode files are built outside Dune.
     add_test(NAME "${name}"
         COMMAND "${CMAKE_COMMAND}" -E env "${executable}"
             "BYTECODE_DIR=${LAMA_TEST_BYTECODE_DIR}"
             dune runtest ${dune_workspace} --force ${snapshots}
-        WORKING_DIRECTORY "${examples}"
+        WORKING_DIRECTORY "${LAMA_CORPUS_DIR}"
     )
     set_tests_properties("${name}" PROPERTIES FIXTURES_REQUIRED lama_bytecode)
 
     add_custom_target(update-goldens
         COMMAND dune promote ${dune_workspace}
-        WORKING_DIRECTORY "${examples}"
+        WORKING_DIRECTORY "${LAMA_CORPUS_DIR}"
         VERBATIM
     )
 endfunction()
