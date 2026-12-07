@@ -13,7 +13,8 @@ endif
 preset_build_dir := $(abspath $(BUILD_DIR))/$(PRESET)
 vm_build_dir := $(preset_build_dir)/lama-virtual-machine
 dumper_build_dir := $(preset_build_dir)/bytecode-dumper
-cmake_testing := $(if $(filter test test-lama-virtual-machine,$(MAKECMDGOALS)),-DBUILD_TESTING=ON)
+vm_testing := $(if $(filter test test-vm test-lama-virtual-machine,$(MAKECMDGOALS)),-DBUILD_TESTING=ON)
+dumper_testing := $(if $(filter test test-dumper,$(MAKECMDGOALS)),-DBUILD_TESTING=ON)
 
 run_goal := $(firstword $(filter run run-bc,$(MAKECMDGOALS)))
 ifneq ($(run_goal),)
@@ -34,7 +35,8 @@ endif
 
 .PHONY: lama lama-runtime tooling
 .PHONY: bytecode-dumper configure-bytecode-dumper lama-virtual-machine configure-lama-virtual-machine
-.PHONY: run run-bc test test-lama-virtual-machine update-goldens
+.PHONY: run run-bc test test-vm test-dumper test-lama-virtual-machine
+.PHONY: update-goldens update-vm-goldens update-dumper-goldens
 
 lama:
 	cd Lama && GNUMAKEFLAGS="CC=$(CC)" opam exec -- dune build --profile=release @install
@@ -51,13 +53,13 @@ tooling:
 		"CC=$(CC)" BUILD_DIR="$(CURDIR)/build/lama/vm" TARGET="$(CURDIR)/build/lama/lamavm"
 
 configure-bytecode-dumper:
-	cmake --preset "$(PRESET)" -S bytecode-dumper -B "$(dumper_build_dir)"
+	cmake --preset "$(PRESET)" -S bytecode-dumper -B "$(dumper_build_dir)" $(dumper_testing)
 
 bytecode-dumper: configure-bytecode-dumper
 	cmake --build "$(dumper_build_dir)"
 
 configure-lama-virtual-machine:
-	cmake --preset "$(PRESET)" -S lama-virtual-machine -B "$(vm_build_dir)" $(cmake_testing) \
+	cmake --preset "$(PRESET)" -S lama-virtual-machine -B "$(vm_build_dir)" $(vm_testing) \
 		-DLAMA_RUNTIME_ARCHIVE="$(LAMA_RUNTIME_ARCHIVE)" -DLAMA_RUNTIME_SOURCE_DIR="$(LAMA_RUNTIME_SOURCE_DIR)"
 
 lama-virtual-machine: configure-lama-virtual-machine
@@ -70,8 +72,20 @@ run: lama-virtual-machine
 run-bc: lama-virtual-machine
 	@"$(vm_build_dir)/lama-virtual-machine" "$$LAMA_RUN_MODULE"
 
-test test-lama-virtual-machine: lama-virtual-machine
+test: test-vm test-dumper
+
+test-lama-virtual-machine: test-vm
+
+test-vm: lama-virtual-machine
 	ctest --test-dir "$(vm_build_dir)" --output-on-failure --no-tests=error
 
-update-goldens:
+test-dumper: bytecode-dumper
+	ctest --test-dir "$(dumper_build_dir)" --output-on-failure --no-tests=error
+
+update-goldens: update-vm-goldens update-dumper-goldens
+
+update-vm-goldens:
 	cmake --build "$(vm_build_dir)" --target update-goldens
+
+update-dumper-goldens:
+	cmake --build "$(dumper_build_dir)" --target update-goldens

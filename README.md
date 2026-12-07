@@ -20,8 +20,12 @@ Linux x86_64, Clang 18, C++20, CMake 3.26+.
 | `make lama-virtual-machine` | Собрать ВМ в `build/clang18/lama-virtual-machine/` |
 | `make run path/to/Main.lama` | Скомпилировать исходник через `lamac -b` и выполнить его на ВМ |
 | `make run-bc path/to/Main.bc` | Собрать ВМ и выполнить готовый байткод |
-| `make test` | Собрать ВМ и дампер, запустить тесты |
-| `make update-goldens` | Принять изменения эталонов дампера из последнего прогона через `dune promote` |
+| `make test-vm` | Собрать ВМ и запустить её тесты |
+| `make test-dumper` | Собрать дампер и запустить его тесты |
+| `make test` | Запустить оба набора тестов, включая [снимки вывода](corpus/examples/) |
+| `make update-vm-goldens` | Принять изменения снимков ВМ из последнего прогона |
+| `make update-dumper-goldens` | Принять изменения снимков дампера из последнего прогона |
+| `make update-goldens` | Принять изменения снимков ВМ и дампера |
 
 `make tooling` обновляет базы clangd в стандартном каталоге `build/`.
 

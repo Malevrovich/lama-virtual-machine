@@ -30,3 +30,12 @@ target_link_libraries(lama-bytecode-dumper
 
 add_executable(bytecode-dumper main.cpp)
 target_link_libraries(bytecode-dumper PRIVATE lama-bytecode-dumper)
+
+option(BUILD_TESTING "Build the tests" OFF)
+include(CTest)
+if(BUILD_TESTING)
+    include(../cmake/LamaTests.cmake)
+    add_subdirectory(../lama-virtual-machine/distribution-bytecode/tests/support distribution-bytecode-test-support)
+    add_subdirectory(../lama-virtual-machine/bytecode-loader/tests/support bytecode-loader-test-support)
+    add_subdirectory(tests)
+endif()
