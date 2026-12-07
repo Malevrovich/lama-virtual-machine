@@ -67,14 +67,15 @@ class BytecodeExecutionTest : public BytecodeFileTest {
             .code = {bytes.begin(), bytes.end()}};
   }
 
-  void ExpectVmExit(const std::filesystem::path& path, int exit_code, std::string_view stderr_pattern) const {
+  void ExpectVmExit(const std::filesystem::path& path, int exit_code, std::string_view stderr_pattern,
+                    std::string_view expected_stdout = {}) const {
     const char* executable = std::getenv("LAMA_VM");
     ASSERT_NE(executable, nullptr);
 
     testing::internal::CaptureStdout();
     EXPECT_EXIT(ExecVm(executable, path), testing::ExitedWithCode(exit_code),
                 testing::MatchesRegex(std::string(stderr_pattern)));
-    EXPECT_EQ(testing::internal::GetCapturedStdout(), "");
+    EXPECT_EQ(testing::internal::GetCapturedStdout(), expected_stdout);
   }
 
   std::size_t SetUpImportChain(std::string_view target) {
@@ -114,10 +115,36 @@ class BytecodeExecutionTest : public BytecodeFileTest {
 
 class ValidBytecodeTest : public BytecodeExecutionTest {
  protected:
-  void ExpectVmSuccess(std::string_view name) const {
-    ExpectVmExit(SaveFile(name), 0, "");
+  void ExpectVmSuccess(std::string_view name, std::string_view expected_stdout = {}) const {
+    ExpectVmExit(SaveFile(name), 0, "", expected_stdout);
   }
 };
+
+TEST_F(ValidBytecodeTest, InitializesSharedDependencyOnceBeforeItsImporters) {
+  const auto main = file;
+  const auto value_offset = Offset(Opcode::kConst) + 1;
+  WriteInt32(value_offset, 10);
+  SaveFile("Shared.bc");
+
+  AddImport(file, "Shared");
+  WriteInt32(value_offset, 20);
+  SaveFile("Left.bc");
+  WriteInt32(value_offset, 30);
+  SaveFile("Right.bc");
+
+  file = main;
+  AddImport(file, "Left");
+  AddImport(file, "Right");
+  ExpectVmSuccess("Main.bc", "10\n20\n30\n42\n");
+}
+
+TEST_F(ValidBytecodeTest, NonzeroModuleResultIsSuccessful) {
+  const auto call = Offset(Opcode::kCall);
+  const auto end = Offset(Opcode::kEnd);
+  file.code.erase(file.code.begin() + call, file.code.begin() + end);
+
+  ExpectVmSuccess("Value.bc");
+}
 
 TEST_F(ValidBytecodeTest, DirectImportCanCallItsOwnDependency) {
   SetUpImportChain("answer");
@@ -151,9 +178,18 @@ TEST_F(InvalidBytecodeTest, InstructionBetweenFunctions) {
   tail.Op(Opcode::kEnd);
   file.code.insert(file.code.begin() + stray_offset, tail.View().begin(), tail.View().end());
 
-  ExpectVmRejection(
-      "BetweenFunctions.bc",
-      std::format("module 'BetweenFunctions:1': code at 0x{:08x}: CONST outside a function", stray_offset));
+  ExpectVmRejection("BetweenFunctions.bc",
+                    std::format("module 'BetweenFunctions': code at 0x{:08x}: CONST outside a function", stray_offset));
+}
+
+TEST_F(InvalidBytecodeTest, MalformedBeginDoesNotInheritPreviousLine) {
+  const auto begin = Offset(Opcode::kEof);
+  CodeBytes body;
+  body.Op(Opcode::kBegin, {0, -1});
+  file.code.insert(file.code.begin() + begin, body.View().begin(), body.View().end());
+
+  ExpectVmRejection("MalformedBegin.bc",
+                    std::format("module 'MalformedBegin': code at 0x{:08x}: negative local_count: -1", begin));
 }
 
 TEST_F(InvalidBytecodeTest, EofInsideFunction) {
@@ -230,6 +266,8 @@ TEST_F(InvalidBytecodeTest, WrongArityIsReportedBeforeExecution) {
 }
 
 TEST_F(InvalidBytecodeTest, EntryArityReportsEntrySource) {
+  SaveFile("Library.bc");
+  AddImport(file, "Library");
   WriteInt32(Offset(Opcode::kBegin) + 1, 1);
 
   ExpectVmRejection("BadEntry.bc",
@@ -238,6 +276,8 @@ TEST_F(InvalidBytecodeTest, EntryArityReportsEntrySource) {
 }
 
 TEST_F(InvalidBytecodeTest, NativeCallArityNamesTarget) {
+  SaveFile("Library.bc");
+  AddImport(file, "Library");
   const auto call = Offset(Opcode::kCall);
   WriteInt32(call + 1 + sizeof(std::int32_t), 0);
 
@@ -289,6 +329,22 @@ TEST_F(InvalidBytecodeTest, ReturnWithoutResult) {
   ExpectVmRejection("EmptyReturn.bc", std::format("module 'EmptyReturn:1': code at 0x{:08x}: "
                                                   "END requires exactly one temporary result",
                                                   constant));
+}
+
+TEST_F(InvalidBytecodeTest, CalleeWithoutLineReportsOnlyItsCodeOffset) {
+  const auto call = Offset(Opcode::kCall);
+  const auto callee = static_cast<std::int32_t>(Offset(Opcode::kEof));
+  WriteInt32(call + 1, callee);
+
+  CodeBytes body;
+  body.Op(Opcode::kBegin, {1, 0});
+  const auto end = callee + body.View().size();
+  body.Op(Opcode::kEnd);
+  file.code.insert(file.code.begin() + callee, body.View().begin(), body.View().end());
+
+  ExpectVmRejection("CalleeWithoutLine.bc", std::format("module 'CalleeWithoutLine': code at 0x{:08x}: "
+                                                        "END requires exactly one temporary result",
+                                                        end));
 }
 
 TEST_F(InvalidBytecodeTest, LocalAllocationOverflowReportsCalleeLine) {

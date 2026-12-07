@@ -28,6 +28,7 @@ void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offse
   function_table_.Publish(id, code_, entry);
   functions_.push_back({module_index_, begin_offset_, id});
   body_.reset();
+  line_.reset();
 }
 
 execution::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target,

@@ -64,6 +64,10 @@ class Vm {
   /// After changing the live range inside borrowed host code, republish before any further possible GC.
   void PublishRoots() noexcept { values_.PublishRoots(); }
 
+  /// @brief Checks entry arity and reachable calls without executing the module.
+  /// Returns the published entry and caches the result of CALL verification.
+  CodeIndex VerifyModuleEntry(FunctionId function, std::size_t argument_count);
+
   /// @brief Executes a published module indefinitely, invoking on_finished at EOF after each root return.
   ///
   /// Provide arguments in source order. Their count must match the entry's BEGIN.

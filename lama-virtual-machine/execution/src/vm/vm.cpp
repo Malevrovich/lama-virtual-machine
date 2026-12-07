@@ -24,21 +24,26 @@ Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
   detail::BindCoreHandlers(operations_);
 }
 
-[[noreturn]] void Vm::RunModuleImpl(FunctionId function, std::span<const Value> arguments, void* context,
-                                    CompletionHandler on_finished) {
-  if (on_finished_ != nullptr) throw std::logic_error("VM is already running");
+CodeIndex Vm::VerifyModuleEntry(FunctionId function, std::size_t argument_count) {
   const auto entry = functions_.GetEntry(function);
   const auto expected = code_.GetFunctionCode(entry).argument_count;
-  if (expected != arguments.size()) {
+  if (expected != argument_count) {
     if (const auto source = code_.GetSourcePositionBefore(entry, entry)) {
       throw diagnostics::ProgramError(
-          std::format("entry function has the wrong argument count (expected {}, got {})", expected, arguments.size()),
+          std::format("entry function has the wrong argument count (expected {}, got {})", expected, argument_count),
           ToDiagnosticLocation(*source));
     }
     throw std::invalid_argument("entry FunctionId " + std::to_string(function.value) + " expects " +
-                                std::to_string(expected) + " arguments, got " + std::to_string(arguments.size()));
+                                std::to_string(expected) + " arguments, got " + std::to_string(argument_count));
   }
   functions_.VerifyCalls(function, code_);
+  return entry;
+}
+
+[[noreturn]] void Vm::RunModuleImpl(FunctionId function, std::span<const Value> arguments, void* context,
+                                    CompletionHandler on_finished) {
+  if (on_finished_ != nullptr) throw std::logic_error("VM is already running");
+  const auto entry = VerifyModuleEntry(function, arguments.size());
   values_.InitializeRuntime();
 
   auto cleanup = std::mem_fn(&Vm::CleanupExecution);

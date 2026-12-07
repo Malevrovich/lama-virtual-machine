@@ -1,13 +1,10 @@
 #include "run_bytecode.hpp"
 
-#include <algorithm>
 #include <cstddef>
-#include <cstdint>
-#include <deque>
 #include <format>
+#include <optional>
 #include <string>
-#include <string_view>
-#include <unordered_set>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -28,6 +25,20 @@ struct LoadedModule {
   BytecodeModule bytecode;
 };
 
+struct PendingModule {
+  LoadedModule module;
+  std::size_t next_import{};
+};
+
+struct ModuleEntry {
+  std::optional<execution::FunctionId> id;
+  std::span<const execution::Value> arguments;
+};
+
+enum class LoadState { kPending, kLoaded };
+
+struct ModuleFinished {};
+
 BytecodeModule LoadModule(const std::filesystem::path& path, diagnostics::Location location) {
   try {
     return LoadBytecodeModule(path);
@@ -36,27 +47,42 @@ BytecodeModule LoadModule(const std::filesystem::path& path, diagnostics::Locati
   }
 }
 
-std::deque<LoadedModule> LoadModules(const std::filesystem::path& main_path) {
+std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path) {
   const auto directory = main_path.parent_path();
-  std::deque<LoadedModule> modules;
-  modules.push_back({main_path.stem().string(), LoadModule(main_path, main_path)});
-  std::unordered_set<std::string_view> loaded_names{modules.front().name};
+  const auto main_name = main_path.stem().string();
+  std::vector<LoadedModule> modules;
+  std::vector<PendingModule> pending;
+  pending.push_back({{main_name, LoadModule(main_path, main_path)}});
+  std::unordered_map<std::string, LoadState> states{{main_name, LoadState::kPending}};
 
-  // Appending a module keeps references to existing modules and their names valid.
-  for (std::size_t module_index = 0; module_index < modules.size(); ++module_index) {
-    const auto& importer = modules[module_index];
-    for (const auto& name : importer.bytecode.imports) {
-      if (name == "Std" || loaded_names.contains(name)) continue;
+  // Finish each module after visiting its imports in file order.
+  while (!pending.empty()) {
+    auto& [importer, next_import] = pending.back();
+    if (next_import == importer.bytecode.imports.size()) {
+      states.at(importer.name) = LoadState::kLoaded;
+      modules.push_back(std::move(importer));
+      pending.pop_back();
+      continue;
+    }
 
-      const std::filesystem::path import_name(name);
-      if (name.empty() || name == "." || name == ".." || import_name != import_name.filename()) {
-        throw diagnostics::ProgramError(std::format("invalid import name '{}'", name),
+    const auto& name = importer.bytecode.imports[next_import++];
+    if (name == "Std") continue;
+    const auto [state, inserted] = states.try_emplace(name, LoadState::kPending);
+    if (!inserted) {
+      if (state->second == LoadState::kPending) {
+        throw diagnostics::ProgramError(std::format("circular import '{}'", name),
                                         diagnostics::ModuleLocation{.module = importer.name});
       }
-      const auto path = directory / (name + ".bc");
-      modules.push_back({name, LoadModule(path, diagnostics::ImportLocation{importer.name, name, path})});
-      loaded_names.insert(modules.back().name);
+      continue;
     }
+
+    const std::filesystem::path import_name(name);
+    if (name.empty() || name == "." || name == ".." || import_name != import_name.filename()) {
+      throw diagnostics::ProgramError(std::format("invalid import name '{}'", name),
+                                      diagnostics::ModuleLocation{.module = importer.name});
+    }
+    const auto path = directory / (name + ".bc");
+    pending.push_back({{name, LoadModule(path, diagnostics::ImportLocation{importer.name, name, path})}});
   }
   return modules;
 }
@@ -75,10 +101,39 @@ execution::VmLimits BytecodeLimits(std::span<const NamedBytecodeModule> modules)
   return limits;
 }
 
+std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const NamedBytecodeModule> modules,
+                                        std::span<const PreparedFunction> functions,
+                                        std::span<const execution::Value> arguments) {
+  std::vector<ModuleEntry> entries(modules.size());
+  for (const auto& function : functions) {
+    if (function.byte_offset == 0) entries[function.module_index].id = function.id;
+  }
+  for (std::size_t i = 0; i < modules.size(); ++i) {
+    auto& entry = entries[i];
+    if (!entry.id) {
+      throw diagnostics::ProgramError("no function starts at code offset 0",
+                                      diagnostics::ModuleLocation{.module = std::string(modules[i].name)});
+    }
+
+    const auto& code = vm.Code().GetFunctionCode(vm.Functions().GetEntry(*entry.id));
+    // Imported units can have a zero-argument initializer. lamac -b emits the main-entry ABI.
+    const bool no_arguments = i + 1 < modules.size() && code.argument_count == 0;
+    entry.arguments = no_arguments ? std::span<const execution::Value>{} : arguments;
+    vm.VerifyModuleEntry(*entry.id, entry.arguments.size());
+  }
+  return entries;
+}
+
+void RunModuleOnce(execution::Vm& vm, execution::FunctionId entry, std::span<const execution::Value> arguments) {
+  try {
+    vm.RunModule(entry, arguments, [](const execution::Value&) { throw ModuleFinished{}; });
+  } catch (const ModuleFinished&) {
+  }
+}
+
 }  // namespace
 
-[[noreturn]] void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments,
-                              void (*on_finished)(const execution::Value&)) {
+void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments) {
   const auto loaded = LoadModules(path);
   std::vector<NamedBytecodeModule> modules;
   modules.reserve(loaded.size());
@@ -86,14 +141,10 @@ execution::VmLimits BytecodeLimits(std::span<const NamedBytecodeModule> modules)
 
   execution::Vm vm(BytecodeLimits(modules));
   const auto prepared = bytecode_translator::PrepareModules(vm.Code(), vm.Functions(), modules);
-  const auto entry = std::ranges::find_if(prepared, [](const PreparedFunction& function) {
-    return function.module_index == 0 && function.byte_offset == 0;
-  });
-  if (entry == prepared.end()) {
-    throw diagnostics::ProgramError("no function starts at code offset 0",
-                                    diagnostics::ModuleLocation{.module = std::string(modules.front().name)});
+  const auto entries = PrepareEntries(vm, modules, prepared, arguments);
+  for (const auto& entry : entries) {
+    RunModuleOnce(vm, *entry.id, entry.arguments);
   }
-  vm.RunModule(entry->id, arguments, on_finished);
 }
 
 }  // namespace lama::cli

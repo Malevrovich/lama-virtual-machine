@@ -7,8 +7,7 @@
 
 namespace lama::cli {
 
-/// @brief Loads the module and its file imports and runs the main module's entry.
-[[noreturn]] void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments,
-                              void (*on_finished)(const execution::Value&));
+/// @brief Runs the main module once after initializing each file dependency in import order.
+void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments);
 
 }  // namespace lama::cli
