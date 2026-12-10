@@ -2,9 +2,9 @@
 #include <exception>
 #include <iostream>
 
+#include "bytecode_runner/run_bytecode.hpp"
 #include "code/values/value.hpp"
 #include "report_error.hpp"
-#include "run_bytecode.hpp"
 
 int main(int argc, char** argv) {
   if (argc != 2) {
@@ -13,8 +13,8 @@ int main(int argc, char** argv) {
   }
 
   try {
-    const std::array arguments{lama::execution::BoxInteger(0), lama::execution::BoxInteger(0)};
-    lama::cli::RunBytecode(argv[1], arguments);
+    constexpr std::array arguments{lama::execution::BoxInteger(0), lama::execution::BoxInteger(0)};
+    lama::bytecode_runner::RunBytecode(argv[1], arguments);
     return 0;
   } catch (const std::exception& error) {
     std::cerr << lama::cli::FormatCliError(&error, argv[1]) << '\n';
