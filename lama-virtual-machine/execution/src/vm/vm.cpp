@@ -10,8 +10,8 @@
 #include <variant>
 
 #include "diagnostics/program_error.hpp"
-#include "code/code/impl/instruction_encoding.hpp"
-#include "code/code/source_map.hpp"
+#include "code/instructions/instruction_encoding.hpp"
+#include "code/storage/source_map.hpp"
 
 namespace lama::execution {
 Vm::Vm(VmLimits limits, std::uint32_t global_capacity)

@@ -9,8 +9,8 @@
 #include <variant>
 #include <vector>
 
-#include "code/code/code_store.hpp"
-#include "code/code/native_function.hpp"
+#include "code/storage/code_store.hpp"
+#include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 
 namespace lama::code {

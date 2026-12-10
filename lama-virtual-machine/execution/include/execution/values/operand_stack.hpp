@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "code/code/native_function.hpp"
+#include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 #include "execution/values/value_storage.hpp"
 

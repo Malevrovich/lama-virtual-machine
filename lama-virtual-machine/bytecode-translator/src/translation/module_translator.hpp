@@ -14,7 +14,7 @@
 #include "bytecode_translator/prepare_modules.hpp"
 #include "distribution_bytecode/instruction.hpp"
 #include "bytecode_format/operands.hpp"
-#include "code/code/function_builder.hpp"
+#include "code/functions/function_builder.hpp"
 #include "code/operations/core_operations.hpp"
 
 namespace lama::bytecode_translator::detail {

@@ -1,16 +1,16 @@
-#include "code/code/function_traversal.hpp"
+#include "code/functions/function_traversal.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
 #include <variant>
 
-#include "code/code/code_store.hpp"
-#include "code/code/function_table.hpp"
-#include "code/code/impl/instruction_encoding.hpp"
+#include "code/storage/code_store.hpp"
+#include "code/functions/function_table.hpp"
+#include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/core/control_flow.hpp"
 #include "code/operations/operation_registry.hpp"
-#include "function_diagnostics.hpp"
+#include "verification/function_diagnostics.hpp"
 
 namespace lama::code {
 

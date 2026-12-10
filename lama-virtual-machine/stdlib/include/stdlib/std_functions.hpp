@@ -3,7 +3,7 @@
 #include <span>
 #include <string_view>
 
-#include "code/code/native_function.hpp"
+#include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 
 namespace lama::code {

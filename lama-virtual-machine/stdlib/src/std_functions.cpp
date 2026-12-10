@@ -8,7 +8,7 @@
 
 #include <runtime_common.h>
 
-#include "code/code/function_table.hpp"
+#include "code/functions/function_table.hpp"
 
 extern "C" aint Lwrite(aint value);
 extern "C" aint Lread();

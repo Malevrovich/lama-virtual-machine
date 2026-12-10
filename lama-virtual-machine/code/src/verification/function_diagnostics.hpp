@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-#include "code/code/code_store.hpp"
+#include "code/storage/code_store.hpp"
 
 namespace lama::code::detail {
 

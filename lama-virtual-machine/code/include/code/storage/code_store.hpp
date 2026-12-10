@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-#include "code/code/function_body.hpp"
+#include "code/functions/function_body.hpp"
 #include "code/identifiers.hpp"
 
 namespace lama::code {

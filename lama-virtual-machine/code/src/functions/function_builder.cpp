@@ -1,4 +1,4 @@
-#include "code/code/function_builder.hpp"
+#include "code/functions/function_builder.hpp"
 
 #include <concepts>
 #include <cstddef>
@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-#include "code/code/impl/instruction_encoding.hpp"
+#include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/operation_registry.hpp"
 
 namespace lama::code {

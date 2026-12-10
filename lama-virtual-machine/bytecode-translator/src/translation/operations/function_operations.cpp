@@ -1,8 +1,8 @@
 #include <utility>
 
 #include "diagnostics.hpp"
-#include "code/code/code_store.hpp"
-#include "code/code/function_table.hpp"
+#include "code/storage/code_store.hpp"
+#include "code/functions/function_table.hpp"
 #include "code/operations/core/control_flow.hpp"
 #include "linking/call_linker.hpp"
 #include "translation/module_translator.hpp"

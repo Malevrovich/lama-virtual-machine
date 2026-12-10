@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "code/code/source_map.hpp"
+#include "code/storage/source_map.hpp"
 #include "code/identifiers.hpp"
 
 namespace lama::code {

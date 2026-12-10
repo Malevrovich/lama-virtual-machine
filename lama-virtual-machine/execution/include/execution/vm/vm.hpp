@@ -7,8 +7,8 @@
 #include <string>
 
 #include "binary_io/bytes.hpp"
-#include "code/code/code_store.hpp"
-#include "code/code/function_table.hpp"
+#include "code/storage/code_store.hpp"
+#include "code/functions/function_table.hpp"
 #include "code/identifiers.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "execution/runtime/runtime_context.hpp"

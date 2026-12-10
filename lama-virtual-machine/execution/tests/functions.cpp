@@ -3,7 +3,7 @@
 #include <string_view>
 #include <vector>
 
-#include "code/code/function_traversal.hpp"
+#include "code/functions/function_traversal.hpp"
 #include "code/verification/function_verifier.hpp"
 #include "support.hpp"
 

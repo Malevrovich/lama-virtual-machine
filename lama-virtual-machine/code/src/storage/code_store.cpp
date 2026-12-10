@@ -1,4 +1,4 @@
-#include "code/code/code_store.hpp"
+#include "code/storage/code_store.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -8,7 +8,7 @@
 #include <string>
 
 #include "binary_io/bytes.hpp"
-#include "code/code/impl/instruction_encoding.hpp"
+#include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/core/control_flow.hpp"
 #include "code/verification/function_verifier.hpp"
 

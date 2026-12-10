@@ -1,23 +1,21 @@
 add_library(lama-code STATIC
-    src/code_store.cpp
-    src/function_body.cpp
-    src/function_builder.cpp
-    src/function_diagnostics.hpp
-    src/function_table.cpp
-    src/function_traversal.cpp
-    src/source_map.cpp
+    src/functions/function_body.cpp
+    src/functions/function_builder.cpp
+    src/functions/function_table.cpp
+    src/functions/function_traversal.cpp
     src/operations/operation_registry.cpp
     src/operations/operation_validation.hpp
+    src/storage/code_store.cpp
+    src/storage/source_map.cpp
+    src/verification/function_diagnostics.hpp
     src/verification/function_verifier.cpp
-    include/code/code/code_store.hpp
-    include/code/code/function_body.hpp
-    include/code/code/function_builder.hpp
-    include/code/code/function_table.hpp
-    include/code/code/function_traversal.hpp
-    include/code/code/impl/instruction_encoding.hpp
-    include/code/code/native_function.hpp
-    include/code/code/source_map.hpp
+    include/code/functions/function_body.hpp
+    include/code/functions/function_builder.hpp
+    include/code/functions/function_table.hpp
+    include/code/functions/function_traversal.hpp
+    include/code/functions/native_function.hpp
     include/code/identifiers.hpp
+    include/code/instructions/instruction_encoding.hpp
     include/code/operations/core/arithmetic.hpp
     include/code/operations/core/catalog.hpp
     include/code/operations/core/control_flow.hpp
@@ -26,6 +24,8 @@ add_library(lama-code STATIC
     include/code/operations/impl/operation_catalog.hpp
     include/code/operations/operation.hpp
     include/code/operations/operation_registry.hpp
+    include/code/storage/code_store.hpp
+    include/code/storage/source_map.hpp
     include/code/values/value.hpp
     include/code/verification/function_verifier.hpp
 )

@@ -6,7 +6,7 @@
 
 #include "bytecode_loader/bytecode_module.hpp"
 #include "diagnostics.hpp"
-#include "code/code/function_table.hpp"
+#include "code/functions/function_table.hpp"
 #include "stdlib/std_functions.hpp"
 
 namespace lama::bytecode_translator::detail {

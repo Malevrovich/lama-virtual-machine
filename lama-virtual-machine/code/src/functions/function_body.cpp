@@ -1,9 +1,9 @@
-#include "code/code/function_body.hpp"
+#include "code/functions/function_body.hpp"
 
 #include <algorithm>
 #include <utility>
 
-#include "code/code/impl/instruction_encoding.hpp"
+#include "code/instructions/instruction_encoding.hpp"
 
 namespace lama::code {
 

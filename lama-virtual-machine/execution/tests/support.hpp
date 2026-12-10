@@ -10,7 +10,7 @@
 
 #include <gtest/gtest.h>
 
-#include "code/code/function_builder.hpp"
+#include "code/functions/function_builder.hpp"
 #include "code/operations/core_operations.hpp"
 #include "execution/vm/vm.hpp"
 
