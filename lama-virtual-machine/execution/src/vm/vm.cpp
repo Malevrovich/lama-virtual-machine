@@ -21,10 +21,10 @@ Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
       operands_(values_),
       globals_(values_),
       frames_(limits.activation_stack_capacity, operands_) {
-  detail::BindCoreHandlers(operations_);
+  code::detail::BindCoreHandlers(operations_);
 }
 
-CodeIndex Vm::VerifyModuleEntry(FunctionId function, std::size_t argument_count) {
+code::CodeIndex Vm::VerifyModuleEntry(code::FunctionId function, std::size_t argument_count) {
   const auto entry = functions_.GetEntry(function);
   const auto expected = code_.GetFunctionCode(entry).argument_count;
   if (expected != argument_count) {
@@ -40,7 +40,7 @@ CodeIndex Vm::VerifyModuleEntry(FunctionId function, std::size_t argument_count)
   return entry;
 }
 
-[[noreturn]] void Vm::RunModuleImpl(FunctionId function, std::span<const Value> arguments, void* context,
+[[noreturn]] void Vm::RunModuleImpl(code::FunctionId function, std::span<const Value> arguments, void* context,
                                     CompletionHandler on_finished) {
   if (on_finished_ != nullptr) throw std::logic_error("VM is already running");
   const auto entry = VerifyModuleEntry(function, arguments.size());
@@ -50,7 +50,7 @@ CodeIndex Vm::VerifyModuleEntry(FunctionId function, std::size_t argument_count)
   const std::unique_ptr<Vm, decltype(cleanup)> execution(this, cleanup);
 
   operands_.PushArguments(arguments);
-  frames_.EnterRoot(entry, CodeStore::kEofEntry);
+  frames_.EnterRoot(entry, code::CodeStore::kEofEntry);
   ip_ = entry;
   start_function_ = function;
   completion_context_ = context;
@@ -90,13 +90,13 @@ void Vm::FinishModule() {
   on_finished_(completion_context_, values_.Values()[operands_.Pointer().value]);
   operands_.Pop(operands_.Origin());
   const auto entry = functions_.GetEntry(start_function_);
-  frames_.EnterRoot(entry, CodeStore::kEofEntry);
+  frames_.EnterRoot(entry, code::CodeStore::kEofEntry);
   ip_ = entry;
 }
 
-OpId Vm::TakeOpcode() noexcept { return detail::DecodeOpcode(code_.Bytes(), ip_.value); }
+code::OpId Vm::TakeOpcode() noexcept { return code::detail::DecodeOpcode(code_.Bytes(), ip_.value); }
 
-std::optional<SourcePosition> Vm::CurrentSourcePosition() const {
+std::optional<code::SourcePosition> Vm::CurrentSourcePosition() const {
   try {
     return code_.GetSourcePositionBefore(frames_.Current().body_entry_ip, ip_);
   } catch (const std::out_of_range&) {

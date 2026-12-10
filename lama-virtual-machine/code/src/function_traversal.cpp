@@ -12,7 +12,7 @@
 #include "code/operations/operation_registry.hpp"
 #include "function_diagnostics.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 std::vector<FunctionId> WalkReachableFunctions(const CodeStore& code, const FunctionTable& functions, FunctionId start,
                                                std::span<std::uint8_t> visited,
@@ -58,4 +58,4 @@ std::vector<FunctionId> WalkReachableFunctions(const CodeStore& code, const Func
   return reached;
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

@@ -21,11 +21,15 @@ class NativeArguments {
   std::span<Value> slots_;
 };
 
+}  // namespace lama::execution
+
+namespace lama::code {
+
 /// @brief Synchronous adapter returning one Lama value, with a fixed number of Lama arguments.
 /// Arguments remain rooted until return; adapters use Lama's runtime for heap objects.
 struct NativeFunction {
   std::uint32_t argument_count;
-  Value (*adapter)(NativeArguments);
+  execution::Value (*adapter)(execution::NativeArguments);
 };
 
-}  // namespace lama::execution
+}  // namespace lama::code

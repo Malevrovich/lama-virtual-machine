@@ -8,7 +8,7 @@
 #include "code/code/source_map.hpp"
 #include "code/identifiers.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 /// @brief Finalized internal bytes and source positions of one function.
 class FunctionBody {
@@ -33,4 +33,4 @@ class FunctionBody {
   std::vector<std::uint32_t> relocation_offsets_;
 };
 
-}  // namespace lama::execution
+}  // namespace lama::code

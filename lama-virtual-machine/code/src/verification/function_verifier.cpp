@@ -18,7 +18,7 @@
 #include "code/operations/operation_registry.hpp"
 #include "function_diagnostics.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 namespace {
 
 [[noreturn]] void Fail(FunctionId owner, std::size_t offset, std::string_view reason) {
@@ -112,4 +112,4 @@ void VerifyFunctionCalls(const CodeStore& code, const FunctionTable& functions, 
   }
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

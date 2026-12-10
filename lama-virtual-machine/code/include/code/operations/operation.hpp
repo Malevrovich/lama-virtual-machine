@@ -12,6 +12,10 @@ namespace lama::execution {
 
 class Vm;
 
+}  // namespace lama::execution
+
+namespace lama::code {
+
 /// @brief Internal operand formats in encoded order; unrelated to the distribution format.
 ///
 /// kFunctionId and kCodeIndex encode the corresponding strong types as u32.
@@ -20,7 +24,7 @@ enum class OperandKind { kI8, kI32, kU8, kU32, kFunctionId, kCodeIndex };
 
 /// @brief Number of values: a fixed count plus the value of an optional unsigned operand.
 ///
-/// count_operand_index is a zero-based index in @ref lama::execution::OperationDesc::operands.
+/// count_operand_index is a zero-based index in @ref lama::code::OperationDesc::operands.
 ///
 /// Counts are evaluated by analysis before the instruction; adding the operand must
 /// use checked arithmetic.
@@ -51,8 +55,8 @@ struct OperationDesc {
 /// @brief Executes one operation in the iterative dispatch loop.
 ///
 /// On entry, @ref lama::execution::Vm points just past the opcode. The handler must consume exactly
-/// the operands declared in @ref lama::execution::OperationDesc so dispatch can read the next opcode.
+/// the operands declared in @ref lama::code::OperationDesc so dispatch can read the next opcode.
 /// The handler must not recursively execute bytecode.
-using OperationHandler = void (*)(Vm&, OpId);
+using OperationHandler = void (*)(execution::Vm&, OpId);
 
-}  // namespace lama::execution
+}  // namespace lama::code

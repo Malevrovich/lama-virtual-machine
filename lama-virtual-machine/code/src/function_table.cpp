@@ -9,7 +9,7 @@
 
 #include "code/verification/function_verifier.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 namespace {
 
 std::uint32_t ArgumentCount(const FunctionEntry& function, const CodeStore& code) {
@@ -113,4 +113,4 @@ CodeIndex FunctionTable::GetEntry(FunctionId function) const {
   return *bytecode->entry_ip;
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

@@ -31,8 +31,8 @@ void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offse
   line_.reset();
 }
 
-execution::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target,
-                                                       std::uint32_t offset, std::string_view mnemonic) {
+code::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target,
+                                                  std::uint32_t offset, std::string_view mnemonic) {
   return linker_.ResolveFunction(module_index_, target, {.offset = offset, .line = line_, .mnemonic = mnemonic});
 }
 

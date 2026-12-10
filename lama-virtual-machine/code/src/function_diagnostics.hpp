@@ -9,7 +9,7 @@
 
 #include "code/code/code_store.hpp"
 
-namespace lama::execution::detail {
+namespace lama::code::detail {
 
 /// @brief Throws a function error at a body-relative cursor after the offending instruction, preserving source context.
 [[noreturn]] inline void FailFunctionAt(const CodeStore& code, const FunctionCode& function, std::size_t cursor,
@@ -21,4 +21,4 @@ namespace lama::execution::detail {
   throw std::runtime_error(std::format("FunctionId {}, IP {}: {}", function.owner.value, position.value, message));
 }
 
-}  // namespace lama::execution::detail
+}  // namespace lama::code::detail

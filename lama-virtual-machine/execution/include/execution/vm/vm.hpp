@@ -44,12 +44,12 @@ class Vm {
   Vm(const Vm&) = delete;
   Vm& operator=(const Vm&) = delete;
 
-  OperationRegistry& Operations() noexcept { return operations_; }
-  const OperationRegistry& Operations() const noexcept { return operations_; }
-  FunctionTable& Functions() noexcept { return functions_; }
-  const FunctionTable& Functions() const noexcept { return functions_; }
-  CodeStore& Code() noexcept { return code_; }
-  const CodeStore& Code() const noexcept { return code_; }
+  code::OperationRegistry& Operations() noexcept { return operations_; }
+  const code::OperationRegistry& Operations() const noexcept { return operations_; }
+  code::FunctionTable& Functions() noexcept { return functions_; }
+  const code::FunctionTable& Functions() const noexcept { return functions_; }
+  code::CodeStore& Code() noexcept { return code_; }
+  const code::CodeStore& Code() const noexcept { return code_; }
 
   /// @brief Returns the stack used by instruction handlers.
   /// Pass the current activation's base to operations that inspect or remove temporaries.
@@ -62,7 +62,7 @@ class Vm {
   const ActivationStack& Frames() const noexcept { return frames_; }
 
   /// @brief Sets IP to an instruction boundary in verified code or to the reserved EOF entry.
-  void SetIp(CodeIndex position) noexcept { ip_ = position; }
+  void SetIp(code::CodeIndex position) noexcept { ip_ = position; }
 
   /// @brief Publishes current operands, locals and allocated globals before a custom handler calls the runtime.
   /// Requires ownership of the initialized runtime. Native adapters and EOF callbacks publish automatically at entry.
@@ -71,7 +71,7 @@ class Vm {
 
   /// @brief Checks entry arity and reachable calls without executing the module.
   /// Returns the published entry and caches the result of CALL verification.
-  CodeIndex VerifyModuleEntry(FunctionId function, std::size_t argument_count);
+  code::CodeIndex VerifyModuleEntry(code::FunctionId function, std::size_t argument_count);
 
   /// @brief Executes a published module indefinitely, invoking on_finished at EOF after each root return.
   ///
@@ -92,7 +92,7 @@ class Vm {
   /// @throws std::length_error If there is no room for the root frame or its arguments.
   /// @throws std::runtime_error With execution context on an unexpected exception from an instruction handler.
   template <typename Callback>
-  [[noreturn]] void RunModule(FunctionId entry, std::span<const Value> arguments, Callback&& on_finished);
+  [[noreturn]] void RunModule(code::FunctionId entry, std::span<const Value> arguments, Callback&& on_finished);
 
   /// @brief Invokes the completion callback and restarts the module if it returns; called only by EOF.
   void FinishModule();
@@ -105,8 +105,8 @@ class Vm {
 
   /// @brief Calls the current bytecode or native target; bytecode calls add an activation and return through END.
   /// Requires a published target, matching arity and verified reachable calls; core CALLs are checked by
-  /// @ref lama::execution::FunctionTable::VerifyCalls. Extension handlers must ensure these preconditions themselves.
-  void Call(FunctionId function, std::uint32_t argument_count);
+  /// @ref lama::code::FunctionTable::VerifyCalls. Extension handlers must ensure these preconditions themselves.
+  void Call(code::FunctionId function, std::uint32_t argument_count);
 
   std::span<const Value> Values() const noexcept { return values_.Values(); }
   std::span<const Activation> Activations() const noexcept { return frames_.Frames(); }
@@ -114,43 +114,43 @@ class Vm {
  private:
   using CompletionHandler = void (*)(void*, const Value&);
 
-  [[noreturn]] void RunModuleImpl(FunctionId entry, std::span<const Value> arguments, void* context,
+  [[noreturn]] void RunModuleImpl(code::FunctionId entry, std::span<const Value> arguments, void* context,
                                   CompletionHandler on_finished);
   void CleanupExecution() noexcept;
 
   template <typename T>
   T TakeNative() noexcept;
 
-  void CallBytecode(const BytecodeFunction& function, std::uint32_t argument_count);
-  OpId TakeOpcode() noexcept;
+  void CallBytecode(const code::BytecodeFunction& function, std::uint32_t argument_count);
+  code::OpId TakeOpcode() noexcept;
   std::string DescribeError(const char* message) const;
   std::string DescribeFunctionError(const char* message) const;
-  std::optional<SourcePosition> CurrentSourcePosition() const;
+  std::optional<code::SourcePosition> CurrentSourcePosition() const;
 
-  OperationRegistry operations_;
-  FunctionTable functions_;
-  CodeStore code_;
+  code::OperationRegistry operations_;
+  code::FunctionTable functions_;
+  code::CodeStore code_;
   RuntimeContext runtime_;
   ValueStorage values_;
   OperandStack operands_;
   GlobalVariables globals_;
   ActivationStack frames_;
-  CodeIndex ip_;
-  FunctionId start_function_;
+  code::CodeIndex ip_;
+  code::FunctionId start_function_;
   void* completion_context_{};
   CompletionHandler on_finished_{};
 };
 
-inline void Vm::Call(FunctionId function, std::uint32_t argument_count) {
+inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   const auto& target = functions_.GetUnsafe(function).target;
-  if (const auto* native = std::get_if<NativeFunction>(&target)) {
+  if (const auto* native = std::get_if<code::NativeFunction>(&target)) {
     operands_.CallNative(argument_count, frames_.Current().base, *native->adapter);
   } else {
-    CallBytecode(*std::get_if<BytecodeFunction>(&target), argument_count);
+    CallBytecode(*std::get_if<code::BytecodeFunction>(&target), argument_count);
   }
 }
 
-inline void Vm::CallBytecode(const BytecodeFunction& function, std::uint32_t argument_count) {
+inline void Vm::CallBytecode(const code::BytecodeFunction& function, std::uint32_t argument_count) {
   const auto entry = *function.entry_ip;
   frames_.Enter(entry, argument_count, ip_);
   ip_ = entry;
@@ -164,7 +164,7 @@ inline T Vm::TakeNative() noexcept {
 }
 
 template <typename Callback>
-[[noreturn]] void Vm::RunModule(FunctionId entry, std::span<const Value> arguments, Callback&& on_finished) {
+[[noreturn]] void Vm::RunModule(code::FunctionId entry, std::span<const Value> arguments, Callback&& on_finished) {
   auto callback = [&](const Value& result) { on_finished(result); };
   RunModuleImpl(entry, arguments, &callback,
                 [](void* context, const Value& result) { (*static_cast<decltype(callback)*>(context))(result); });

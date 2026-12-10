@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace lama::execution {
+namespace lama::code {
 
 class OperationRegistry;
 
@@ -19,7 +19,7 @@ inline constexpr std::uint32_t kFirstExtendedOpId = 255;
 /// @brief Largest encodable operation ID: EXT carries at most two seven-bit groups.
 inline constexpr std::uint32_t kMaxOpId = 255 + 0x3fff;
 
-/// @brief Operation number in one @ref lama::execution::OperationRegistry, independent of file opcodes.
+/// @brief Operation number in one @ref lama::code::OperationRegistry, independent of file opcodes.
 /// Obtained from the registry or conversion of a catalog instruction; direct construction from an integer is private.
 class OpId {
  public:
@@ -46,6 +46,10 @@ struct CodeIndex {
   std::uint32_t value{};
   auto operator<=>(const CodeIndex&) const = default;
 };
+
+}  // namespace lama::code
+
+namespace lama::execution {
 
 /// @brief Index in value words, not bytes, from the start of the VM's value array.
 struct StackIndex {

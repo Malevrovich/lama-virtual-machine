@@ -12,7 +12,7 @@
 #include "code/operations/core/control_flow.hpp"
 #include "code/verification/function_verifier.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 FunctionCode::FunctionCode(const FunctionBody& body, CodeIndex entry)
     : owner(body.Owner()),
@@ -66,4 +66,4 @@ std::optional<SourcePosition> CodeStore::GetSourcePositionBefore(CodeIndex entry
   return body.source_map_.GetSourcePositionBefore(cursor.value - entry.value);
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

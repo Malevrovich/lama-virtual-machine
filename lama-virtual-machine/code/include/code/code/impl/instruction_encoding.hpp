@@ -11,7 +11,7 @@
 #include "code/operations/operation.hpp"
 #include "code/operations/operation_registry.hpp"
 
-namespace lama::execution::detail {
+namespace lama::code::detail {
 
 inline constexpr std::size_t OpcodeSize(OpId operation) noexcept {
   if (operation.Value() < 255) return 1;
@@ -87,4 +87,4 @@ inline OpId ReadOpcode(std::span<const std::byte> code, std::size_t& cursor, con
   }));
 }
 
-}  // namespace lama::execution::detail
+}  // namespace lama::code::detail

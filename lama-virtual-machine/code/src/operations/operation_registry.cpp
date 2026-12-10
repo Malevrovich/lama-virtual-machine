@@ -8,7 +8,7 @@
 #include "code/operations/core_operations.hpp"
 #include "operations/operation_validation.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 namespace {
 
 void ValidateStackCount(const OperationDesc& desc, const StackCount& count) {
@@ -77,4 +77,4 @@ OpId OperationRegistry::Cast(std::uint32_t opcode) const {
 
 std::size_t OperationRegistry::Size() const noexcept { return size_; }
 
-}  // namespace lama::execution
+}  // namespace lama::code

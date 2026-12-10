@@ -9,8 +9,8 @@
 
 namespace lama::bytecode_translator::detail {
 
-ModuleTranslator::ModuleTranslator(execution::CodeStore& code, execution::FunctionTable& function_table,
-                                   CallLinker& linker, std::string_view name, std::size_t module_index,
+ModuleTranslator::ModuleTranslator(code::CodeStore& code, code::FunctionTable& function_table, CallLinker& linker,
+                                   std::string_view name, std::size_t module_index,
                                    std::vector<PreparedFunction>& functions) noexcept
     : code_(code),
       function_table_(function_table),
@@ -64,7 +64,7 @@ void ModuleTranslator::Translate(const Op& operation, std::uint32_t offset) {
   }
 }
 
-execution::FunctionBuilder& ModuleTranslator::RequireBody(std::uint32_t offset, std::string_view mnemonic) {
+code::FunctionBuilder& ModuleTranslator::RequireBody(std::uint32_t offset, std::string_view mnemonic) {
   if (!body_) FailAtCodeOffset(offset, std::format("{} outside a function", mnemonic));
   return *body_;
 }

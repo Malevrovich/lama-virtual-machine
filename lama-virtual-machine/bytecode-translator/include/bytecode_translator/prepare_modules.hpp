@@ -12,10 +12,10 @@ namespace lama {
 
 struct BytecodeModule;
 
-namespace execution {
+namespace code {
 class CodeStore;
 class FunctionTable;
-}  // namespace execution
+}  // namespace code
 
 namespace bytecode_translator {
 
@@ -29,7 +29,7 @@ struct NamedBytecodeModule {
 struct PreparedFunction {
   std::size_t module_index;
   std::uint32_t byte_offset;
-  execution::FunctionId id;
+  code::FunctionId id;
 };
 
 /// @brief Links direct calls and publishes straight-line bodies, returning their IDs in file order within each module.
@@ -39,7 +39,7 @@ struct PreparedFunction {
 /// and registered function IDs remain.
 /// @throws std::runtime_error For invalid code or unresolved targets, with the module, file code offset and source line
 /// when known.
-std::vector<PreparedFunction> PrepareModules(execution::CodeStore& code, execution::FunctionTable& function_table,
+std::vector<PreparedFunction> PrepareModules(code::CodeStore& code, code::FunctionTable& function_table,
                                              std::span<const NamedBytecodeModule> modules);
 
 }  // namespace bytecode_translator

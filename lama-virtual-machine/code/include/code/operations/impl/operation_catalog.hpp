@@ -7,12 +7,12 @@
 
 #include "code/identifiers.hpp"
 
-namespace lama::execution::impl {
+namespace lama::code::impl {
 
-/// @brief Catalog delimiter: subsequent operations use IDs starting at @ref lama::execution::kFirstExtendedOpId.
+/// @brief Catalog delimiter: subsequent operations use IDs starting at @ref lama::code::kFirstExtendedOpId.
 struct Extended {};
 
-/// @brief Ordered operation types with compile-time IDs and an optional @ref lama::execution::impl::Extended delimiter.
+/// @brief Ordered operation types with compile-time IDs and an optional @ref lama::code::impl::Extended delimiter.
 template <typename... Operations>
 struct OperationCatalog {
   static_assert((std::size_t{0} + ... + std::is_same_v<Operations, Extended>) <= 1,
@@ -86,4 +86,4 @@ consteval std::uint32_t OperationCatalog<Operations...>::Index() {
   throw "operation is missing from the catalog";
 }
 
-}  // namespace lama::execution::impl
+}  // namespace lama::code::impl

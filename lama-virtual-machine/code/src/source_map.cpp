@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-namespace lama::execution {
+namespace lama::code {
 
 diagnostics::ModuleLocation ToDiagnosticLocation(const SourcePosition& source) {
   return {source.module, source.line, source.byte_offset};
@@ -34,4 +34,4 @@ std::optional<SourcePosition> SourceMap::GetSourcePositionBefore(std::uint32_t c
   throw std::out_of_range("no instruction before body cursor " + std::to_string(cursor_offset));
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

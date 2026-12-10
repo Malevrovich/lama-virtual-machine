@@ -14,8 +14,8 @@ namespace lama::execution {
 /// Temporaries occupy [sp, base). Frame slots lie in [base, restore_sp) for ordinary calls.
 /// The root retains its arguments in [restore_sp, origin) across the return to EOF.
 struct Activation {
-  CodeIndex body_entry_ip;
-  CodeIndex return_ip;
+  code::CodeIndex body_entry_ip;
+  code::CodeIndex return_ip;
   StackIndex base;
   StackIndex restore_sp;
 };
@@ -30,14 +30,14 @@ class ActivationStack {
   ActivationStack& operator=(const ActivationStack&) = delete;
 
   /// @brief Enters the host's root with its arguments already on the operand stack.
-  void EnterRoot(CodeIndex entry, CodeIndex return_ip);
+  void EnterRoot(code::CodeIndex entry, code::CodeIndex return_ip);
   /// @brief Saves the caller's continuation and retains arguments as the callee's slots.
-  void Enter(CodeIndex entry, std::uint32_t argument_count, CodeIndex return_ip);
+  void Enter(code::CodeIndex entry, std::uint32_t argument_count, code::CodeIndex return_ip);
   /// @brief Initializes local slots and fixes the current frame's temporary-stack base.
   void AllocateLocals(std::uint32_t count);
   /// @brief Returns exactly one temporary value, restoring the caller's operands and continuation.
   /// Every frame leaves its result on the operand stack, including the root.
-  CodeIndex Return();
+  code::CodeIndex Return();
   void Reset() noexcept;
 
   bool Empty() const noexcept { return size_ == 0; }
@@ -59,7 +59,7 @@ inline void ActivationStack::CheckCapacity() const {
     ThrowExhausted();
 }
 
-inline void ActivationStack::Enter(CodeIndex entry, std::uint32_t argument_count, CodeIndex return_ip) {
+inline void ActivationStack::Enter(code::CodeIndex entry, std::uint32_t argument_count, code::CodeIndex return_ip) {
   operands_.RequireArguments(argument_count, Current().base);
   CheckCapacity();
   const auto sp = operands_.Pointer();

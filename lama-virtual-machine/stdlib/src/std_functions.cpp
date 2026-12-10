@@ -31,7 +31,7 @@ constexpr StdFunction kStdFunctions[] = {
 
 std::span<const StdFunction> StdFunctions() noexcept { return kStdFunctions; }
 
-execution::FunctionId RegisterStdFunction(execution::FunctionTable& functions, std::string_view name) {
+code::FunctionId RegisterStdFunction(code::FunctionTable& functions, std::string_view name) {
   const auto entries = StdFunctions();
   const auto entry = std::ranges::find(entries, name, &StdFunction::name);
   if (entry == entries.end()) throw std::invalid_argument("unknown Std function '" + std::string(name) + "'");

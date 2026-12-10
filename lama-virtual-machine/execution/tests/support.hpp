@@ -20,7 +20,7 @@ struct Finished {
   Value result;
 };
 
-inline Value RunOnce(Vm& vm, FunctionId function, std::span<const Value> arguments = {}) {
+inline Value RunOnce(Vm& vm, code::FunctionId function, std::span<const Value> arguments = {}) {
   try {
     vm.RunModule(function, arguments, [](const Value& result) { throw Finished{result}; });
   } catch (const Finished& finished) {
@@ -34,11 +34,11 @@ class ExecutionSmoke : public testing::Test {
 
   void SetUp() override { vm.Globals().Allocate(1); }
   void TearDown() override;
-  FunctionBuilder Body(FunctionId owner, std::uint32_t arguments = 0, std::uint32_t locals = 0);
-  CodeIndex Publish(FunctionBuilder&& body);
-  void PublishConstant(FunctionId function, int value);
-  FunctionId Constant(int value);
-  void ExpectError(FunctionId function, std::string_view message);
+  code::FunctionBuilder Body(code::FunctionId owner, std::uint32_t arguments = 0, std::uint32_t locals = 0);
+  code::CodeIndex Publish(code::FunctionBuilder&& body);
+  void PublishConstant(code::FunctionId function, int value);
+  code::FunctionId Constant(int value);
+  void ExpectError(code::FunctionId function, std::string_view message);
 
   Vm vm{{.code_capacity = 1024,
          .value_stack_capacity = kValueStackCapacity,
@@ -52,32 +52,33 @@ inline void ExecutionSmoke::TearDown() {
   EXPECT_EQ(vm.Operands().Pointer(), vm.Operands().Origin());
 }
 
-inline FunctionBuilder ExecutionSmoke::Body(FunctionId owner, std::uint32_t arguments, std::uint32_t locals) {
-  FunctionBuilder body(vm.Operations(), owner);
-  body.Emit(core::Begin{}, arguments, locals);
+inline code::FunctionBuilder ExecutionSmoke::Body(code::FunctionId owner, std::uint32_t arguments,
+                                                  std::uint32_t locals) {
+  code::FunctionBuilder body(vm.Operations(), owner);
+  body.Emit(code::core::Begin{}, arguments, locals);
   return body;
 }
 
-inline CodeIndex ExecutionSmoke::Publish(FunctionBuilder&& body) {
+inline code::CodeIndex ExecutionSmoke::Publish(code::FunctionBuilder&& body) {
   const auto owner = body.Owner();
   const auto entry = vm.Code().Append(std::move(body).Finalize());
   vm.Functions().Publish(owner, vm.Code(), entry);
   return entry;
 }
 
-inline void ExecutionSmoke::PublishConstant(FunctionId function, int value) {
+inline void ExecutionSmoke::PublishConstant(code::FunctionId function, int value) {
   auto body = Body(function);
-  body.Emit(core::Const{}, value).Emit(core::End{});
+  body.Emit(code::core::Const{}, value).Emit(code::core::End{});
   Publish(std::move(body));
 }
 
-inline FunctionId ExecutionSmoke::Constant(int value) {
+inline code::FunctionId ExecutionSmoke::Constant(int value) {
   const auto function = vm.Functions().Register();
   PublishConstant(function, value);
   return function;
 }
 
-inline void ExecutionSmoke::ExpectError(FunctionId function, std::string_view message) {
+inline void ExecutionSmoke::ExpectError(code::FunctionId function, std::string_view message) {
   try {
     RunOnce(vm, function);
     FAIL() << "invalid program succeeded";

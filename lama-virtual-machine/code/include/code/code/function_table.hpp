@@ -13,7 +13,7 @@
 #include "code/code/native_function.hpp"
 #include "code/identifiers.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 struct BytecodeFunction {
   std::optional<CodeIndex> entry_ip;
@@ -96,4 +96,4 @@ inline CodeIndex FunctionTable::GetEntryUnsafe(FunctionId function) const noexce
   return *std::get_if<BytecodeFunction>(&GetUnsafe(function).target)->entry_ip;
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

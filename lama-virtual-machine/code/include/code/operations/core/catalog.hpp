@@ -4,7 +4,7 @@
 
 #include "code/operations/impl/operation_catalog.hpp"
 
-namespace lama::execution::core {
+namespace lama::code::core {
 
 /// @brief Ordered built-in instructions: IDs before Extended use one-byte opcodes (0–254).
 /// After Extended, IDs start at 255 and use the EXT prefix, taking two or three bytes per opcode.
@@ -25,4 +25,4 @@ struct Catalog : impl::OperationCatalog<
 
 inline constexpr std::size_t kOperationCount = Catalog::Size();
 
-}  // namespace lama::execution::core
+}  // namespace lama::code::core

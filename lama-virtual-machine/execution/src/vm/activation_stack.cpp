@@ -11,7 +11,7 @@ ActivationStack::ActivationStack(std::size_t capacity, OperandStack& operands)
 
 [[noreturn]] void ActivationStack::ThrowExhausted() { throw diagnostics::ProgramError("activation stack exhausted"); }
 
-void ActivationStack::EnterRoot(CodeIndex entry, CodeIndex return_ip) {
+void ActivationStack::EnterRoot(code::CodeIndex entry, code::CodeIndex return_ip) {
   if (!Empty()) throw std::logic_error("VM is already running");
   if (frames_.empty()) throw std::length_error("activation stack exhausted");
   const auto sp = operands_.Pointer();
@@ -23,7 +23,7 @@ void ActivationStack::AllocateLocals(std::uint32_t count) {
   frames_[size_ - 1].base = operands_.Pointer();
 }
 
-CodeIndex ActivationStack::Return() {
+code::CodeIndex ActivationStack::Return() {
   const auto frame = Current();
   if (frame.base.value - operands_.Pointer().value != 1) {
     throw diagnostics::ProgramError("END requires exactly one temporary result");

@@ -75,8 +75,8 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
 
   const auto helper = vm.Functions().GetEntry(functions.back().id);
   // The execution cursor is after BEGIN (9) and CONST (5), the file offset after BEGIN (9) and LINE (5).
-  EXPECT_EQ(vm.Code().GetSourcePositionBefore(helper, CodeIndex{helper.value + 14}),
-            (SourcePosition{"Library", helper_offset + 14, 1}));
+  EXPECT_EQ(vm.Code().GetSourcePositionBefore(helper, code::CodeIndex{helper.value + 14}),
+            (code::SourcePosition{"Library", helper_offset + 14, 1}));
 
   struct Finished {};
   const std::array arguments{BoxInteger(0), BoxInteger(0)};

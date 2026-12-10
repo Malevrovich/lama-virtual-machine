@@ -19,7 +19,7 @@ bool ImportsStd(const NamedBytecodeModule& input) {
 
 }  // namespace
 
-CallLinker::CallLinker(execution::FunctionTable& functions, std::span<const NamedBytecodeModule> modules)
+CallLinker::CallLinker(code::FunctionTable& functions, std::span<const NamedBytecodeModule> modules)
     : functions_(functions), modules_(modules), bindings_(modules.size()) {
   const auto exports = BuildExports();
   for (std::size_t module = 0; module < modules_.size(); ++module) {
@@ -79,12 +79,12 @@ CallLinker::Target& CallLinker::ReserveTarget(std::size_t module, std::uint32_t 
   return target->second;
 }
 
-execution::FunctionId CallLinker::FunctionAt(std::size_t module, std::uint32_t offset) {
+code::FunctionId CallLinker::FunctionAt(std::size_t module, std::uint32_t offset) {
   return ReserveTarget(module, offset).id;
 }
 
-execution::FunctionId CallLinker::ResolveFunction(std::size_t module, const distribution_bytecode::FunctionRef& target,
-                                                  ReferenceSite site) {
+code::FunctionId CallLinker::ResolveFunction(std::size_t module, const distribution_bytecode::FunctionRef& target,
+                                             ReferenceSite site) {
   if (const auto* local = std::get_if<distribution_bytecode::CodeOffset>(&target)) {
     auto& binding = ReserveTarget(module, local->byte_offset);
     if (!binding.first_reference) binding.first_reference = site;
@@ -106,7 +106,7 @@ execution::FunctionId CallLinker::ResolveFunction(std::size_t module, const dist
 void CallLinker::VerifyTargets(std::size_t module) const {
   const auto name = modules_[module].name;
   for (const auto& [offset, target] : bindings_[module].targets) {
-    const auto& function = std::get<execution::BytecodeFunction>(functions_.Get(target.id).target);
+    const auto& function = std::get<code::BytecodeFunction>(functions_.Get(target.id).target);
     if (function.entry_ip) continue;
 
     if (const auto& site = target.first_reference) {

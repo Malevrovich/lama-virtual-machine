@@ -7,7 +7,7 @@
 
 #include "code/identifiers.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 class CodeStore;
 class FunctionTable;
@@ -27,4 +27,4 @@ std::vector<FunctionId> WalkReachableFunctions(const CodeStore& code, const Func
                                                std::span<std::uint8_t> visited,
                                                const std::function<void(const FunctionCode&)>& visit);
 
-}  // namespace lama::execution
+}  // namespace lama::code

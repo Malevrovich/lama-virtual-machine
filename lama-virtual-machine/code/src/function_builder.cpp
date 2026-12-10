@@ -11,7 +11,7 @@
 #include "code/code/impl/instruction_encoding.hpp"
 #include "code/operations/operation_registry.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 namespace {
 
 template <std::integral T>
@@ -163,4 +163,4 @@ void FunctionBuilder::ValidateLabels() const {
   }
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

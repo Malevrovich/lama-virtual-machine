@@ -5,7 +5,7 @@
 
 #include "code/code/impl/instruction_encoding.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 FunctionBody::FunctionBody(FunctionId owner, std::vector<std::byte> bytes, SourceMap source_map,
                            std::vector<std::uint32_t> relocation_offsets) noexcept
@@ -24,4 +24,4 @@ void FunctionBody::CopyTo(std::span<std::byte> destination, CodeIndex entry) con
   }
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

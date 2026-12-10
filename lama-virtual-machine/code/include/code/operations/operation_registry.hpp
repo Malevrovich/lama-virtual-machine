@@ -7,7 +7,7 @@
 #include "code/identifiers.hpp"
 #include "code/operations/operation.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 namespace detail {
 void BindCoreHandlers(OperationRegistry& registry) noexcept;
@@ -27,14 +27,14 @@ class OperationRegistry {
   OperationRegistry(const OperationRegistry&) = delete;
   OperationRegistry& operator=(const OperationRegistry&) = delete;
 
-  /// @brief Owns desc and returns a fresh @ref lama::execution::OpId.
+  /// @brief Owns desc and returns a fresh @ref lama::code::OpId.
   /// @throws std::invalid_argument For an empty mnemonic, null handler or inconsistent metadata.
-  /// @throws std::length_error If the next ID would exceed @ref lama::execution::kMaxOpId.
+  /// @throws std::length_error If the next ID would exceed @ref lama::code::kMaxOpId.
   /// A failed registration leaves previous entries and the next ID unchanged.
   OpId Register(OperationDesc desc, OperationHandler handler);
 
-  /// @brief Registers starting at @ref lama::execution::kFirstExtendedOpId, preserving short IDs.
-  /// Shares the extended sequence with @ref lama::execution::OperationRegistry::Register once short IDs run out.
+  /// @brief Registers starting at @ref lama::code::kFirstExtendedOpId, preserving short IDs.
+  /// Shares the extended sequence with @ref lama::code::OperationRegistry::Register once short IDs run out.
   /// Validation and failure guarantees are the same as for Register.
   OpId RegisterExtended(OperationDesc desc, OperationHandler handler);
 
@@ -70,4 +70,4 @@ class OperationRegistry {
   std::size_t size_{};
 };
 
-}  // namespace lama::execution
+}  // namespace lama::code

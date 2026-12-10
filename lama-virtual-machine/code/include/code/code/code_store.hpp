@@ -9,7 +9,7 @@
 #include "code/code/function_body.hpp"
 #include "code/identifiers.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 class OperationRegistry;
 
@@ -35,12 +35,12 @@ struct FunctionCode {
 ///
 /// The byte allocation never moves or grows. Appending a version neither publishes it nor
 /// changes old versions. A reserved EOF precedes all function versions; it is not itself a function.
-/// Every placed version has passed @ref lama::execution::VerifyFunctionBodyStructure.
+/// Every placed version has passed @ref lama::code::VerifyFunctionBodyStructure.
 class CodeStore {
  public:
   static constexpr CodeIndex kEofEntry{0};
 
-  /// @brief Allocates the final byte capacity and writes EOF at @ref lama::execution::CodeStore::kEofEntry.
+  /// @brief Allocates the final byte capacity and writes EOF at @ref lama::code::CodeStore::kEofEntry.
   /// @throws std::length_error If capacity cannot fit EOF or exceeds the u32 code-index range.
   CodeStore(const OperationRegistry& registry, std::size_t capacity);
 
@@ -52,7 +52,7 @@ class CodeStore {
 
   /// @brief Looks up placed function code by its exact entry, rejecting interior and unused positions.
   /// @throws std::out_of_range For an unknown entry.
-  /// The returned reference may be invalidated by @ref lama::execution::CodeStore::Append.
+  /// The returned reference may be invalidated by @ref lama::code::CodeStore::Append.
   const FunctionCode& GetFunctionCode(CodeIndex entry) const;
 
   /// @brief Resolves a raw execution cursor to the nearest preceding instruction's source position.
@@ -74,4 +74,4 @@ class CodeStore {
   std::vector<FunctionCode> entries_;
 };
 
-}  // namespace lama::execution
+}  // namespace lama::code

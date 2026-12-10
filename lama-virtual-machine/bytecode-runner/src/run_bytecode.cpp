@@ -26,7 +26,7 @@ constexpr execution::VmLimits kDefaultVmLimits{
 };
 
 struct ModuleEntry {
-  std::optional<execution::FunctionId> id;
+  std::optional<code::FunctionId> id;
   std::size_t argument_count{};
 };
 
@@ -54,7 +54,7 @@ std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const Named
   return entries;
 }
 
-void RunModuleOnce(execution::Vm& vm, execution::FunctionId entry, std::span<const execution::Value> arguments) {
+void RunModuleOnce(execution::Vm& vm, code::FunctionId entry, std::span<const execution::Value> arguments) {
   try {
     vm.RunModule(entry, arguments, [](const execution::Value&) { throw ModuleFinished{}; });
   } catch (const ModuleFinished&) {

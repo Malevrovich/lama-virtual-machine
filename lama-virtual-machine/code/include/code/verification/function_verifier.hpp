@@ -6,7 +6,7 @@
 
 #include "code/identifiers.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 class OperationRegistry;
 class CodeStore;
@@ -22,7 +22,7 @@ class FunctionTable;
 /// - exactly one END is present, at an instruction boundary at the end of the body.
 ///
 /// Does not check stack effects/depth, operand values, call targets/arities or control-flow targets.
-/// Label binding and target boundaries are checked by @ref lama::execution::FunctionBuilder::Finalize.
+/// Label binding and target boundaries are checked by @ref lama::code::FunctionBuilder::Finalize.
 /// @throws std::invalid_argument With the owner and body offset if verification fails.
 void VerifyFunctionBodyStructure(std::span<const std::byte> code, const OperationRegistry& operations,
                                  FunctionId owner);
@@ -32,4 +32,4 @@ void VerifyFunctionBodyStructure(std::span<const std::byte> code, const Operatio
 void VerifyFunctionCalls(const CodeStore& code, const FunctionTable& functions, FunctionId start,
                          std::span<std::uint8_t> verified);
 
-}  // namespace lama::execution
+}  // namespace lama::code

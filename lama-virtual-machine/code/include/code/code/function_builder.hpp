@@ -13,11 +13,11 @@
 #include "code/identifiers.hpp"
 #include "code/operations/operation.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 class OperationRegistry;
 
-/// @brief Label local to one @ref lama::execution::FunctionBuilder.
+/// @brief Label local to one @ref lama::code::FunctionBuilder.
 struct Label {
   std::uint32_t value{};
   auto operator<=>(const Label&) const = default;
@@ -32,8 +32,8 @@ class FunctionBuilder {
 
   /// @brief Immediately encodes an instruction, checking operand count, types and ranges.
   ///
-  /// Catalog tags such as @ref lama::execution::core::Begin convert to @ref lama::execution::OpId.
-  /// Label fields are resolved by @ref lama::execution::FunctionBuilder::Finalize.
+  /// Catalog tags such as @ref lama::code::core::Begin convert to @ref lama::code::OpId.
+  /// Label fields are resolved by @ref lama::code::FunctionBuilder::Finalize.
   /// Failure leaves the body unchanged.
   template <typename... Args>
   FunctionBuilder& Emit(OpId operation, Args... operands);
@@ -113,4 +113,4 @@ FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind,
   }
 }
 
-}  // namespace lama::execution
+}  // namespace lama::code

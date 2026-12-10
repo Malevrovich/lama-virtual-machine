@@ -6,7 +6,7 @@
 
 namespace lama::bytecode_translator {
 
-std::vector<PreparedFunction> PrepareModules(execution::CodeStore& code, execution::FunctionTable& function_table,
+std::vector<PreparedFunction> PrepareModules(code::CodeStore& code, code::FunctionTable& function_table,
                                              std::span<const NamedBytecodeModule> modules) {
   detail::CallLinker linker(function_table, modules);
   std::vector<PreparedFunction> functions;

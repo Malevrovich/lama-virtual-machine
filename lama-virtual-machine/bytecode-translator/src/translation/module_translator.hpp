@@ -20,13 +20,13 @@
 namespace lama::bytecode_translator::detail {
 
 namespace file = distribution_bytecode::op;
-namespace core = execution::core;
+namespace core = code::core;
 
 class CallLinker;
 
 class ModuleTranslator {
  public:
-  ModuleTranslator(execution::CodeStore& code, execution::FunctionTable& function_table, CallLinker& linker,
+  ModuleTranslator(code::CodeStore& code, code::FunctionTable& function_table, CallLinker& linker,
                    std::string_view name, std::size_t module_index, std::vector<PreparedFunction>& functions) noexcept;
 
   void Translate(std::span<const std::byte> code);
@@ -68,20 +68,20 @@ class ModuleTranslator {
 
   template <typename Operand>
   static const Operand& ConvertOperand(const Operand& operand, std::uint32_t, std::string_view) noexcept;
-  execution::FunctionId ConvertOperand(const distribution_bytecode::FunctionRef& target, std::uint32_t offset,
-                                       std::string_view mnemonic);
+  code::FunctionId ConvertOperand(const distribution_bytecode::FunctionRef& target, std::uint32_t offset,
+                                  std::string_view mnemonic);
 
-  execution::FunctionBuilder& RequireBody(std::uint32_t offset, std::string_view mnemonic);
-  execution::SourcePosition SourceAt(std::uint32_t offset) const { return {std::string(name_), offset, line_}; }
+  code::FunctionBuilder& RequireBody(std::uint32_t offset, std::string_view mnemonic);
+  code::SourcePosition SourceAt(std::uint32_t offset) const { return {std::string(name_), offset, line_}; }
 
-  execution::CodeStore& code_;
-  execution::FunctionTable& function_table_;
+  code::CodeStore& code_;
+  code::FunctionTable& function_table_;
   CallLinker& linker_;
   std::string_view name_;
   std::size_t module_index_;
   std::vector<PreparedFunction>& functions_;
 
-  std::optional<execution::FunctionBuilder> body_;
+  std::optional<code::FunctionBuilder> body_;
   std::uint32_t begin_offset_{};
   std::optional<std::uint32_t> line_;
   std::optional<std::uint32_t> first_body_line_;

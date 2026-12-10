@@ -7,7 +7,7 @@
 
 #include "diagnostics/program_error.hpp"
 
-namespace lama::execution {
+namespace lama::code {
 
 /// @brief Original distribution-bytecode position, retained when code moves between functions.
 struct SourcePosition {
@@ -46,4 +46,4 @@ class SourceMap {
   std::vector<Position> positions_;
 };
 
-}  // namespace lama::execution
+}  // namespace lama::code
