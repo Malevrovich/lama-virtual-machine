@@ -1,0 +1,16 @@
+add_library(lama-verification STATIC
+    src/function_batch_verifier.hpp
+    src/function_publication.cpp
+    src/function_targets.cpp
+    src/function_verifier.cpp
+    src/verifiers/call_verifier.cpp
+    src/verifiers/call_verifier.hpp
+    src/verifiers/eof_verifier.cpp
+    src/verifiers/eof_verifier.hpp
+    src/verifiers/structure_verifier.cpp
+    src/verifiers/structure_verifier.hpp
+    include/verification/function_publication.hpp
+    include/verification/function_verifier.hpp
+)
+target_include_directories(lama-verification PUBLIC include PRIVATE src)
+target_link_libraries(lama-verification PUBLIC lama-code PRIVATE lama-diagnostics)

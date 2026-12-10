@@ -9,15 +9,9 @@
 
 namespace lama::bytecode_translator::detail {
 
-ModuleTranslator::ModuleTranslator(code::CodeStore& code, code::FunctionTable& function_table, CallLinker& linker,
-                                   std::string_view name, std::size_t module_index,
-                                   std::vector<PreparedFunction>& functions) noexcept
-    : code_(code),
-      function_table_(function_table),
-      linker_(linker),
-      name_(name),
-      module_index_(module_index),
-      functions_(functions) {}
+ModuleTranslator::ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker, std::string_view name,
+                                   std::size_t module_index, TranslatedModules& result) noexcept
+    : operations_(operations), linker_(linker), name_(name), module_index_(module_index), result_(result) {}
 
 void ModuleTranslator::Translate(std::span<const std::byte> code) {
   try {

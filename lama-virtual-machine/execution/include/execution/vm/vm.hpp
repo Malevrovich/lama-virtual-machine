@@ -69,16 +69,14 @@ class Vm {
   /// After changing the live range inside borrowed host code, republish before any further possible GC.
   void PublishRoots() noexcept { values_.PublishRoots(); }
 
-  /// @brief Checks entry arity and reachable calls without executing the module.
-  /// Returns the published entry and caches the result of CALL verification.
-  code::CodeIndex VerifyModuleEntry(code::FunctionId function, std::size_t argument_count);
+  /// @brief Checks the host argument count and returns the published bytecode entry.
+  code::CodeIndex CheckModuleEntryArgumentCount(code::FunctionId function, std::size_t argument_count);
 
   /// @brief Executes a published module indefinitely, invoking on_finished at EOF after each root return.
   ///
   /// Provide arguments in source order. Their count must match the entry's BEGIN.
   /// The VM copies them into the root frame using the CALL layout. The argument slots remain GC roots
   /// through the callback and are reused on restart.
-  /// Reachable core CALL targets and arities are verified before executing any instruction.
   /// The callback receives a live const reference to the result slot, which remains a GC root during the call.
   /// It may capture host state and invoke GC, but must not mutate the VM's operand stack or frames.
   /// If it allocates more global slots, call @ref lama::execution::Vm::PublishRoots before invoking the runtime again.
@@ -104,8 +102,8 @@ class Vm {
   std::uint32_t TakeU32() noexcept { return TakeNative<std::uint32_t>(); }
 
   /// @brief Calls the current bytecode or native target; bytecode calls add an activation and return through END.
-  /// Requires a published target, matching arity and verified reachable calls; core CALLs are checked by
-  /// @ref lama::code::FunctionTable::VerifyCalls. Extension handlers must ensure these preconditions themselves.
+  /// Requires a published target and matching arity. @ref lama::code::PublishFunctions checks core CALLs.
+  /// Extension handlers must ensure these preconditions themselves.
   void Call(code::FunctionId function, std::uint32_t argument_count);
 
   std::span<const Value> Values() const noexcept { return values_.Values(); }

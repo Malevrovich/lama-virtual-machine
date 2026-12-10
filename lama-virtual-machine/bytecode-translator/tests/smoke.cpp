@@ -1,13 +1,15 @@
 #include <array>
 #include <cstdint>
+#include <stdexcept>
 
 #include <gtest/gtest.h>
 
 #include "bytecode_loader/bytecode_module.hpp"
-#include "bytecode_translator/prepare_modules.hpp"
+#include "bytecode_translator/translate_modules.hpp"
 #include "code_bytes.hpp"
 #include "execution/vm/vm.hpp"
 #include "stdlib/std_functions.hpp"
+#include "verification/function_publication.hpp"
 
 namespace lama::bytecode_translator {
 namespace {
@@ -69,9 +71,14 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
          .value_stack_capacity = 8,
          .activation_stack_capacity = 3,
          .function_capacity = 3 + stdlib::StdFunctions().size()}};
-  const auto functions = PrepareModules(vm.Code(), vm.Functions(), inputs);
+  const auto code_size = vm.Code().Size();
+  const auto translated = TranslateModules(vm.Operations(), vm.Functions(), inputs);
+  const auto& functions = translated.functions;
   ASSERT_EQ(functions.size(), 3u);
   EXPECT_EQ(vm.Functions().Size(), functions.size() + stdlib::StdFunctions().size());
+  EXPECT_EQ(vm.Code().Size(), code_size);
+  EXPECT_THROW(vm.Functions().GetEntry(functions.front().id), std::logic_error);
+  code::PublishFunctions(vm.Code(), vm.Functions(), translated.updates);
 
   const auto helper = vm.Functions().GetEntry(functions.back().id);
   // The execution cursor is after BEGIN (9) and CONST (5), the file offset after BEGIN (9) and LINE (5).

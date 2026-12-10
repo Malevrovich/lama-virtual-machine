@@ -7,15 +7,21 @@
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <vector>
 
 #include <boost/pfr/core.hpp>
 
-#include "bytecode_translator/prepare_modules.hpp"
-#include "distribution_bytecode/instruction.hpp"
 #include "bytecode_format/operands.hpp"
 #include "code/functions/function_builder.hpp"
 #include "code/operations/core_operations.hpp"
+#include "distribution_bytecode/instruction.hpp"
+
+namespace lama::code {
+class OperationRegistry;
+}  // namespace lama::code
+
+namespace lama::bytecode_translator {
+struct TranslatedModules;
+}  // namespace lama::bytecode_translator
 
 namespace lama::bytecode_translator::detail {
 
@@ -26,8 +32,8 @@ class CallLinker;
 
 class ModuleTranslator {
  public:
-  ModuleTranslator(code::CodeStore& code, code::FunctionTable& function_table, CallLinker& linker,
-                   std::string_view name, std::size_t module_index, std::vector<PreparedFunction>& functions) noexcept;
+  ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker, std::string_view name,
+                   std::size_t module_index, TranslatedModules& result) noexcept;
 
   void Translate(std::span<const std::byte> code);
 
@@ -74,12 +80,11 @@ class ModuleTranslator {
   code::FunctionBuilder& RequireBody(std::uint32_t offset, std::string_view mnemonic);
   code::SourcePosition SourceAt(std::uint32_t offset) const { return {std::string(name_), offset, line_}; }
 
-  code::CodeStore& code_;
-  code::FunctionTable& function_table_;
+  const code::OperationRegistry& operations_;
   CallLinker& linker_;
   std::string_view name_;
   std::size_t module_index_;
-  std::vector<PreparedFunction>& functions_;
+  TranslatedModules& result_;
 
   std::optional<code::FunctionBuilder> body_;
   std::uint32_t begin_offset_{};

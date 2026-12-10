@@ -8,12 +8,17 @@
 #include <string_view>
 #include <vector>
 
-#include "bytecode_translator/prepare_modules.hpp"
 #include "bytecode_format/operands.hpp"
+#include "code/identifiers.hpp"
 
 namespace lama::code {
 class FunctionTable;
-}
+struct FunctionUpdate;
+}  // namespace lama::code
+
+namespace lama::bytecode_translator {
+struct NamedBytecodeModule;
+}  // namespace lama::bytecode_translator
 
 namespace lama::bytecode_translator::detail {
 
@@ -25,9 +30,10 @@ class CallLinker {
     std::string_view mnemonic;
   };
 
-  CallLinker(code::FunctionTable& functions, std::span<const NamedBytecodeModule> modules);
+  CallLinker(code::FunctionTable& functions, std::span<const NamedBytecodeModule> modules,
+             std::vector<code::FunctionUpdate>& updates);
 
-  code::FunctionId FunctionAt(std::size_t module, std::uint32_t offset);
+  code::FunctionId DefineFunction(std::size_t module, std::uint32_t offset, std::uint32_t argument_count);
   code::FunctionId ResolveFunction(std::size_t module, const distribution_bytecode::FunctionRef& target,
                                    ReferenceSite site);
 
@@ -48,9 +54,9 @@ class CallLinker {
     Names visible_names;
   };
 
-  Exports BuildExports();
+  Exports BuildExports(std::vector<code::FunctionUpdate>& updates);
   Names RegisterExports(std::size_t module);
-  Names RegisterStd();
+  Names RegisterStd(std::vector<code::FunctionUpdate>& updates);
   void ImportFunctions(std::size_t module, const Exports& exports);
 
   Target& ReserveTarget(std::size_t module, std::uint32_t offset);

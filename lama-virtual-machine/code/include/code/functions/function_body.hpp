@@ -2,11 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
-#include "code/storage/source_map.hpp"
 #include "code/identifiers.hpp"
+#include "code/storage/source_map.hpp"
 
 namespace lama::code {
 
@@ -16,6 +17,8 @@ class FunctionBody {
   FunctionId Owner() const noexcept { return owner_; }
   /// @brief Instruction bytes with body-relative targets.
   std::span<const std::byte> Bytes() const noexcept { return bytes_; }
+  /// @brief Finds the original position of the instruction preceding a body-relative byte offset.
+  std::optional<SourcePosition> GetSourcePositionBefore(std::uint32_t offset) const;
 
  private:
   friend class FunctionBuilder;

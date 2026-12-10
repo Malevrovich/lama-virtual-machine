@@ -1,12 +1,19 @@
 #include "call_linker.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <format>
+#include <optional>
+#include <span>
+#include <string_view>
 #include <variant>
 
 #include "bytecode_loader/bytecode_module.hpp"
-#include "diagnostics.hpp"
+#include "bytecode_translator/translate_modules.hpp"
 #include "code/functions/function_table.hpp"
+#include "code/functions/function_update.hpp"
+#include "diagnostics.hpp"
 #include "stdlib/std_functions.hpp"
 
 namespace lama::bytecode_translator::detail {
@@ -19,21 +26,22 @@ bool ImportsStd(const NamedBytecodeModule& input) {
 
 }  // namespace
 
-CallLinker::CallLinker(code::FunctionTable& functions, std::span<const NamedBytecodeModule> modules)
+CallLinker::CallLinker(code::FunctionTable& functions, std::span<const NamedBytecodeModule> modules,
+                       std::vector<code::FunctionUpdate>& updates)
     : functions_(functions), modules_(modules), bindings_(modules.size()) {
-  const auto exports = BuildExports();
+  const auto exports = BuildExports(updates);
   for (std::size_t module = 0; module < modules_.size(); ++module) {
     ImportFunctions(module, exports);
   }
 }
 
-CallLinker::Exports CallLinker::BuildExports() {
+CallLinker::Exports CallLinker::BuildExports(std::vector<code::FunctionUpdate>& updates) {
   Exports exports;
   for (std::size_t module = 0; module < modules_.size(); ++module) {
     exports.try_emplace(modules_[module].name, RegisterExports(module));
   }
   if (std::ranges::any_of(modules_, ImportsStd)) {
-    exports.insert_or_assign("Std", RegisterStd());
+    exports.insert_or_assign("Std", RegisterStd(updates));
   }
   return exports;
 }
@@ -54,10 +62,13 @@ CallLinker::Names CallLinker::RegisterExports(std::size_t module) {
   return names;
 }
 
-CallLinker::Names CallLinker::RegisterStd() {
+CallLinker::Names CallLinker::RegisterStd(std::vector<code::FunctionUpdate>& updates) {
   Names names;
   for (const auto& entry : stdlib::StdFunctions()) {
-    names.emplace(entry.name, functions_.RegisterNative(entry.target, std::format("Std.{}", entry.name)));
+    const auto id = functions_.Register(entry.target.argument_count);
+    functions_.SetDiagnosticName(id, std::format("Std.{}", entry.name));
+    updates.push_back({id, entry.target});
+    names.emplace(entry.name, id);
   }
   return names;
 }
@@ -75,12 +86,14 @@ void CallLinker::ImportFunctions(std::size_t module, const Exports& exports) {
 CallLinker::Target& CallLinker::ReserveTarget(std::size_t module, std::uint32_t offset) {
   auto& targets = bindings_[module].targets;
   const auto [target, inserted] = targets.try_emplace(offset);
-  if (inserted) target->second.id = functions_.Register();
+  if (inserted) target->second.id = functions_.Register(std::nullopt);
   return target->second;
 }
 
-code::FunctionId CallLinker::FunctionAt(std::size_t module, std::uint32_t offset) {
-  return ReserveTarget(module, offset).id;
+code::FunctionId CallLinker::DefineFunction(std::size_t module, std::uint32_t offset, std::uint32_t argument_count) {
+  auto& target = ReserveTarget(module, offset);
+  functions_.SetArgumentCount(target.id, argument_count);
+  return target.id;
 }
 
 code::FunctionId CallLinker::ResolveFunction(std::size_t module, const distribution_bytecode::FunctionRef& target,
@@ -106,8 +119,7 @@ code::FunctionId CallLinker::ResolveFunction(std::size_t module, const distribut
 void CallLinker::VerifyTargets(std::size_t module) const {
   const auto name = modules_[module].name;
   for (const auto& [offset, target] : bindings_[module].targets) {
-    const auto& function = std::get<code::BytecodeFunction>(functions_.Get(target.id).target);
-    if (function.entry_ip) continue;
+    if (functions_.Get(target.id).argument_count) continue;
 
     if (const auto& site = target.first_reference) {
       const auto reason = std::format("local {} target 0x{:08x} is not a function entry", site->mnemonic, offset);

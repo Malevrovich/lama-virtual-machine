@@ -7,10 +7,8 @@
 #include <stdexcept>
 #include <string>
 
-#include "binary_io/bytes.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/core/control_flow.hpp"
-#include "code/verification/function_verifier.hpp"
 
 namespace lama::code {
 
@@ -18,8 +16,6 @@ FunctionCode::FunctionCode(const FunctionBody& body, CodeIndex entry)
     : owner(body.Owner()),
       entry_ip(entry),
       byte_size(static_cast<std::uint32_t>(body.Bytes().size())),
-      argument_count(
-          binary_io::ReadNativeUnsafe<std::uint32_t>(body.Bytes().data() + detail::OpcodeSize(core::Begin::id))),
       source_map_(body.source_map_) {}
 
 CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : registry_(registry) {
@@ -34,17 +30,15 @@ CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : 
 }
 
 CodeIndex CodeStore::Append(const FunctionBody& body) {
-  if (body.Bytes().size() > Capacity() - size_) {
+  const auto byte_size = body.Bytes().size();
+  if (byte_size > Capacity() - size_) {
     throw std::length_error("code store exhausted for FunctionId " + std::to_string(body.Owner().value));
   }
 
-  VerifyFunctionBodyStructure(body.Bytes(), registry_, body.Owner());
   const CodeIndex entry{static_cast<std::uint32_t>(size_)};
-
-  // All allocations and checks finish before the non-throwing copy and relocation.
   entries_.push_back(FunctionCode(body, entry));
-  body.CopyTo(std::span(code_).subspan(size_, body.Bytes().size()), entry);
-  size_ += body.Bytes().size();
+  body.CopyTo(std::span(code_).subspan(size_, byte_size), entry);
+  size_ += byte_size;
   return entry;
 }
 

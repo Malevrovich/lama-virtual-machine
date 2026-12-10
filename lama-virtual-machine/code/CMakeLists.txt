@@ -2,20 +2,20 @@ add_library(lama-code STATIC
     src/functions/function_body.cpp
     src/functions/function_builder.cpp
     src/functions/function_table.cpp
-    src/functions/function_traversal.cpp
+    src/instructions/instruction_encoding.cpp
+    src/instructions/instruction_traversal.cpp
     src/operations/operation_registry.cpp
     src/operations/operation_validation.hpp
     src/storage/code_store.cpp
     src/storage/source_map.cpp
-    src/verification/function_diagnostics.hpp
-    src/verification/function_verifier.cpp
     include/code/functions/function_body.hpp
     include/code/functions/function_builder.hpp
     include/code/functions/function_table.hpp
-    include/code/functions/function_traversal.hpp
+    include/code/functions/function_update.hpp
     include/code/functions/native_function.hpp
     include/code/identifiers.hpp
     include/code/instructions/instruction_encoding.hpp
+    include/code/instructions/instruction_traversal.hpp
     include/code/operations/core/arithmetic.hpp
     include/code/operations/core/catalog.hpp
     include/code/operations/core/control_flow.hpp
@@ -27,7 +27,6 @@ add_library(lama-code STATIC
     include/code/storage/code_store.hpp
     include/code/storage/source_map.hpp
     include/code/values/value.hpp
-    include/code/verification/function_verifier.hpp
 )
 target_include_directories(lama-code PUBLIC include PRIVATE src)
 target_link_libraries(lama-code PUBLIC lama-binary-io lama-diagnostics)

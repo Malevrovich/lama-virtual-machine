@@ -9,9 +9,9 @@
 #include <string>
 #include <variant>
 
-#include "diagnostics/program_error.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/storage/source_map.hpp"
+#include "diagnostics/program_error.hpp"
 
 namespace lama::execution {
 Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
@@ -24,9 +24,9 @@ Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
   code::detail::BindCoreHandlers(operations_);
 }
 
-code::CodeIndex Vm::VerifyModuleEntry(code::FunctionId function, std::size_t argument_count) {
+code::CodeIndex Vm::CheckModuleEntryArgumentCount(code::FunctionId function, std::size_t argument_count) {
   const auto entry = functions_.GetEntry(function);
-  const auto expected = code_.GetFunctionCode(entry).argument_count;
+  const auto expected = functions_.GetArgumentCount(function);
   if (expected != argument_count) {
     if (const auto source = code_.GetSourcePositionBefore(entry, entry)) {
       throw diagnostics::ProgramError(
@@ -36,14 +36,13 @@ code::CodeIndex Vm::VerifyModuleEntry(code::FunctionId function, std::size_t arg
     throw std::invalid_argument("entry FunctionId " + std::to_string(function.value) + " expects " +
                                 std::to_string(expected) + " arguments, got " + std::to_string(argument_count));
   }
-  functions_.VerifyCalls(function, code_);
   return entry;
 }
 
 [[noreturn]] void Vm::RunModuleImpl(code::FunctionId function, std::span<const Value> arguments, void* context,
                                     CompletionHandler on_finished) {
   if (on_finished_ != nullptr) throw std::logic_error("VM is already running");
-  const auto entry = VerifyModuleEntry(function, arguments.size());
+  const auto entry = CheckModuleEntryArgumentCount(function, arguments.size());
   values_.InitializeRuntime();
 
   auto cleanup = std::mem_fn(&Vm::CleanupExecution);

@@ -11,8 +11,10 @@
 #include <gtest/gtest.h>
 
 #include "code/functions/function_builder.hpp"
+#include "code/functions/function_update.hpp"
 #include "code/operations/core_operations.hpp"
 #include "execution/vm/vm.hpp"
+#include "verification/function_publication.hpp"
 
 namespace lama::execution::test {
 
@@ -35,7 +37,8 @@ class ExecutionSmoke : public testing::Test {
   void SetUp() override { vm.Globals().Allocate(1); }
   void TearDown() override;
   code::FunctionBuilder Body(code::FunctionId owner, std::uint32_t arguments = 0, std::uint32_t locals = 0);
-  code::CodeIndex Publish(code::FunctionBuilder&& body);
+  code::FunctionUpdate PrepareUpdate(code::FunctionBuilder&& body);
+  void Publish(code::FunctionBuilder&& body);
   void PublishConstant(code::FunctionId function, int value);
   code::FunctionId Constant(int value);
   void ExpectError(code::FunctionId function, std::string_view message);
@@ -59,11 +62,14 @@ inline code::FunctionBuilder ExecutionSmoke::Body(code::FunctionId owner, std::u
   return body;
 }
 
-inline code::CodeIndex ExecutionSmoke::Publish(code::FunctionBuilder&& body) {
+inline code::FunctionUpdate ExecutionSmoke::PrepareUpdate(code::FunctionBuilder&& body) {
   const auto owner = body.Owner();
-  const auto entry = vm.Code().Append(std::move(body).Finalize());
-  vm.Functions().Publish(owner, vm.Code(), entry);
-  return entry;
+  return {owner, std::move(body).Finalize()};
+}
+
+inline void ExecutionSmoke::Publish(code::FunctionBuilder&& body) {
+  const auto update = PrepareUpdate(std::move(body));
+  code::PublishFunctions(vm.Code(), vm.Functions(), {&update, 1});
 }
 
 inline void ExecutionSmoke::PublishConstant(code::FunctionId function, int value) {
@@ -73,7 +79,7 @@ inline void ExecutionSmoke::PublishConstant(code::FunctionId function, int value
 }
 
 inline code::FunctionId ExecutionSmoke::Constant(int value) {
-  const auto function = vm.Functions().Register();
+  const auto function = vm.Functions().Register(0);
   PublishConstant(function, value);
   return function;
 }

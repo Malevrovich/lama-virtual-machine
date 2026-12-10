@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "code/functions/function_update.hpp"
 #include "code/identifiers.hpp"
 
 namespace lama {
@@ -13,8 +14,8 @@ namespace lama {
 struct BytecodeModule;
 
 namespace code {
-class CodeStore;
 class FunctionTable;
+class OperationRegistry;
 }  // namespace code
 
 namespace bytecode_translator {
@@ -25,22 +26,27 @@ struct NamedBytecodeModule {
   const BytecodeModule& module;
 };
 
-/// @brief Identifies a published function by the input module index and its BEGIN offset.
-struct PreparedFunction {
+/// @brief Identifies a translated function by the input module index and its BEGIN offset.
+struct TranslatedFunction {
   std::size_t module_index;
   std::uint32_t byte_offset;
   code::FunctionId id;
 };
 
-/// @brief Links direct calls and publishes straight-line bodies, returning their IDs in file order within each module.
+struct TranslatedModules {
+  /// @brief Bytecode functions in file order within each module.
+  std::vector<TranslatedFunction> functions;
+  std::vector<code::FunctionUpdate> updates;
+};
+
+/// @brief Translates and links modules into a batch of function updates.
 /// External calls see public functions from the caller's imports. Std provides native adapters from
 /// @ref lama::stdlib::StdFunctions, each registered once for the supplied set of modules.
-/// The code store and function table must belong to the same program. On failure, earlier publications
-/// and registered function IDs remain.
+/// On failure, reserved IDs are retained.
 /// @throws std::runtime_error For invalid code or unresolved targets, with the module, file code offset and source line
 /// when known.
-std::vector<PreparedFunction> PrepareModules(code::CodeStore& code, code::FunctionTable& function_table,
-                                             std::span<const NamedBytecodeModule> modules);
+TranslatedModules TranslateModules(const code::OperationRegistry& operations, code::FunctionTable& function_table,
+                                   std::span<const NamedBytecodeModule> modules);
 
 }  // namespace bytecode_translator
 }  // namespace lama

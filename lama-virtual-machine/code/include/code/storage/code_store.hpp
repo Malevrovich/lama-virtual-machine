@@ -8,10 +8,13 @@
 
 #include "code/functions/function_body.hpp"
 #include "code/identifiers.hpp"
+#include "code/storage/source_map.hpp"
 
 namespace lama::code {
 
 class OperationRegistry;
+class FunctionTable;
+struct FunctionUpdate;
 
 /// @brief Placed executable code for one function, with its entry, size and source mapping.
 ///
@@ -20,8 +23,6 @@ struct FunctionCode {
   FunctionId owner;
   CodeIndex entry_ip;
   std::uint32_t byte_size{};
-  /// @brief Arity from the verified BEGIN, cached when this version is placed.
-  std::uint32_t argument_count{};
 
  private:
   friend class CodeStore;
@@ -35,7 +36,7 @@ struct FunctionCode {
 ///
 /// The byte allocation never moves or grows. Appending a version neither publishes it nor
 /// changes old versions. A reserved EOF precedes all function versions; it is not itself a function.
-/// Every placed version has passed @ref lama::code::VerifyFunctionBodyStructure.
+/// Only verified function bodies are placed.
 class CodeStore {
  public:
   static constexpr CodeIndex kEofEntry{0};
@@ -44,15 +45,9 @@ class CodeStore {
   /// @throws std::length_error If capacity cannot fit EOF or exceeds the u32 code-index range.
   CodeStore(const OperationRegistry& registry, std::size_t capacity);
 
-  /// @brief Verifies a finalized function, then places it and rebases its targets to absolute code indices.
-  /// @throws std::invalid_argument For an empty or structurally invalid function body.
-  /// @throws std::length_error If the whole version does not fit.
-  /// Failure leaves the visible bytes and version metadata unchanged.
-  CodeIndex Append(const FunctionBody& body);
-
   /// @brief Looks up placed function code by its exact entry, rejecting interior and unused positions.
   /// @throws std::out_of_range For an unknown entry.
-  /// The returned reference may be invalidated by @ref lama::code::CodeStore::Append.
+  /// The returned reference may be invalidated when new code is placed.
   const FunctionCode& GetFunctionCode(CodeIndex entry) const;
 
   /// @brief Resolves a raw execution cursor to the nearest preceding instruction's source position.
@@ -68,6 +63,11 @@ class CodeStore {
   const OperationRegistry& Operations() const noexcept { return registry_; }
 
  private:
+  friend void PublishFunctions(CodeStore& code, FunctionTable& functions, std::span<const FunctionUpdate> updates);
+
+  /// @brief Places a verified body and returns its entry index.
+  CodeIndex Append(const FunctionBody& body);
+
   const OperationRegistry& registry_;
   std::vector<std::byte> code_;
   std::size_t size_{};

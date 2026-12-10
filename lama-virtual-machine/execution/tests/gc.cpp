@@ -1,5 +1,4 @@
 #include <array>
-
 #include <runtime_common.h>
 
 #include "support.hpp"
@@ -54,7 +53,7 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
       {.mnemonic = "FINISH_GC",
        .stack = {.required = {.fixed_count = 2}, .popped = {.fixed_count = 2}, .pushed = {.fixed_count = 1}}},
       FinishGc);
-  const auto root = vm.Functions().Register();
+  const auto root = vm.Functions().Register(0);
   auto body = Body(root, 0, 1);
   body.Emit(code::core::Call{}, make, 0)
       .Emit(code::core::Call{}, make, 0)
@@ -67,7 +66,7 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
 
 TEST_F(ExecutionSmoke, MovingGcUpdatesHostArgumentsDuringEofCallback) {
   const auto make = vm.Functions().RegisterNative({0, MakeString});
-  const auto producer = vm.Functions().Register();
+  const auto producer = vm.Functions().Register(0);
   auto producer_body = Body(producer);
   producer_body.Emit(code::core::Call{}, make, 0).Emit(code::core::End{});
   Publish(std::move(producer_body));
@@ -76,7 +75,7 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesHostArgumentsDuringEofCallback) {
   const auto load_argument = vm.Operations().Register(
       {.mnemonic = "LOAD_ROOT_ARGUMENT", .stack = {.pushed = {.fixed_count = 1}}},
       [](Vm& vm, code::OpId) { vm.Operands().Push(vm.Values()[vm.Frames().Current().base.value]); });
-  const auto root = vm.Functions().Register();
+  const auto root = vm.Functions().Register(1);
   auto body = Body(root, 1);
   body.Emit(load_argument).Emit(code::core::End{});
   Publish(std::move(body));

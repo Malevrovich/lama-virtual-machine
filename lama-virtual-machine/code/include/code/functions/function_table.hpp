@@ -3,37 +3,50 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <variant>
 #include <vector>
 
-#include "code/storage/code_store.hpp"
 #include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 
 namespace lama::code {
+
+class CodeStore;
+struct FunctionUpdate;
 
 struct BytecodeFunction {
   std::optional<CodeIndex> entry_ip;
 };
 
 struct FunctionEntry {
-  std::variant<BytecodeFunction, NativeFunction> target;
+  using Target = std::variant<BytecodeFunction, NativeFunction>;
+
+  std::optional<std::uint32_t> argument_count;
+  Target target;
 };
 
 /// @brief Stable function IDs and bytecode or native targets of one VM.
 /// Record storage is allocated once and never grows.
+///
+/// To publish or replace a target, pass its registered ID and finalized body or native adapter
+/// as a @ref lama::code::FunctionUpdate to @ref lama::code::PublishFunctions.
 class FunctionTable {
  public:
-  /// @brief Allocates capacity function records and verification marks without registering functions.
-  /// @throws std::length_error If capacity exceeds the u32 function-count range.
+  /// @brief Allocates space for function records.
   explicit FunctionTable(std::size_t capacity);
 
-  /// @brief Registers an unpublished bytecode function.
-  /// @throws std::length_error If the table is full.
-  FunctionId Register();
+  /// @brief Reserves an unpublished function ID, optionally supplying its argument count.
+  FunctionId Register(std::optional<std::uint32_t> argument_count);
+
+  /// @brief Supplies the argument count of a reserved ID. An existing count must match.
+  void SetArgumentCount(FunctionId function, std::uint32_t argument_count);
+
+  /// @brief Gets the declared argument count of a function.
+  std::uint32_t GetArgumentCount(FunctionId function) const;
 
   /// @brief Registers a native target; its signature counts Lama value arguments.
   /// @throws std::invalid_argument For a null adapter.
@@ -45,26 +58,6 @@ class FunctionTable {
 
   /// @brief Returns the qualified name, or an empty view for an unnamed function.
   std::string_view GetDiagnosticName(FunctionId function) const;
-
-  /// @brief Publishes a bytecode target, reanalyzing it only if the function was already verified.
-  /// @throws std::out_of_range For an unknown function or version entry.
-  /// @throws std::invalid_argument For a different owner or changed arity of a verified function.
-  /// A failed analysis leaves the new target installed and clears verification marks.
-  /// Analysis errors must escape an active RunModule; repair and reverify before restarting execution.
-  void Publish(FunctionId function, const CodeStore& code, CodeIndex entry);
-
-  /// @brief Publishes a native target with the same verification rules as the bytecode overload.
-  /// @throws std::invalid_argument For a null adapter or changed arity of a verified function.
-  void Publish(FunctionId function, const CodeStore& code, NativeFunction target);
-
-  /// @brief Verifies calls starting at any published function, skipping already verified targets.
-  /// Failure clears all marks and must escape an active RunModule.
-  /// @throws std::runtime_error With the caller and source position for an invalid CALL.
-  void VerifyCalls(FunctionId start, const CodeStore& code);
-
-  /// @brief Reports whether this function's current target has passed call verification.
-  /// @throws std::out_of_range For an unknown function.
-  bool IsVerified(FunctionId function) const;
 
   /// @throws std::out_of_range For an unknown function.
   /// References remain valid after further registrations and publications.
@@ -84,10 +77,11 @@ class FunctionTable {
   std::size_t Capacity() const noexcept { return functions_.size(); }
 
  private:
-  void PublishTarget(FunctionId function, const CodeStore& code, FunctionEntry target);
+  friend void PublishFunctions(CodeStore& code, FunctionTable& functions, std::span<const FunctionUpdate> updates);
+
+  void Publish(FunctionId function, FunctionEntry::Target target) noexcept;
   FunctionId Add(FunctionEntry entry, std::string diagnostic_name = {});
   std::vector<FunctionEntry> functions_;
-  std::vector<std::uint8_t> verified_;
   std::unordered_map<std::uint32_t, std::string> diagnostic_names_;
   std::size_t size_{};
 };

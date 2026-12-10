@@ -4,19 +4,21 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "bytecode_translator/prepare_modules.hpp"
-#include "diagnostics/program_error.hpp"
+#include "bytecode_translator/translate_modules.hpp"
 #include "code/values/value.hpp"
+#include "diagnostics/program_error.hpp"
 #include "execution/vm/vm.hpp"
 #include "load_modules.hpp"
+#include "verification/function_publication.hpp"
 
 namespace lama::bytecode_runner {
 namespace {
 
 using bytecode_translator::NamedBytecodeModule;
-using bytecode_translator::PreparedFunction;
+using bytecode_translator::TranslatedFunction;
 
 constexpr execution::VmLimits kDefaultVmLimits{
     .code_capacity = 64 * 1024,
@@ -32,8 +34,14 @@ struct ModuleEntry {
 
 struct ModuleFinished {};
 
+std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<const NamedBytecodeModule> modules) {
+  auto translated = bytecode_translator::TranslateModules(vm.Operations(), vm.Functions(), modules);
+  code::PublishFunctions(vm.Code(), vm.Functions(), translated.updates);
+  return std::move(translated.functions);
+}
+
 std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const NamedBytecodeModule> modules,
-                                        std::span<const PreparedFunction> functions, std::size_t argument_count) {
+                                        std::span<const TranslatedFunction> functions, std::size_t argument_count) {
   std::vector<ModuleEntry> entries(modules.size());
   for (const auto& function : functions) {
     if (function.byte_offset == 0) entries[function.module_index].id = function.id;
@@ -45,11 +53,10 @@ std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const Named
                                       diagnostics::ModuleLocation{.module = std::string(modules[i].name)});
     }
 
-    const auto& code = vm.Code().GetFunctionCode(vm.Functions().GetEntry(*entry.id));
     // Imported units can have a zero-argument initializer. lamac -b emits the main-entry ABI.
-    const bool no_arguments = i + 1 < modules.size() && code.argument_count == 0;
+    const bool no_arguments = i + 1 < modules.size() && vm.Functions().GetArgumentCount(*entry.id) == 0;
     entry.argument_count = no_arguments ? 0 : argument_count;
-    vm.VerifyModuleEntry(*entry.id, entry.argument_count);
+    vm.CheckModuleEntryArgumentCount(*entry.id, entry.argument_count);
   }
   return entries;
 }
@@ -70,7 +77,7 @@ void RunBytecode(const std::filesystem::path& path, std::span<const execution::V
   modules.reserve(loaded.size());
   for (const auto& module : loaded) modules.push_back({module.name, module.bytecode});
 
-  const auto prepared = bytecode_translator::PrepareModules(vm.Code(), vm.Functions(), modules);
+  const auto prepared = PrepareModules(vm, modules);
   const auto entries = PrepareEntries(vm, modules, prepared, arguments.size());
   for (const auto& entry : entries) {
     RunModuleOnce(vm, *entry.id, arguments.first(entry.argument_count));
