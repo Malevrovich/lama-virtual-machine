@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <functional>
 
-#include "diagnostics/program_error.hpp"
+#include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
 
 namespace lama::code::core {
@@ -36,7 +36,7 @@ void Mul::Execute(execution::Vm& vm, OpId) { ApplyIntegers(vm, std::multiplies<s
 void Div::Execute(execution::Vm& vm, OpId) {
   ApplyIntegers(vm, [](execution::Value left, execution::Value right) {
     if (right == 0) [[unlikely]]
-      throw diagnostics::ProgramError("division by zero");
+      throw diagnostics::Error("division by zero");
     return left / right;
   });
 }
@@ -44,7 +44,7 @@ void Div::Execute(execution::Vm& vm, OpId) {
 void Mod::Execute(execution::Vm& vm, OpId) {
   ApplyIntegers(vm, [](execution::Value left, execution::Value right) {
     if (right == 0) [[unlikely]]
-      throw diagnostics::ProgramError("remainder by zero");
+      throw diagnostics::Error("remainder by zero");
     return left % right;
   });
 }

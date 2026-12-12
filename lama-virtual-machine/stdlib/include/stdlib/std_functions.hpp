@@ -22,7 +22,7 @@ struct StdFunction {
 std::span<const StdFunction> StdFunctions() noexcept;
 
 /// @brief Registers one native Std function by its public name and returns its ID.
-/// @throws std::invalid_argument If the name is absent from @ref lama::stdlib::StdFunctions.
+/// @throws lama::diagnostics::Error If the name is absent from @ref lama::stdlib::StdFunctions.
 code::FunctionId RegisterStdFunction(code::FunctionTable& functions, std::string_view name);
 
 }  // namespace lama::stdlib

@@ -88,8 +88,10 @@ inline void ExecutionSmoke::ExpectError(code::FunctionId function, std::string_v
   try {
     RunOnce(vm, function);
     FAIL() << "invalid program succeeded";
-  } catch (const std::runtime_error& error) {
-    EXPECT_NE(std::string(error.what()).find(message), std::string::npos);
+  } catch (const diagnostics::Error& error) {
+    EXPECT_EQ(error.what(), message);
+    ASSERT_FALSE(error.Frames().empty());
+    EXPECT_EQ(error.Frames().front().stage, diagnostics::Stage::kExecution);
   }
 }
 

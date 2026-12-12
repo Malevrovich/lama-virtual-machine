@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "diagnostics/error.hpp"
+
 namespace lama::execution {
 
-[[noreturn]] void GlobalVariables::ThrowUnallocated() { throw std::out_of_range("global slot is not allocated"); }
+[[noreturn]] void GlobalVariables::ThrowUnallocated() { throw diagnostics::Error("global slot is not allocated"); }
 
 std::uint32_t GlobalVariables::Allocate(std::uint32_t count) {
   const auto first = Size();

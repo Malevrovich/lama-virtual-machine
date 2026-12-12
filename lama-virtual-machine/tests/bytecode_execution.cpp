@@ -276,7 +276,8 @@ TEST_F(InvalidBytecodeTest, EntryArityReportsEntrySource) {
   WriteInt32(Offset(Opcode::kBegin) + 1, 1);
 
   ExpectVmRejection("BadEntry.bc",
-                    "module 'BadEntry:1': code at 0x00000000: "
+                    "At BadEntry.bc 0x00000000, in BadEntry.__entry_point\nAt executable bytecode offset "
+                    "0x00000000\nVerification error: "
                     "entry function has the wrong argument count \\(expected 1, got 2\\)");
 }
 
@@ -338,9 +339,11 @@ TEST_F(InvalidBytecodeTest, ReturnWithoutResult) {
   const auto constant = Offset(Opcode::kConst);
   file.code.erase(file.code.begin() + constant, file.code.begin() + Offset(Opcode::kEnd));
 
-  ExpectVmRejection("EmptyReturn.bc", std::format("module 'EmptyReturn:1': code at 0x{:08x}: "
-                                                  "END requires exactly one temporary result",
-                                                  constant));
+  ExpectVmRejection("EmptyReturn.bc",
+                    std::format("At EmptyReturn.bc 0x{:08x}, during execution of EmptyReturn.__entry_point\nAt "
+                                "executable bytecode offset 0x00000009\nRuntime error: "
+                                "END requires exactly one temporary result",
+                                constant));
 }
 
 TEST_F(InvalidBytecodeTest, CalleeWithoutLineReportsOnlyItsCodeOffset) {
@@ -354,9 +357,12 @@ TEST_F(InvalidBytecodeTest, CalleeWithoutLineReportsOnlyItsCodeOffset) {
   body.Op(Opcode::kEnd);
   file.code.insert(file.code.begin() + callee, body.View().begin(), body.View().end());
 
-  ExpectVmRejection("CalleeWithoutLine.bc", std::format("module 'CalleeWithoutLine': code at 0x{:08x}: "
-                                                        "END requires exactly one temporary result",
-                                                        end));
+  ExpectVmRejection(
+      "CalleeWithoutLine.bc",
+      std::format("At CalleeWithoutLine.bc 0x{:08x}, during execution of CalleeWithoutLine.__entry_point\nAt "
+                  "executable bytecode offset 0x00000009\nRuntime error: "
+                  "END requires exactly one temporary result",
+                  end));
 }
 
 TEST_F(InvalidBytecodeTest, LocalAllocationOverflowReportsCalleeLine) {
@@ -371,9 +377,11 @@ TEST_F(InvalidBytecodeTest, LocalAllocationOverflowReportsCalleeLine) {
   body.Op(Opcode::kEnd);
   file.code.insert(file.code.begin() + callee, body.View().begin(), body.View().end());
 
-  ExpectVmRejection("LocalsOverflow.bc", std::format("module 'LocalsOverflow:41': code at 0x{:08x}: "
-                                                     "value stack exhausted by local slots",
-                                                     callee));
+  ExpectVmRejection("LocalsOverflow.bc",
+                    std::format("At LocalsOverflow.bc 0x{:08x}, during execution of LocalsOverflow.__entry_point\nAt "
+                                "executable bytecode offset 0x00000000\nRuntime error: "
+                                "value stack exhausted by local slots",
+                                callee));
 }
 
 TEST(CliDiagnostics, HidesUnexpectedExceptionDetails) {

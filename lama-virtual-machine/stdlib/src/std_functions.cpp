@@ -2,13 +2,12 @@
 
 #include <algorithm>
 #include <format>
-#include <stdexcept>
-#include <string>
 #include <type_traits>
 
 #include <runtime_common.h>
 
 #include "code/functions/function_table.hpp"
+#include "diagnostics/error.hpp"
 
 extern "C" aint Lwrite(aint value);
 extern "C" aint Lread();
@@ -34,7 +33,7 @@ std::span<const StdFunction> StdFunctions() noexcept { return kStdFunctions; }
 code::FunctionId RegisterStdFunction(code::FunctionTable& functions, std::string_view name) {
   const auto entries = StdFunctions();
   const auto entry = std::ranges::find(entries, name, &StdFunction::name);
-  if (entry == entries.end()) throw std::invalid_argument("unknown Std function '" + std::string(name) + "'");
+  if (entry == entries.end()) throw diagnostics::Error("unknown Std function '{}'", name);
   return functions.RegisterNative(entry->target, std::format("Std.{}", entry->name));
 }
 

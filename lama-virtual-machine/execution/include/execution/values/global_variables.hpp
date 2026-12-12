@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <stdexcept>
 
 #include "execution/values/value_storage.hpp"
 
@@ -19,7 +18,7 @@ class GlobalVariables {
   std::uint32_t Allocate(std::uint32_t count);
 
   /// @brief Accesses an allocated slot; references remain valid as more globals are allocated.
-  /// @throws std::out_of_range If the slot has not been allocated.
+  /// @throws lama::diagnostics::Error If the slot has not been allocated.
   Value& At(std::uint32_t slot) { return storage_.words_[Index(slot)]; }
   const Value& At(std::uint32_t slot) const { return storage_.words_[Index(slot)]; }
 

@@ -1,4 +1,4 @@
-add_executable(execution-smoke-tests execution.cpp functions.cpp)
+add_executable(execution-smoke-tests execution.cpp functions.cpp diagnostics.cpp)
 target_include_directories(execution-smoke-tests PRIVATE ../src)
 target_link_libraries(execution-smoke-tests
     PRIVATE lama-execution lama-stdlib lama-runtime lama-verification GTest::gtest_main

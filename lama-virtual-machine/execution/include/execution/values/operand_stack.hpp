@@ -3,11 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <stdexcept>
 #include <utility>
 
 #include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
+#include "diagnostics/error.hpp"
 #include "execution/values/value_storage.hpp"
 
 namespace lama::execution {
@@ -128,7 +128,7 @@ inline std::size_t OperandStack::RequirePair(StackIndex base) const {
 
 inline void OperandStack::Restore(StackIndex position) {
   if (position < Pointer() || position > Origin()) [[unlikely]] {
-    throw std::out_of_range("invalid stack restore position");
+    throw diagnostics::Error("invalid stack restore position");
   }
   storage_.SetOperandBegin(position);
 }

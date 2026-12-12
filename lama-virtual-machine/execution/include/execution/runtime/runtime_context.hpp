@@ -22,7 +22,7 @@ class RuntimeContext {
   RuntimeContext(const RuntimeContext&) = delete;
   RuntimeContext& operator=(const RuntimeContext&) = delete;
 
-  /// @brief Initializes the heap once; throws std::logic_error if another context owns it.
+  /// @brief Initializes the heap once; throws lama::diagnostics::Error if another context owns it.
   void Initialize();
 
   /// @brief Publishes live values; roots.data() must have one reserved word immediately before it.

@@ -1,7 +1,6 @@
 #include "execution/runtime/runtime_context.hpp"
 
-#include <stdexcept>
-
+#include "diagnostics/error.hpp"
 #include "runtime/runtime_abi.hpp"
 
 namespace lama::execution {
@@ -20,7 +19,7 @@ RuntimeContext::~RuntimeContext() {
 
 void RuntimeContext::Initialize() {
   if (initialized_) return;
-  if (owner != nullptr) throw std::logic_error("Lama runtime is owned by another VM");
+  if (owner != nullptr) throw diagnostics::Error("Lama runtime is owned by another VM");
   __init();
   owner = this;
   initialized_ = true;

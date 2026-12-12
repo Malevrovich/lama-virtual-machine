@@ -4,18 +4,18 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
 
 #include "binary_io/bytes.hpp"
-#include "code/storage/code_store.hpp"
 #include "code/functions/function_table.hpp"
 #include "code/identifiers.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "code/program_context.hpp"
+#include "code/storage/code_store.hpp"
+#include "code/values/value.hpp"
+#include "diagnostics/error.hpp"
 #include "execution/runtime/runtime_context.hpp"
 #include "execution/values/global_variables.hpp"
 #include "execution/values/operand_stack.hpp"
-#include "code/values/value.hpp"
 #include "execution/values/value_storage.hpp"
 #include "execution/vm/activation_stack.hpp"
 
@@ -39,7 +39,8 @@ struct VmLimits {
 class Vm {
  public:
   /// @brief Allocates function, code, value and activation storage.
-  /// @throws std::length_error If the storage size overflows or exceeds container limits.
+  /// @throws lama::diagnostics::Error For invalid capacities or overflow in the storage size.
+  /// @throws std::length_error If a container cannot hold the requested number of elements.
   explicit Vm(VmLimits limits);
 
   Vm(const Vm&) = delete;
@@ -73,8 +74,9 @@ class Vm {
   /// After changing the live range inside borrowed host code, republish before any further possible GC.
   void PublishRoots() noexcept { values_.PublishRoots(); }
 
-  /// @brief Checks the host argument count and returns the published bytecode entry.
-  code::CodeIndex CheckModuleEntryArgumentCount(code::FunctionId function, std::size_t argument_count);
+  /// @brief Returns a published bytecode entry, checking the argument count for a fresh host call.
+  /// Restarting the same function reuses its arguments and its immutable signature.
+  code::CodeIndex CheckModuleEntry(code::FunctionId function, std::optional<std::size_t> argument_count) const;
 
   /// @brief Executes a published module indefinitely, invoking on_finished at EOF after each root return.
   ///
@@ -87,12 +89,8 @@ class Vm {
   /// If it returns, the result is dropped and the current published version of entry starts in a new root frame.
   /// If it throws, its exception propagates unchanged; all exits clear frames and restore sp to the origin.
   /// The callable is borrowed for this invocation; callback dispatch does not allocate memory.
-  /// @throws std::logic_error For a recursive host entry, a non-bytecode/unpublished function or another runtime owner.
-  /// @throws std::out_of_range For an unknown function.
-  /// @throws lama::diagnostics::ProgramError For an entry arity mismatch with source information or a program error.
-  /// @throws std::invalid_argument If host arguments mismatch an entry without a source position.
-  /// @throws std::length_error If there is no room for the root frame or its arguments.
-  /// @throws std::runtime_error With execution context on an unexpected exception from an instruction handler.
+  /// @throws lama::diagnostics::Error For an invalid entry or signature, recursive entry, another runtime owner,
+  /// insufficient stack space or a handler failure.
   template <typename Callback>
   [[noreturn]] void RunModule(code::FunctionId entry, std::span<const Value> arguments, Callback&& on_finished);
 
@@ -125,9 +123,10 @@ class Vm {
 
   void CallBytecode(const code::BytecodeFunction& function, std::uint32_t argument_count);
   code::OpId TakeOpcode() noexcept;
-  std::string DescribeError(const char* message) const;
-  std::string DescribeFunctionError(const char* message) const;
-  std::optional<code::SourcePosition> CurrentSourcePosition() const;
+  void AddEntryFrame(diagnostics::Error& error, diagnostics::Stage stage, code::FunctionId function,
+                     std::optional<code::CodeIndex> entry) const;
+  void AddExecutionFrames(diagnostics::Error& error) const;
+  [[noreturn]] void ReportInternal(const char* reason) const;
 
   code::OperationRegistry operations_;
   code::FunctionTable functions_;
