@@ -11,6 +11,7 @@
 #include <boost/pfr/core.hpp>
 #include <boost/pfr/core_name.hpp>
 
+#include "diagnostics/error.hpp"
 #include "distribution_bytecode/impl/operand_reader.hpp"
 #include "distribution_bytecode/instruction.hpp"
 
@@ -24,9 +25,9 @@ namespace lama::distribution_bytecode {
 /// when looked up in @ref lama::bytecode_loader::StringTable, and code targets by the consumer.
 /// An EOF instruction consumes one byte; checking that it is final belongs to the caller.
 ///
-/// @throws std::runtime_error On an out-of-range start, unknown opcode, truncated operands,
+/// @throws lama::diagnostics::Error On an out-of-range start, unknown opcode, truncated operands,
 /// invalid operand encoding, negative count or unknown capture kind. The error includes
-/// the starting byte offset.
+/// the starting byte offset in its pending source position.
 DecodedInstruction DecodeInstruction(std::span<const std::byte> code, std::size_t byte_offset);
 
 /// @brief Reads one file instruction and returns the byte offset immediately after it.
@@ -67,15 +68,23 @@ consteval auto MakeDecoders(std::variant<Ops...>*) {
 
 template <typename Consumer>
 std::size_t DecodeInstruction(std::span<const std::byte> code, std::size_t byte_offset, Consumer&& consume) {
-  static constexpr auto kDecoders = detail::MakeDecoders<Consumer>(static_cast<Operation*>(nullptr));
-
-  detail::OperandReader reader(code, byte_offset);
-  const auto opcode = reader.ReadByte();
-  const auto decode = kDecoders[opcode];
-  if (!decode) reader.FailUnknownOpcode(opcode);
-
-  decode(reader, std::forward<Consumer>(consume));
-  return reader.Position();
+  bool reading = true;
+  auto deliver = [&](auto&& operation) {
+    reading = false;
+    std::forward<Consumer>(consume)(std::move(operation));
+  };
+  static constexpr auto kDecoders = detail::MakeDecoders<decltype(deliver)>(static_cast<Operation*>(nullptr));
+  try {
+    detail::OperandReader reader(code, byte_offset);
+    const auto opcode = reader.ReadByte();
+    const auto decode = kDecoders[opcode];
+    if (!decode) throw diagnostics::Error("unknown opcode 0x{:02x}", opcode);
+    decode(reader, std::move(deliver));
+    return reader.Position();
+  } catch (diagnostics::Error& error) {
+    if (reading) error.RecordSite(diagnostics::DistributionSite{{byte_offset}});
+    throw;
+  }
 }
 
 }  // namespace lama::distribution_bytecode

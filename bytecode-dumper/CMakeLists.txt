@@ -14,6 +14,7 @@ add_library(lama-bytecode-dumper STATIC
     src/instruction.cpp
     src/instruction_sequence.cpp
     src/module.cpp
+    src/site.hpp
     src/module_dump.cpp
     src/module_validation.cpp
     include/dumper/instruction.hpp

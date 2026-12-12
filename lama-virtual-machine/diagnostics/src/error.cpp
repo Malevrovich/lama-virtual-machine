@@ -9,6 +9,8 @@ struct FrameLocation {
   Location fallback;
 
   Location operator()(std::monostate) { return std::move(fallback); }
+  Location operator()(FileOffset field) const { return {.file = FileLocation{{}, field}}; }
+  Location operator()(DistributionSite site) const { return site.ToLocation(); }
   Location operator()(BodyOffset offset) const { return {.executable = offset}; }
   Location operator()(Location at) const { return at; }
 };
@@ -18,6 +20,17 @@ struct FrameLocation {
 void Location::AttachFile(const std::filesystem::path& path) {
   if (!file) file.emplace();
   if (file->path.empty()) file->path = path;
+}
+
+Location DistributionSite::ToLocation(std::string_view module) const {
+  Location at{.source = SourcePosition{std::string(module), offset}};
+  if (file_offset) at.file = FileLocation{{}, file_offset};
+  return at;
+}
+
+Error Error::At(FileOffset site) && {
+  pending_location_ = site;
+  return std::move(*this);
 }
 
 Error Error::At(BodyOffset site) && {

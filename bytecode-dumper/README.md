@@ -11,4 +11,6 @@ make bytecode-dumper
 ./build/clang18/bytecode-dumper/bytecode-dumper path/to/program.bc
 ```
 
-Дамп выводится в stdout; для сохранения добавьте `> program.dump.txt`.
+Дамп выводится в stdout. Для сохранения добавьте `> program.dump.txt`.
+Для подробной диагностики укажите `--debug` перед путём к файлу.
+[Общие правила вывода ВМ и дампера](../README.md).

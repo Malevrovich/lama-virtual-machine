@@ -1,16 +1,16 @@
 #include "bytecode_file_writer.hpp"
 
 #include <cstdio>
-#include <stdexcept>
 
 #include "binary_io.hpp"
 #include "binary_writer.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama {
 
 void SaveBytecodeFile(const std::filesystem::path& path, const BytecodeFile& file) {
   const bytecode_loader::BinaryFile output(std::fopen(path.c_str(), "wb"));
-  if (!output) throw std::runtime_error("cannot open bytecode file for writing");
+  if (!output) throw diagnostics::Error("cannot open bytecode file for writing");
   bytecode_loader::BinaryWriter writer(*output);
 
   const auto& header = file.header;

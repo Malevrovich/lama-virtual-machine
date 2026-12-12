@@ -10,6 +10,7 @@
 
 #include "bytecode_format/operands.hpp"
 #include "code/identifiers.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 class FunctionTable;
@@ -25,7 +26,10 @@ namespace lama::bytecode_translator::detail {
 class CallLinker {
  public:
   struct ReferenceSite {
-    std::uint32_t offset;
+    diagnostics::DistributionOffset offset;
+    diagnostics::BodyOffset emitted;
+    code::FunctionId owner;
+    diagnostics::DistributionOffset entry;
     std::optional<std::uint32_t> line;
     std::string_view mnemonic;
   };
@@ -37,6 +41,8 @@ class CallLinker {
   code::FunctionId ResolveFunction(std::size_t module, const distribution_bytecode::FunctionRef& target,
                                    ReferenceSite site);
 
+  diagnostics::FunctionInfo Describe(std::size_t module, code::FunctionId owner,
+                                     diagnostics::DistributionOffset entry) const;
   void VerifyTargets(std::size_t module) const;
 
  private:
@@ -46,6 +52,7 @@ class CallLinker {
   struct Target {
     code::FunctionId id;
     std::optional<std::string_view> export_name;
+    std::optional<diagnostics::FileOffset> export_record;
     std::optional<ReferenceSite> first_reference;
   };
 
@@ -54,6 +61,7 @@ class CallLinker {
     Names visible_names;
   };
 
+  diagnostics::Location ReferenceLocation(std::size_t module, const ReferenceSite& site) const;
   Exports BuildExports(std::vector<code::FunctionUpdate>& updates);
   Names RegisterExports(std::size_t module);
   Names RegisterStd(std::vector<code::FunctionUpdate>& updates);

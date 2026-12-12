@@ -16,16 +16,12 @@ class OperandReader {
 
   std::size_t Position() const noexcept;
 
-  [[noreturn]] void FailUnknownOpcode(std::uint8_t opcode) const;
-
   std::uint8_t ReadByte();
 
   template <typename T>
   T Read(std::string_view field);
 
  private:
-  [[noreturn]] void Fail(std::string_view reason) const;
-
   std::span<const std::byte> TakeBytes(std::size_t count);
 
   std::int32_t ReadInt();
@@ -44,7 +40,6 @@ class OperandReader {
 
   std::span<const std::byte> code_;
   std::size_t position_;
-  std::size_t start_;
 };
 
 template <typename T>

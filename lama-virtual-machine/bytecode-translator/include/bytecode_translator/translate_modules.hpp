@@ -41,8 +41,8 @@ struct TranslatedModules {
 /// @ref lama::stdlib::StdFunctions, each registered once for the supplied set of modules.
 /// Each module with globals must have its own allocated range.
 /// On failure, reserved IDs are retained.
-/// @throws std::runtime_error For invalid code or unresolved targets, with the module, file code offset and source line
-/// when known.
+/// @throws lama::diagnostics::Error For invalid code or unresolved targets, with the module, file code offset and
+/// source line when known.
 TranslatedModules TranslateModules(code::ProgramContext context, std::span<const ModuleTranslationInput> modules);
 
 }  // namespace bytecode_translator

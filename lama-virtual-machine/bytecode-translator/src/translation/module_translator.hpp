@@ -13,6 +13,7 @@
 #include "bytecode_format/operands.hpp"
 #include "code/functions/function_builder.hpp"
 #include "code/operations/core_operations.hpp"
+#include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction.hpp"
 
 namespace lama::code {
@@ -71,8 +72,6 @@ class ModuleTranslator {
   void Translate(const file::Line& operation, std::uint32_t offset);
   void Translate(const file::Eof&, std::uint32_t offset);
 
-  void TranslateInstructions(std::span<const std::byte> code);
-
   template <distribution_bytecode::InstructionOperation Op>
   void Translate(const Op& operation, std::uint32_t offset);
 
@@ -90,10 +89,12 @@ class ModuleTranslator {
   std::uint32_t ConvertOperand(distribution_bytecode::ArgumentSlot slot, std::uint32_t offset,
                                std::string_view mnemonic) const;
 
-  code::FunctionBuilder& RequireBody(std::uint32_t offset, std::string_view mnemonic);
-  code::SourcePosition SourceAt(std::uint32_t offset) const {
-    return {std::string(name_), diagnostics::DistributionOffset{offset}, line_};
-  }
+  code::FunctionBuilder& RequireBody(std::string_view mnemonic);
+  code::SourcePosition SourceAt(std::size_t offset) const;
+
+  std::optional<diagnostics::FunctionInfo> CurrentFunction() const;
+  void AddDecodingFrame(diagnostics::Error& error, std::size_t offset, std::size_t code_size) const;
+  void AddTranslationFrame(diagnostics::Error& error, std::size_t offset) const;
 
   const code::OperationRegistry& operations_;
   CallLinker& linker_;
@@ -114,7 +115,7 @@ class ModuleTranslator {
 
 template <typename Target, distribution_bytecode::InstructionOperation Op>
 void ModuleTranslator::EmitFields(const Op& operation, std::uint32_t offset) {
-  auto& body = RequireBody(offset, Op::mnemonic);
+  auto& body = RequireBody(Op::mnemonic);
   std::apply(
       [&](const auto&... fields) {
         body.EmitAt(SourceAt(offset), Target{}, ConvertOperand(fields, offset, Op::mnemonic)...);

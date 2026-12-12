@@ -1,12 +1,12 @@
 #include "dumper/module.hpp"
 
-#include <format>
-#include <stdexcept>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
 
+#include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
+#include "site.hpp"
 
 namespace lama::dumper {
 namespace {
@@ -19,26 +19,34 @@ class SequenceDecoder {
 
   InstructionSequence Decode() {
     std::size_t offset = 0;
-    while (offset < code_.size()) {
-      auto decoded = distribution_bytecode::DecodeInstruction(code_, offset);
-      auto instruction = std::visit([&](auto&& operation) { return Convert(std::move(operation)); }, decoded.operation);
-      indices_.emplace(offset, InstructionIndex{entries_.size()});
-      entries_.push_back({offset, std::move(instruction)});
-      offset = decoded.next_offset;
-      if (entries_.back().instruction.Is<op::Eof>()) {
-        if (offset != code_.size()) Fail(entries_.back().byte_offset, "bytes after EOF");
-        ResolveTargets();
-        return InstructionSequence(std::move(entries_));
+    try {
+      while (offset < code_.size()) {
+        auto decoded = distribution_bytecode::DecodeInstruction(code_, offset);
+        auto instruction =
+            std::visit([&](auto&& operation) { return Convert(std::move(operation)); }, decoded.operation);
+        indices_.emplace(offset, InstructionIndex{entries_.size()});
+        entries_.push_back({offset, std::move(instruction)});
+        if (entries_.back().instruction.Is<op::Eof>()) {
+          if (decoded.next_offset != code_.size()) throw diagnostics::Error("bytes after EOF");
+          ResolveTargets();
+          return InstructionSequence(std::move(entries_));
+        }
+        offset = decoded.next_offset;
       }
+      throw diagnostics::Error("missing EOF instruction");
+    } catch (diagnostics::Error& error) {
+      error.Refine<diagnostics::DistributionSite>([&](auto site) {
+        const auto instruction = site.value_or(diagnostics::DistributionSite{{offset}});
+        auto at = InstructionSite(entries_, instruction.offset.value);
+        if (instruction.file_offset) at.file = diagnostics::FileLocation{{}, instruction.file_offset};
+        if (instruction.offset.value == code_.size()) at.source->line.reset();
+        return at;
+      });
+      throw;
     }
-    throw std::runtime_error("missing EOF instruction");
   }
 
  private:
-  [[noreturn]] static void Fail(std::size_t offset, std::string_view reason) {
-    throw std::runtime_error(std::format("code at 0x{:08x}: {}", offset, reason));
-  }
-
   struct Target {
     std::size_t source_index;
     std::uint32_t byte_offset;
@@ -80,7 +88,8 @@ class SequenceDecoder {
       auto& source = entries_[target.source_index];
       const auto it = indices_.find(target.byte_offset);
       if (it == indices_.end()) {
-        Fail(source.byte_offset, std::format("target 0x{:08x} is not an instruction boundary", target.byte_offset));
+        throw diagnostics::Error("target 0x{:08x} is not an instruction boundary", target.byte_offset)
+            .At(InstructionSite(entries_, source.byte_offset));
       }
       source.instruction.Visit([&](auto& operation) noexcept {
         if constexpr (requires { operation.target = it->second; }) {
@@ -98,15 +107,17 @@ class SequenceDecoder {
 
 void ResolveExports(Module& module, const BytecodeModule& raw) {
   for (const auto& symbol : raw.public_symbols) {
-    Module::PublicSymbol entry{symbol.name, {}};
+    Module::PublicSymbol entry{symbol.name, {}, symbol.record};
     if (const auto* slot = std::get_if<GlobalSlot>(&symbol.target)) {
       entry.target = *slot;
     } else {
       const auto offset = std::get<distribution_bytecode::CodeOffset>(symbol.target).byte_offset;
       const auto it = module.code.FindByOffset(offset);
       if (it == module.code.end()) {
-        throw std::runtime_error(
-            std::format("public function {} at {} does not point to an instruction boundary", entry.name, offset));
+        throw diagnostics::Error("public function {} at {} does not point to an instruction boundary", entry.name,
+                                 offset)
+            .At({.file = diagnostics::FileLocation{{}, symbol.record},
+                 .source = diagnostics::SourcePosition{"", diagnostics::DistributionOffset{offset}}});
       }
       entry.target = InstructionIndex{static_cast<std::size_t>(it - module.code.begin())};
     }
@@ -128,9 +139,35 @@ Module DecodeModule(const BytecodeModule& raw) {
 }
 
 Module LoadModule(const std::filesystem::path& path) {
-  auto module = DecodeModule(LoadBytecodeModule(path));
-  ValidateModule(module);
-  return module;
+  const auto raw = LoadBytecodeModule(path);
+  auto stage = diagnostics::Stage::kDecoding;
+  try {
+    auto module = DecodeModule(raw);
+    stage = diagnostics::Stage::kVerification;
+    ValidateModule(module);
+    return module;
+  } catch (diagnostics::Error& error) {
+    error.AddFrame<diagnostics::Location>(stage, [&](auto saved) {
+      auto at = std::move(saved).value_or(diagnostics::Location{});
+      at.AttachFile(path);
+      const auto name = path.stem().string();
+      if (at.source) at.source->module = name;
+      if (at.function && at.function->entry) {
+        auto& function = *at.function;
+        function.module = name;
+        if (function.entry->value == 0) function.name = name + ".__entry_point";
+        for (const auto& symbol : raw.public_symbols) {
+          const auto* target = std::get_if<distribution_bytecode::CodeOffset>(&symbol.target);
+          if (target && target->byte_offset == function.entry->value) {
+            function.name = name + "." + symbol.name;
+            break;
+          }
+        }
+      }
+      return at;
+    });
+    throw;
+  }
 }
 
 }  // namespace lama::dumper

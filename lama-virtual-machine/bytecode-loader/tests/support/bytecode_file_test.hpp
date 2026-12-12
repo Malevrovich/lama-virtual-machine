@@ -7,7 +7,6 @@
 #include <limits>
 #include <optional>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -18,6 +17,7 @@
 #include "bytecode_file_writer.hpp"
 #include "bytecode_format/opcode.hpp"
 #include "bytecode_loader/bytecode_module.hpp"
+#include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
 
 namespace lama::bytecode_loader::test {
@@ -88,12 +88,12 @@ inline std::size_t BytecodeFileTest::Offset(distribution_bytecode::Opcode opcode
     if (module.code.at(offset) == static_cast<std::byte>(opcode)) return offset;
     offset = instruction.next_offset;
   }
-  throw std::logic_error("expected opcode is missing from the seed module");
+  throw diagnostics::Error("expected opcode is missing from the seed module");
 }
 
 inline BytecodeFile::PublicSymbol& BytecodeFileTest::Export(SymbolFlag flag) {
   const auto it = std::ranges::find(file.public_symbols, flag, &BytecodeFile::PublicSymbol::flag);
-  if (it == file.public_symbols.end()) throw std::logic_error("missing export in the seed module");
+  if (it == file.public_symbols.end()) throw diagnostics::Error("missing export in the seed module");
   return *it;
 }
 
@@ -104,12 +104,12 @@ inline std::size_t BytecodeFileTest::ClosureOffset(bool has_captures) const {
     if (closure && !closure->captures.empty() == has_captures) return offset;
     offset = instruction.next_offset;
   }
-  throw std::logic_error("expected closure is missing from the seed module");
+  throw diagnostics::Error("expected closure is missing from the seed module");
 }
 
 inline void BytecodeFileTest::WriteInt32(std::size_t offset, std::int32_t value) {
   if (offset > file.code.size() || sizeof(value) > file.code.size() - offset) {
-    throw std::out_of_range("int32 patch outside code section");
+    throw diagnostics::Error("int32 patch outside code section");
   }
 
   binary_io::WriteLittleEndian(std::span(file.code).subspan(offset), value);
@@ -121,7 +121,7 @@ inline void BytecodeFileTest::ExpectRejected(std::string_view reason, std::optio
   try {
     ReadModule(path);
     FAIL() << "Loaded malformed module; expected: " << reason;
-  } catch (const std::runtime_error& error) {
+  } catch (const diagnostics::Error& error) {
     EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
   }
 }
@@ -133,7 +133,7 @@ inline void BytecodeFileTest::ExpectDecodeRejected(std::size_t offset, std::stri
   try {
     distribution_bytecode::DecodeInstruction(loaded.code, offset);
     FAIL() << "Decoded malformed instruction; expected: " << reason;
-  } catch (const std::runtime_error& error) {
+  } catch (const diagnostics::Error& error) {
     EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
   }
 }

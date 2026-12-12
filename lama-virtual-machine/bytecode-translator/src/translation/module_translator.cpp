@@ -1,13 +1,13 @@
 #include "module_translator.hpp"
 
-#include <format>
+#include <optional>
 #include <utility>
-#include <variant>
 
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/translate_modules.hpp"
-#include "diagnostics.hpp"
+#include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
+#include "linking/call_linker.hpp"
 
 namespace lama::bytecode_translator::detail {
 
@@ -22,30 +22,55 @@ ModuleTranslator::ModuleTranslator(const code::OperationRegistry& operations, Ca
       globals_count_(input.module.globals_count),
       result_(result) {}
 
+code::SourcePosition ModuleTranslator::SourceAt(std::size_t offset) const {
+  return {std::string(name_), diagnostics::DistributionOffset{offset}, line_};
+}
+
 void ModuleTranslator::Translate(std::span<const std::byte> code) {
-  try {
-    TranslateInstructions(code);
-  } catch (const diagnostics::ProgramError& error) {
-    if (const auto* code = std::get_if<diagnostics::CodeLocation>(&error.Where())) {
-      FailInModule(name_, line_, code->byte_offset, error.Reason());
+  std::size_t offset = 0;
+  const auto translate = [&](const auto& operation) {
+    try {
+      Translate(operation, static_cast<std::uint32_t>(offset));
+    } catch (diagnostics::Error& error) {
+      AddTranslationFrame(error, offset);
+      throw;
     }
+  };
+
+  try {
+    while (offset < code.size()) {
+      if (!std::in_range<std::uint32_t>(offset))
+        throw diagnostics::Error("instruction offset exceeds the u32 source-position range");
+      const auto next = distribution_bytecode::DecodeInstruction(code, offset, translate);
+      if (reached_eof_) {
+        if (next != code.size()) throw diagnostics::Error("bytes after EOF");
+        return;
+      }
+      offset = next;
+    }
+    throw diagnostics::Error("missing EOF instruction");
+  } catch (diagnostics::Error& error) {
+    AddDecodingFrame(error, offset, code.size());
     throw;
   }
 }
 
-void ModuleTranslator::TranslateInstructions(std::span<const std::byte> code) {
-  for (std::size_t offset = 0; offset < code.size();) {
-    if (!std::in_range<std::uint32_t>(offset))
-      FailAtCodeOffset(offset, "instruction offset exceeds the u32 source-position range");
-    const auto next = distribution_bytecode::DecodeInstruction(
-        code, offset, [&](const auto& operation) { Translate(operation, static_cast<std::uint32_t>(offset)); });
-    if (reached_eof_) {
-      if (next != code.size()) FailAtCodeOffset(offset, "bytes after EOF");
-      return;
-    }
-    offset = next;
-  }
-  FailAtCodeOffset(code.size(), "missing EOF instruction");
+std::optional<diagnostics::FunctionInfo> ModuleTranslator::CurrentFunction() const {
+  if (!body_) return std::nullopt;
+  return linker_.Describe(module_index_, body_->Owner(), diagnostics::DistributionOffset{begin_offset_});
+}
+
+void ModuleTranslator::AddDecodingFrame(diagnostics::Error& error, std::size_t offset, std::size_t code_size) const {
+  error.AddFrame<diagnostics::DistributionSite>(diagnostics::Stage::kDecoding, [&](auto site) {
+    auto at = site.value_or(diagnostics::DistributionSite{{offset}}).ToLocation(name_);
+    if (offset != code_size) at.source->line = line_;
+    at.function = CurrentFunction();
+    return at;
+  });
+}
+
+void ModuleTranslator::AddTranslationFrame(diagnostics::Error& error, std::size_t offset) const {
+  error.AddFrame(diagnostics::Stage::kTranslation, {.source = SourceAt(offset), .function = CurrentFunction()});
 }
 
 void ModuleTranslator::Translate(const file::Line& operation, std::uint32_t) {
@@ -53,8 +78,8 @@ void ModuleTranslator::Translate(const file::Line& operation, std::uint32_t) {
   if (body_ && !first_body_line_) first_body_line_ = operation.number;
 }
 
-void ModuleTranslator::Translate(const file::Eof&, std::uint32_t offset) {
-  if (body_) FailAtCodeOffset(offset, "EOF inside a function");
+void ModuleTranslator::Translate(const file::Eof&, std::uint32_t) {
+  if (body_) throw diagnostics::Error("EOF inside a function");
   reached_eof_ = true;
 }
 
@@ -63,12 +88,12 @@ void ModuleTranslator::Translate(const Op& operation, std::uint32_t offset) {
   if constexpr (requires { DirectTarget(operation); }) {
     EmitFields<decltype(DirectTarget(operation))>(operation, offset);
   } else {
-    FailAtCodeOffset(offset, std::format("unsupported instruction {}", Op::mnemonic));
+    throw diagnostics::Error("unsupported instruction {}", Op::mnemonic);
   }
 }
 
-code::FunctionBuilder& ModuleTranslator::RequireBody(std::uint32_t offset, std::string_view mnemonic) {
-  if (!body_) FailAtCodeOffset(offset, std::format("{} outside a function", mnemonic));
+code::FunctionBuilder& ModuleTranslator::RequireBody(std::string_view mnemonic) {
+  if (!body_) throw diagnostics::Error("{} outside a function", mnemonic);
   return *body_;
 }
 

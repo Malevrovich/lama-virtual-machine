@@ -8,7 +8,6 @@
 #include "bytecode_translator/translate_modules.hpp"
 #include "code_bytes.hpp"
 #include "diagnostics/error.hpp"
-#include "diagnostics/program_error.hpp"
 #include "execution/vm/vm.hpp"
 #include "stdlib/std_functions.hpp"
 #include "verification/function_publication.hpp"
@@ -53,7 +52,7 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
   AddCall(main_code, -8, 1);  // External write at string offset 7.
   main_code.Op(Opcode::kEnd);
   main_code.Op(Opcode::kEof);
-  BytecodeModule main{.imports = {"Std", "Library"}, .code = {main_code.View().begin(), main_code.View().end()}};
+  BytecodeModule main{.imports = {{"Std"}, {"Library"}}, .code = {main_code.View().begin(), main_code.View().end()}};
   main.strings.Append("answer");
   main.strings.Append("write");
 
@@ -64,7 +63,7 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
   library_code.Op(Opcode::kEnd);
   AddConstantFunction(library_code, 73);
   library_code.Op(Opcode::kEof);
-  const BytecodeModule library{.imports = {"Std"},
+  const BytecodeModule library{.imports = {{"Std"}},
                                .public_symbols = {{"answer", CodeOffset{0}}},
                                .code = {library_code.View().begin(), library_code.View().end()}};
   const std::array inputs{ModuleTranslationInput{"Main", main}, ModuleTranslationInput{"Library", library}};
@@ -119,13 +118,16 @@ TEST(BytecodeTranslatorSmoke, RejectsArgumentIndexThatWouldAddressALocalSlot) {
   try {
     TranslateModules(vm.GetContext(), inputs);
     FAIL() << "LD_ARG 1 must be rejected before it becomes an access to local slot 0";
-  } catch (const diagnostics::ProgramError& error) {
-    EXPECT_EQ(error.Reason(), "LD_ARG argument index 1 is out of range (count 1)");
-    const auto* location = std::get_if<diagnostics::ModuleLocation>(&error.Where());
-    ASSERT_NE(location, nullptr);
-    EXPECT_EQ(location->module, "BadArgument");
-    EXPECT_EQ(location->line, 7u);
-    EXPECT_EQ(location->byte_offset, offset);
+  } catch (const diagnostics::Error& error) {
+    EXPECT_STREQ(error.what(), "LD_ARG argument index 1 is out of range (count 1)");
+    ASSERT_EQ(error.Frames().size(), 2);
+    EXPECT_EQ(error.Frames()[0].stage, diagnostics::Stage::kTranslation);
+    EXPECT_EQ(error.Frames()[1].stage, diagnostics::Stage::kDecoding);
+    for (const auto& frame : error.Frames()) {
+      EXPECT_EQ(frame.location.source,
+                (code::SourcePosition{"BadArgument", diagnostics::DistributionOffset{offset}, 7}));
+      EXPECT_FALSE(frame.location.executable);
+    }
   }
 }
 

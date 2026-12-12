@@ -2,14 +2,14 @@
 
 #include "bytecode_translator/translate_modules.hpp"
 #include "code/operations/core/control_flow.hpp"
-#include "diagnostics.hpp"
+#include "diagnostics/error.hpp"
 #include "linking/call_linker.hpp"
 #include "translation/module_translator.hpp"
 
 namespace lama::bytecode_translator::detail {
 
 void ModuleTranslator::Translate(const file::Begin& operation, std::uint32_t offset) {
-  if (body_) FailAtCodeOffset(offset, "BEGIN inside a function");
+  if (body_) throw diagnostics::Error("BEGIN inside a function");
 
   body_.emplace(operations_, linker_.DefineFunction(module_index_, offset, operation.argument_count));
   begin_offset_ = offset;
@@ -32,7 +32,13 @@ void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offse
 
 code::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target,
                                                   std::uint32_t offset, std::string_view mnemonic) {
-  return linker_.ResolveFunction(module_index_, target, {.offset = offset, .line = line_, .mnemonic = mnemonic});
+  return linker_.ResolveFunction(module_index_, target,
+                                 {.offset = {offset},
+                                  .emitted = {body_->Bytes().size()},
+                                  .owner = body_->Owner(),
+                                  .entry = {begin_offset_},
+                                  .line = line_,
+                                  .mnemonic = mnemonic});
 }
 
 }  // namespace lama::bytecode_translator::detail

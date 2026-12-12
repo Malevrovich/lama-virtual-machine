@@ -1,4 +1,5 @@
 #include "bytecode_file_test.hpp"
+#include "diagnostics/error.hpp"
 #include "dumper/module.hpp"
 
 namespace lama::dumper {
@@ -23,7 +24,7 @@ class MalformedListing : public bytecode_loader::test::BytecodeFileTest {
       const auto* closure = entry.instruction.TryAs<op::Closure>();
       if (closure && !closure->captures.empty() == has_captures) return entry;
     }
-    throw std::logic_error("expected closure is missing from ModuleLoading.bc");
+    throw diagnostics::Error("expected closure is missing from ModuleLoading.bc");
   }
 };
 

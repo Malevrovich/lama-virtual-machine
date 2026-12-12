@@ -1,5 +1,7 @@
 import os
+import struct
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -29,7 +31,36 @@ class DumperTest(unittest.TestCase):
         result = dump(Path("/dev/null"))
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
-        self.assertIn("/dev/null: truncated bytecode header", result.stderr)
+        self.assertEqual("At /dev/null file offset 0x00000000\nBytecode error: truncated bytecode header\n", result.stderr)
+
+    def test_delayed_target_reports_jump_before_later_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "Bad.bc"
+            header = struct.pack("<4s5i", b"LaMa", 1, 0, 0, 0, 0)
+            code = (struct.pack("<Bii", 0x52, 0, 0) + struct.pack("<Bi", 0x5b, 3)
+                    + struct.pack("<Bi", 0x15, 1) + struct.pack("<Bi", 0x5b, 9) + bytes([0x16, 0xff]))
+            path.write_bytes(header + code)
+            path.with_suffix(".lama").write_text("one\ntwo\nthree\n")
+            reason = "Bytecode error: target 0x00000001 is not an instruction boundary\n"
+            result = dump(path)
+            self.assertEqual((result.returncode, result.stdout), (1, ""))
+            self.assertEqual(result.stderr, "At Bad.lama:3, in Bad.__entry_point\n" + reason)
+            debug = subprocess.run([os.environ["DUMPER"], "--debug", path], capture_output=True, text=True)
+            self.assertEqual((debug.returncode, debug.stdout), (1, ""))
+            self.assertEqual(debug.stderr, f"At {path.with_suffix('.lama')}:3, in Bad.__entry_point\n"
+                                          "At distribution-bytecode offset 0x0000000e\n" + reason)
+
+    def test_missing_eof_preserves_function_without_reusing_last_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "Eof.bc"
+            header = struct.pack("<4s5i", b"LaMa", 1, 0, 0, 0, 0)
+            # BEGIN, LINE 3, CONST -1 (the final 0xff belongs to the operand).
+            path.write_bytes(header + struct.pack("<BiiBiBi", 0x52, 0, 0, 0x5b, 3, 0x10, -1))
+            path.with_suffix(".lama").write_text("one\ntwo\nthree\n")
+            result = dump(path)
+            self.assertEqual((result.returncode, result.stdout), (1, ""))
+            self.assertEqual(result.stderr, "At Eof.bc 0x00000013, in Eof.__entry_point\n"
+                                            "Bytecode error: missing EOF instruction\n")
 
     def test_decodes_arithmetic_in_expression_order(self):
         listing = self.listing(VALID / "examples/02-arithmetic/Arithmetic.bc")

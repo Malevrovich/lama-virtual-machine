@@ -60,7 +60,7 @@ struct SourcePosition {
 };
 
 struct FunctionInfo {
-  std::uint32_t id;
+  std::optional<std::uint32_t> id;
   std::string name;
   std::string module;
   std::optional<DistributionOffset> entry;
@@ -78,8 +78,16 @@ struct Location {
   bool Empty() const noexcept { return !file && !source && !executable && !function; }
 };
 
+/// @brief One instruction in the distribution bytecode, optionally located in its input file.
+struct DistributionSite {
+  DistributionOffset offset;
+  std::optional<FileOffset> file_offset;
+
+  Location ToLocation(std::string_view module = {}) const;
+};
+
 /// @brief A raw position still needs its owning context. A saved Location already identifies its site.
-using PendingLocation = std::variant<std::monostate, BodyOffset, Location>;
+using PendingLocation = std::variant<std::monostate, FileOffset, DistributionSite, BodyOffset, Location>;
 
 struct DiagnosticFrame {
   Stage stage;
@@ -93,6 +101,7 @@ class Error final : public std::runtime_error {
   explicit Error(std::format_string<Args...> format, Args&&... args);
 
   /// @brief Selects a saved position for a deferred check.
+  Error At(FileOffset site) &&;
   Error At(BodyOffset site) &&;
   Error At(Location location) &&;
 

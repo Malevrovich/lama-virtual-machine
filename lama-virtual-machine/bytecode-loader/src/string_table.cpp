@@ -4,8 +4,9 @@
 #include <cstddef>
 #include <iterator>
 #include <limits>
-#include <stdexcept>
 #include <utility>
+
+#include "diagnostics/error.hpp"
 
 namespace lama::bytecode_loader {
 
@@ -19,7 +20,7 @@ void StringTable::Append(std::string value) {
   constexpr std::size_t kMaxTableSize = std::numeric_limits<std::int32_t>::max();
   // The remaining space must also fit the terminating NUL.
   if (value.size() >= kMaxTableSize - offset) {
-    throw std::length_error("string table exceeds the .bc format limit");
+    throw diagnostics::Error("string table exceeds the .bc format limit");
   }
   entries_.push_back({static_cast<std::uint32_t>(offset), std::move(value)});
 }

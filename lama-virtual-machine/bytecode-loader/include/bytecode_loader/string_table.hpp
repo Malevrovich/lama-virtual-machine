@@ -17,7 +17,7 @@ class StringTable {
   };
 
   /// @pre `value` contains no NUL bytes, including a trailing terminator. An empty string is valid.
-  /// @throws std::length_error If the table would exceed INT32_MAX bytes including terminators.
+  /// @throws lama::diagnostics::Error If the table would exceed INT32_MAX bytes including terminators.
   void Append(std::string value);
 
   /// @brief Looks up a NUL-terminated suffix in the string table.

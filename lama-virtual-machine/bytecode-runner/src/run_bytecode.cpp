@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <optional>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,7 +10,7 @@
 #include "bytecode_translator/translate_modules.hpp"
 #include "code/program_context.hpp"
 #include "code/values/value.hpp"
-#include "diagnostics/program_error.hpp"
+#include "diagnostics/error.hpp"
 #include "execution/values/global_variables.hpp"
 #include "execution/vm/vm.hpp"
 #include "load_modules.hpp"
@@ -46,8 +45,9 @@ std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<cons
     try {
       const auto base = globals.Allocate(module.bytecode.globals_count);
       modules.push_back({module.name, module.bytecode, base});
-    } catch (const std::length_error& error) {
-      throw diagnostics::ProgramError(error.what(), diagnostics::ModuleLocation{.module = module.name});
+    } catch (diagnostics::Error& error) {
+      error.AddFrame(diagnostics::Stage::kLoading, {.source = diagnostics::SourcePosition{module.name}});
+      throw;
     }
   }
   const auto context = vm.GetContext();
@@ -65,8 +65,9 @@ std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const Loade
   for (std::size_t i = 0; i < modules.size(); ++i) {
     auto& entry = entries[i];
     if (!entry.id) {
-      throw diagnostics::ProgramError("no function starts at code offset 0",
-                                      diagnostics::ModuleLocation{.module = std::string(modules[i].name)});
+      diagnostics::Error error("no function starts at code offset 0");
+      error.AddFrame(diagnostics::Stage::kVerification, {.source = diagnostics::SourcePosition{modules[i].name}});
+      throw error;
     }
 
     // Imported units can have a zero-argument initializer. lamac -b emits the main-entry ABI.

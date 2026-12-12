@@ -22,12 +22,17 @@ class BinaryReader {
  public:
   explicit BinaryReader(std::FILE& input);
 
+  std::uint64_t Position() const noexcept { return position_; }
+  std::uint64_t FieldStart() const noexcept { return field_start_; }
+
   void ReadBytes(std::span<std::byte> bytes, std::string_view field);
   std::uint8_t ReadUint8(std::string_view field);
   std::int32_t ReadInt32LE(std::string_view field);
 
  private:
   std::FILE& input_;
+  std::uint64_t position_{};
+  std::uint64_t field_start_{};
 };
 
 }  // namespace lama::bytecode_loader

@@ -169,8 +169,10 @@ TEST_F(InvalidBytecodeTest, TruncatedConst) {
   file.code.resize(constant + 1);
   file.code.push_back(static_cast<std::byte>(Opcode::kEof));
 
-  ExpectVmRejection("TruncatedConst.bc",
-                    std::format("module 'TruncatedConst:1': code at 0x{:08x}: truncated operand", constant));
+  ExpectVmRejection(
+      "TruncatedConst.bc",
+      std::format("At TruncatedConst.bc 0x{:08x}, in TruncatedConst.__entry_point\nBytecode error: truncated operand",
+                  constant));
 }
 
 TEST_F(InvalidBytecodeTest, InstructionBetweenFunctions) {
@@ -182,8 +184,9 @@ TEST_F(InvalidBytecodeTest, InstructionBetweenFunctions) {
   tail.Op(Opcode::kEnd);
   file.code.insert(file.code.begin() + stray_offset, tail.View().begin(), tail.View().end());
 
-  ExpectVmRejection("BetweenFunctions.bc",
-                    std::format("module 'BetweenFunctions': code at 0x{:08x}: CONST outside a function", stray_offset));
+  ExpectVmRejection(
+      "BetweenFunctions.bc",
+      std::format("At BetweenFunctions.bc 0x{:08x}\nTranslation error: CONST outside a function", stray_offset));
 }
 
 TEST_F(InvalidBytecodeTest, MalformedBeginDoesNotInheritPreviousLine) {
@@ -193,15 +196,24 @@ TEST_F(InvalidBytecodeTest, MalformedBeginDoesNotInheritPreviousLine) {
   file.code.insert(file.code.begin() + begin, body.View().begin(), body.View().end());
 
   ExpectVmRejection("MalformedBegin.bc",
-                    std::format("module 'MalformedBegin': code at 0x{:08x}: negative local_count: -1", begin));
+                    std::format("At MalformedBegin.bc 0x{:08x}\nBytecode error: negative local_count: -1", begin));
 }
 
-TEST_F(InvalidBytecodeTest, EofInsideFunction) {
+TEST_F(InvalidBytecodeTest, DistinguishesTrailingBytesFromEofInsideFunction) {
+  const auto eof = Offset(Opcode::kEof);
+  file.code.push_back(static_cast<std::byte>(Opcode::kEof));
+
+  ExpectVmRejection("TrailingBytes.bc",
+                    std::format("At TrailingBytes.bc 0x{:08x}\nBytecode error: bytes after EOF", eof));
+
+  file.code.pop_back();
   const auto end = Offset(Opcode::kEnd);
   file.code.erase(file.code.begin() + end);
 
-  ExpectVmRejection("MissingEnd.bc",
-                    std::format("module 'MissingEnd:1': code at 0x{:08x}: EOF inside a function", end));
+  ExpectVmRejection(
+      "MissingEnd.bc",
+      std::format("At MissingEnd.bc 0x{:08x}, in MissingEnd.__entry_point\nTranslation error: EOF inside a function",
+                  end));
 }
 
 TEST_F(InvalidBytecodeTest, LocalCallIntoBeginOperand) {
@@ -210,29 +222,44 @@ TEST_F(InvalidBytecodeTest, LocalCallIntoBeginOperand) {
   WriteInt32(call + 1, callee + 1);  // Point at the callee's first operand.
   CodeBytes body;
   body.Op(Opcode::kBegin, {1, 0});
+  body.Op(Opcode::kLine, {11});
   body.Op(Opcode::kConst, {0});
   body.Op(Opcode::kEnd);
   file.code.insert(file.code.begin() + callee, body.View().begin(), body.View().end());
 
-  ExpectVmRejection("BadLocalCall.bc", std::format("module 'BadLocalCall:1': code at 0x{:08x}: "
-                                                   "local CALL target 0x{:08x} is not a function entry",
-                                                   call, callee + 1));
+  const auto path = SaveFile("BadLocalCall.bc");
+  std::ofstream(path.parent_path() / "BadLocalCall.lama") << "write(42)\n";
+  ExpectVmExit(path, 1,
+               std::format("At .*/BadLocalCall.lama:1, in BadLocalCall.__entry_point\n"
+                           "At distribution-bytecode offset 0x{:08x}\nAt executable bytecode offset 0x0000000e\n"
+                           "Linking error: local CALL target 0x{:08x} is not a function entry\n",
+                           call, callee + 1),
+               {}, true);
 }
 
 TEST_F(InvalidBytecodeTest, ExportOfConst) {
   const auto constant = static_cast<std::int32_t>(Offset(Opcode::kConst));
   ExportFunction(file, "answer", constant);
 
-  ExpectVmRejection("BadExport.bc", std::format("module 'BadExport': code at 0x{:08x}: "
+  ExpectVmRejection("BadExport.bc", std::format("At BadExport.bc 0x{:08x}\nAt file offset 0x0000002d\nLinking error: "
                                                 "exported function 'answer' is not at a function entry",
                                                 constant));
 }
 
 TEST_F(InvalidBytecodeTest, TransitiveImportDoesNotExposeItsExports) {
   const auto call_offset = SetUpImportChain("helper");
-  ExpectVmRejection(
-      "HiddenImport.bc",
-      std::format("module 'HiddenImport:24': code at 0x{:08x}: unknown external function 'helper'", call_offset));
+  const auto hidden = SaveFile("HiddenImport.bc");
+  ExpectVmExit(hidden, 1,
+               std::format("At HiddenImport.bc 0x{:08x}, in HiddenImport.__entry_point\n"
+                           "Linking error: unknown external function 'helper'\n",
+                           call_offset));
+  ExpectVmExit(hidden, 1,
+               std::format("At .*/HiddenImport.bc 0x{0:08x}, in HiddenImport.__entry_point\n"
+                           "Linking error: unknown external function 'helper'\n\n"
+                           "While translating HiddenImport.__entry_point at .*/HiddenImport.bc 0x{0:08x}\n"
+                           "While decoding HiddenImport.__entry_point at .*/HiddenImport.bc 0x{0:08x}\n",
+                           call_offset),
+               {}, true);
 }
 
 TEST_F(InvalidBytecodeTest, WrongArityIsReportedBeforeExecution) {
@@ -325,14 +352,16 @@ TEST_F(InvalidBytecodeTest, ExportedCallArityIncludesNameAndTargetSource) {
 TEST_F(InvalidBytecodeTest, MissingImportNamesImporterAndFile) {
   file.imports.at(0).name_offset = AppendString(file, "Lib");
 
-  ExpectVmRejection("MissingImport.bc", R"(module 'MissingImport': cannot load import 'Lib' from '[^']*/Lib\.bc': )"
-                                        "cannot open bytecode file for reading");
+  ExpectVmRejection("MissingImport.bc",
+                    "At .*/Lib.bc, imported by MissingImport\nLoading error: cannot open bytecode file for reading");
 }
 
 TEST_F(InvalidBytecodeTest, LoaderFailureNamesInputFile) {
   ++file.header.version;
-  ExpectVmRejection("BadHeader.bc",
-                    std::format(R"([^']*/BadHeader\.bc: unsupported bytecode version: {})", file.header.version));
+  ExpectVmRejection(
+      "BadHeader.bc",
+      std::format("At .*/BadHeader.bc file offset 0x00000004\nBytecode error: unsupported bytecode version: {}",
+                  file.header.version));
 }
 
 TEST_F(InvalidBytecodeTest, ReturnWithoutResult) {

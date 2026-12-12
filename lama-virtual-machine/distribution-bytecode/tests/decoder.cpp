@@ -35,10 +35,18 @@ TEST(FileDecoderSmoke, ReadsConstantAtTheSuppliedOffset) {
   try {
     DecodeInstruction(code.View().first(5), 1, consume);
     ADD_FAILURE() << "Expected a truncated operand error";
-  } catch (const std::runtime_error& error) {
-    EXPECT_STREQ(error.what(), "code at 0x00000001: truncated operand");
+  } catch (const diagnostics::Error& error) {
+    EXPECT_EQ(std::get<diagnostics::DistributionSite>(error.Pending()).offset, diagnostics::DistributionOffset{1});
+    EXPECT_STREQ(error.what(), "truncated operand");
   }
   EXPECT_EQ(calls, 1);
+  try {
+    DecodeInstruction(code.View(), 1, [](auto&&) { throw diagnostics::Error("consumer"); });
+    FAIL();
+  } catch (const diagnostics::Error& error) {
+    EXPECT_TRUE(error.Frames().empty());
+    EXPECT_TRUE(std::holds_alternative<std::monostate>(error.Pending()));
+  }
 }
 
 TEST(FileDecoderSmoke, ReadsClosureWithCapturesAndExternalReferences) {
@@ -68,8 +76,9 @@ TEST(FileDecoderSmoke, RejectsNegativeLineNumber) {
   try {
     DecodeInstruction(code.View(), 1);
     ADD_FAILURE() << "Expected a negative line number error";
-  } catch (const std::runtime_error& error) {
-    EXPECT_STREQ(error.what(), "code at 0x00000001: negative number: -1");
+  } catch (const diagnostics::Error& error) {
+    EXPECT_EQ(std::get<diagnostics::DistributionSite>(error.Pending()).offset, diagnostics::DistributionOffset{1});
+    EXPECT_STREQ(error.what(), "negative number: -1");
   }
 }
 

@@ -11,7 +11,10 @@ TEST_F(ModuleSmoke, LoadsCodeAndSymbolTables) {
   EXPECT_EQ(module.public_symbols.size(), file.public_symbols.size());
   ASSERT_EQ(module.imports.size(), file.imports.size());
   ASSERT_FALSE(module.imports.empty());
-  EXPECT_EQ(module.imports.front(), module.strings.Find(file.imports.front().name_offset).value());
+  const auto& import = module.imports.front();
+  EXPECT_EQ(import.name, module.strings.Find(file.imports.front().name_offset).value());
+  ASSERT_TRUE(import.record);
+  EXPECT_EQ(import.record->value, BytecodeFile::kHeaderSize + file.string_table.size());
 }
 
 }  // namespace

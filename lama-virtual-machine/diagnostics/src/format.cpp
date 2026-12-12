@@ -62,8 +62,12 @@ std::string FunctionName(const Location& at) {
   if (!at.function) return {};
   const auto& function = *at.function;
   if (!function.name.empty()) return function.name;
-  if (function.entry) return std::format("unnamed function at 0x{:08x}", function.entry->value);
-  return std::format("FunctionId {}", function.id);
+  auto name = function.id ? std::format("FunctionId {}", *function.id) : "unnamed function";
+  if (function.entry) name = std::format("unnamed function at 0x{:08x}", function.entry->value);
+  if (!function.module.empty() && (!at.source || at.source->module != function.module)) {
+    name += std::format(" in module '{}'", function.module);
+  }
+  return name;
 }
 
 std::string ExecutionName(std::span<const DiagnosticFrame> frames) {
@@ -85,26 +89,31 @@ Position Describe(const Location& at, const FormatOptions& options, std::string_
   Position result;
   const auto& source = at.source;
   auto path = at.file ? at.file->path : std::filesystem::path{};
-  if (path.empty() && source && !source->module.empty()) path = source->module + ".bc";
-  result.place = options.debug ? path.string() : path.filename().string();
+  if (path.empty() && source && !source->module.empty())
+    path = source->instruction ? source->module + ".bc" : source->module;
+  result.place = options.debug || !source ? path.string() : path.filename().string();
   auto sibling = path;
   const bool show_line =
       source && source->line && !path.empty() && options.sources.contains(sibling.replace_extension(".lama"));
   if (show_line)
     result.place = std::format("{}:{}", options.debug ? sibling.string() : sibling.filename().string(), *source->line);
   if (source && source->instruction) {
-    if (!show_line && !path.empty()) {
+    if (path.empty()) {
+      result.place = std::format("distribution-bytecode offset 0x{:08x}", source->instruction->value);
+    } else if (!show_line) {
       result.place += std::format(" 0x{:08x}", source->instruction->value);
-    } else if (options.debug || !show_line) {
+    } else if (options.debug) {
       result.offsets += std::format("\n{}At distribution-bytecode offset 0x{:08x}", indent, source->instruction->value);
     }
   }
   if (at.file && at.file->offset) {
+    const auto offset = std::format("file offset 0x{:08x}", at.file->offset->value);
     if (show_line)
-      result.offsets += std::format("\n{}At {} ", indent, path.string());
-    else if (!result.place.empty())
-      result.place += " ";
-    (show_line ? result.offsets : result.place) += std::format("file offset 0x{:08x}", at.file->offset->value);
+      result.offsets += std::format("\n{}At {} {}", indent, path.string(), offset);
+    else if (source && source->instruction)
+      result.offsets += std::format("\n{}At {}", indent, offset);
+    else
+      result.place += (result.place.empty() ? "" : " ") + offset;
   }
   if (at.executable && (!show_line || options.debug)) {
     const auto offset = std::format("executable bytecode offset 0x{:08x}", at.executable->value);
@@ -131,7 +140,7 @@ std::string Primary(std::span<const DiagnosticFrame> frames, const FormatOptions
     result += name;
   }
   for (const auto& frame : frames.subspan(1)) {
-    if (frame.stage != Stage::kImport || !frame.location.source) break;
+    if (options.debug || frame.stage != Stage::kImport || !frame.location.source) break;
     result += ", imported by " + frame.location.source->module;
   }
   result += offsets;
@@ -164,9 +173,8 @@ std::string FormatError(const Error& error, const FormatOptions& options) {
   if (options.debug && frames.size() > 1) {
     result += '\n';
     for (const auto& frame : frames.subspan(1)) {
-      if (frame.stage != Stage::kImport) result += "\n" + Context(frame, options);
+      result += "\n" + Context(frame, options);
     }
-    if (result.back() == '\n') result.pop_back();
   }
   return result;
 }

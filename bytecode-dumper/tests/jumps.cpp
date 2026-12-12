@@ -1,10 +1,10 @@
 #include <cstdint>
-#include <stdexcept>
 #include <string_view>
 
 #include <gtest/gtest.h>
 
 #include "code_bytes.hpp"
+#include "diagnostics/error.hpp"
 #include "dumper/module.hpp"
 
 namespace lama::dumper {
@@ -14,7 +14,7 @@ void ExpectErrorContaining(auto run, std::string_view reason) {
   try {
     run();
     FAIL() << "Expected error containing: " << reason;
-  } catch (const std::runtime_error& error) {
+  } catch (const diagnostics::Error& error) {
     EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos) << error.what();
   }
 }

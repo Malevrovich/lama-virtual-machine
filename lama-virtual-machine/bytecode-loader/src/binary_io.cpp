@@ -1,10 +1,9 @@
 #include "binary_io.hpp"
 
 #include <array>
-#include <format>
 
 #include "binary_io/bytes.hpp"
-#include "diagnostics/program_error.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::bytecode_loader {
 
@@ -13,7 +12,7 @@ void BinaryFileCloser::operator()(std::FILE* file) const noexcept { std::fclose(
 BinaryFile OpenBinaryFile(const std::filesystem::path& path) {
   BinaryFile file(std::fopen(path.c_str(), "rb"));
   if (!file) {
-    throw diagnostics::ProgramError("cannot open bytecode file for reading");
+    throw diagnostics::Error("cannot open bytecode file for reading");
   }
   return file;
 }
@@ -21,9 +20,11 @@ BinaryFile OpenBinaryFile(const std::filesystem::path& path) {
 BinaryReader::BinaryReader(std::FILE& input) : input_(input) {}
 
 void BinaryReader::ReadBytes(std::span<std::byte> bytes, std::string_view field) {
+  field_start_ = position_;
   if (!bytes.empty() && std::fread(bytes.data(), 1, bytes.size(), &input_) != bytes.size()) {
-    throw diagnostics::ProgramError(std::format("cannot read {}", field));
+    throw diagnostics::Error("cannot read {}", field);
   }
+  position_ += bytes.size();
 }
 
 std::uint8_t BinaryReader::ReadUint8(std::string_view field) {

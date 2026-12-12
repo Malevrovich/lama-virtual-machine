@@ -24,7 +24,7 @@ class InstructionSequence {
 
   /// @brief Takes ownership of the finalized instruction layout.
   /// @param entries Empty, or instructions at strictly increasing offsets starting at zero, with a single final EOF.
-  /// @throws std::invalid_argument If the layout violates these conditions or its byte size cannot fit in std::size_t.
+  /// @throws lama::diagnostics::Error For invalid layout or a byte size that cannot fit in std::size_t.
   explicit InstructionSequence(std::vector<Entry> entries);
 
   /// @return Size of the code section in bytes, including EOF, or zero for an empty sequence.

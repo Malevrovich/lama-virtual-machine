@@ -8,7 +8,6 @@
 #include "code/identifiers.hpp"
 #include "code/storage/code_store.hpp"
 #include "code/storage/source_map.hpp"
-#include "diagnostics/program_error.hpp"
 #include "function_batch_verifier.hpp"
 
 namespace lama::code::detail {
@@ -43,8 +42,8 @@ std::string FunctionVerifier::DescribeTarget(FunctionId target, const Signature&
   }
   if (const auto source = EntrySource(signature); source && source->instruction) {
     if (description.empty()) description = "function";
-    description += std::format(" at bytecode offset 0x{:08x} in {}", source->instruction->value,
-                               diagnostics::DescribeModule(source->module, source->line));
+    description += std::format(" at bytecode offset 0x{:08x} in module '{}{}'", source->instruction->value,
+                               source->module, source->line ? std::format(":{}", *source->line) : "");
   }
   if (description.empty()) {
     description = std::format(

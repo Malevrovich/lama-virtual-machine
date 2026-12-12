@@ -1,5 +1,4 @@
 add_library(lama-bytecode-translator STATIC
-    src/diagnostics.hpp
     src/linking/call_linker.cpp
     src/linking/call_linker.hpp
     src/translate_modules.cpp

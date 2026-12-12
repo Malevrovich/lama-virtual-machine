@@ -10,6 +10,8 @@ namespace lama {
 
 /// @brief Sections of a Lama .bc file with string offsets and encoded instructions.
 struct BytecodeFile {
+  static constexpr std::size_t kHeaderSize = 24;
+
   struct Header {
     std::array<std::byte, 4> magic{};
     std::int32_t version{};
@@ -21,6 +23,7 @@ struct BytecodeFile {
 
   struct Import {
     std::int32_t name_offset{};
+    std::uint64_t file_offset{};
   };
 
   struct PublicSymbol {
@@ -32,6 +35,7 @@ struct BytecodeFile {
     std::int32_t name_offset{};
     std::int32_t code_offset{};  ///< Code byte offset for a function or slot index for a global.
     Flag flag{Flag::kFunction};
+    std::uint64_t file_offset{};
   };
 
   Header header;

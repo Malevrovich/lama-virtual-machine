@@ -7,7 +7,6 @@
 #include <system_error>
 
 #include "diagnostics/format.hpp"
-#include "diagnostics/program_error.hpp"
 
 namespace lama::diagnostics {
 namespace {
@@ -32,7 +31,6 @@ std::string FormatCliError(const std::exception* error, const std::filesystem::p
   if (const auto* expected = dynamic_cast<const Error*>(error); expected && !expected->Frames().empty()) {
     return FormatError(*expected, Options(*expected, debug));
   }
-  if (const auto* legacy = dynamic_cast<const ProgramError*>(error)) return legacy->what();
 
   Error internal("{}", error ? error->what() : "unknown exception");
   internal.AddFrame(Stage::kInternal, {.file = FileLocation{input}});

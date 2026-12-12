@@ -2,12 +2,13 @@
 
 #include <format>
 #include <ostream>
-#include <stdexcept>
 #include <string_view>
 #include <type_traits>
 #include <variant>
 
 #include <boost/pfr/core.hpp>
+
+#include "diagnostics/error.hpp"
 
 namespace lama::dumper {
 namespace {
@@ -48,7 +49,7 @@ std::string FormatString(StringRef ref, const Module& module) {
 
 std::string CodeAddress(InstructionIndex target, const Module& module) {
   if (target.index >= static_cast<std::size_t>(module.code.end() - module.code.begin())) {
-    throw std::out_of_range("invalid instruction index in module");
+    throw diagnostics::Error("invalid instruction index in module");
   }
   return std::format("0x{:08x}", module.code[target].byte_offset);
 }
@@ -120,7 +121,7 @@ void Module::Dump(std::ostream& out) const {
     out << std::format("   0x{:08x}: ", entry.byte_offset) << Quoted(entry.value) << '\n';
   }
   out << "Imports:\n";
-  for (const auto& name : imports) out << "   " << Quoted(name) << '\n';
+  for (const auto& import : imports) out << "   " << Quoted(import.name) << '\n';
   out << "Public functions:\n";
   for (const auto& symbol : public_symbols) {
     if (const auto* target = std::get_if<InstructionIndex>(&symbol.target)) {

@@ -14,7 +14,7 @@ class GlobalVariables {
 
   /// @brief Allocates slots initialized to @ref lama::execution::BoxInteger (0), returning the first origin-relative
   /// slot.
-  /// @throws std::length_error If the fixed global capacity is exhausted.
+  /// @throws lama::diagnostics::Error If the fixed global capacity is exhausted.
   std::uint32_t Allocate(std::uint32_t count);
 
   /// @brief Accesses an allocated slot; references remain valid as more globals are allocated.
