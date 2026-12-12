@@ -7,6 +7,8 @@ add_library(lama-verification STATIC
     src/verifiers/call_verifier.hpp
     src/verifiers/eof_verifier.cpp
     src/verifiers/eof_verifier.hpp
+    src/verifiers/slot_verifier.cpp
+    src/verifiers/slot_verifier.hpp
     src/verifiers/structure_verifier.cpp
     src/verifiers/structure_verifier.hpp
     include/verification/function_publication.hpp

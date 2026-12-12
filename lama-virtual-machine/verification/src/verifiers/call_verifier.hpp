@@ -12,7 +12,6 @@ namespace detail {
 
 struct FunctionVerifier::CallVerifier {
   const FunctionVerifier& verifier;
-  const FunctionBody& caller;
 
   void Visit(const InstructionView& instruction) const;
 

@@ -2,12 +2,14 @@
 
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/operations/core/control_flow.hpp"
+#include "diagnostics/program_error.hpp"
 
 namespace lama::code::detail {
 
-void FunctionVerifier::EofVerifier::Visit(const InstructionView& instruction) const {
+void EofVerifier::Visit(const InstructionView& instruction) const {
   if (instruction.operation == core::Eof::id) {
-    FailAt(body, instruction.next_offset, "EOF is reserved for the host continuation");
+    throw diagnostics::ProgramError("EOF is reserved for the host continuation",
+                                    diagnostics::CodeLocation{instruction.next_offset});
   }
 }
 

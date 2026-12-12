@@ -16,6 +16,7 @@ struct Catalog : impl::OperationCatalog<
     struct Lt, struct Le, struct Gt, struct Ge, struct Eq, struct Ne,
     struct And, struct Or,
     struct Drop, struct Dup, struct Swap,
+    struct LoadGlobal, struct StoreGlobal, struct LoadFrame, struct StoreFrame,
 
     impl::Extended,
 

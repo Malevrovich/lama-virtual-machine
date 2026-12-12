@@ -1,10 +1,6 @@
-#include <cstddef>
-#include <cstdint>
 #include <format>
 #include <optional>
-#include <stdexcept>
 #include <string>
-#include <string_view>
 #include <variant>
 
 #include "code/functions/function_body.hpp"
@@ -54,13 +50,6 @@ std::string FunctionVerifier::DescribeTarget(FunctionId target, const Signature&
     description = signature.pending_body || signature.published_entry ? "a bytecode function" : "a native function";
   }
   return description;
-}
-
-void FunctionVerifier::FailAt(const FunctionBody& body, std::size_t offset, std::string_view message) {
-  if (const auto source = body.GetSourcePositionBefore(static_cast<std::uint32_t>(offset))) {
-    throw diagnostics::ProgramError(std::string(message), ToDiagnosticLocation(*source));
-  }
-  throw std::runtime_error(std::format("FunctionId {} at body offset {}: {}", body.Owner().value, offset, message));
 }
 
 }  // namespace lama::code::detail

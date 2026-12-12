@@ -28,6 +28,7 @@ struct VmLimits {
   std::size_t value_stack_capacity;
   std::size_t activation_stack_capacity;
   std::size_t function_capacity;
+  std::uint32_t global_capacity{};
 };
 
 /// @brief Iterative executor of the internal byte stream, independent of the distribution format.
@@ -38,9 +39,8 @@ struct VmLimits {
 class Vm {
  public:
   /// @brief Allocates function, code, value and activation storage.
-  /// global_capacity reserves initially unallocated slots accessed through @ref lama::execution::Vm::Globals.
   /// @throws std::length_error If the storage size overflows or exceeds container limits.
-  explicit Vm(VmLimits limits, std::uint32_t global_capacity = 0);
+  explicit Vm(VmLimits limits);
 
   Vm(const Vm&) = delete;
   Vm& operator=(const Vm&) = delete;
@@ -52,7 +52,7 @@ class Vm {
   code::CodeStore& Code() noexcept { return code_; }
   const code::CodeStore& Code() const noexcept { return code_; }
 
-  /// @brief Returns the program's code and tables.
+  /// @brief Returns the program's code and tables with the current allocated global count.
   code::ProgramContext GetContext() & noexcept;
 
   /// @brief Returns the stack used by instruction handlers.
@@ -143,7 +143,7 @@ class Vm {
   CompletionHandler on_finished_{};
 };
 
-inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functions_}; }
+inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functions_, globals_.Size()}; }
 
 inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   const auto& target = functions_.GetUnsafe(function).target;

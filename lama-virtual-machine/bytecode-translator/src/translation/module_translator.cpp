@@ -4,14 +4,23 @@
 #include <utility>
 #include <variant>
 
+#include "bytecode_loader/bytecode_module.hpp"
+#include "bytecode_translator/translate_modules.hpp"
 #include "diagnostics.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
 
 namespace lama::bytecode_translator::detail {
 
-ModuleTranslator::ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker, std::string_view name,
-                                   std::size_t module_index, TranslatedModules& result) noexcept
-    : operations_(operations), linker_(linker), name_(name), module_index_(module_index), result_(result) {}
+ModuleTranslator::ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker,
+                                   const ModuleTranslationInput& input, std::size_t module_index,
+                                   TranslatedModules& result) noexcept
+    : operations_(operations),
+      linker_(linker),
+      name_(input.name),
+      module_index_(module_index),
+      globals_base_(input.globals_base),
+      globals_count_(input.module.globals_count),
+      result_(result) {}
 
 void ModuleTranslator::Translate(std::span<const std::byte> code) {
   try {

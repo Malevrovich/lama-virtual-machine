@@ -17,7 +17,7 @@ struct FunctionUpdate;
 }  // namespace lama::code
 
 namespace lama::bytecode_translator {
-struct NamedBytecodeModule;
+struct ModuleTranslationInput;
 }  // namespace lama::bytecode_translator
 
 namespace lama::bytecode_translator::detail {
@@ -30,7 +30,7 @@ class CallLinker {
     std::string_view mnemonic;
   };
 
-  CallLinker(code::FunctionTable& functions, std::span<const NamedBytecodeModule> modules,
+  CallLinker(code::FunctionTable& functions, std::span<const ModuleTranslationInput> modules,
              std::vector<code::FunctionUpdate>& updates);
 
   code::FunctionId DefineFunction(std::size_t module, std::uint32_t offset, std::uint32_t argument_count);
@@ -62,7 +62,7 @@ class CallLinker {
   Target& ReserveTarget(std::size_t module, std::uint32_t offset);
 
   code::FunctionTable& functions_;
-  std::span<const NamedBytecodeModule> modules_;
+  std::span<const ModuleTranslationInput> modules_;
   std::vector<ModuleBindings> bindings_;
 };
 

@@ -9,6 +9,7 @@
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/operations/core/control_flow.hpp"
+#include "diagnostics/program_error.hpp"
 
 namespace lama::code::detail {
 
@@ -19,9 +20,10 @@ void FunctionVerifier::CallVerifier::Visit(const InstructionView& instruction) c
   const auto argument_count = ReadU32(instruction.operands, sizeof(std::uint32_t));
   const auto signature = RequireTarget(target, instruction.next_offset);
   if (argument_count != signature.argument_count) {
-    FailAt(caller, instruction.next_offset,
-           std::format("CALL to {} has the wrong argument count (expected {}, got {})",
-                       verifier.DescribeTarget(target, signature), signature.argument_count, argument_count));
+    throw diagnostics::ProgramError(
+        std::format("CALL to {} has the wrong argument count (expected {}, got {})",
+                    verifier.DescribeTarget(target, signature), signature.argument_count, argument_count),
+        diagnostics::CodeLocation{instruction.next_offset});
   }
 }
 
@@ -29,9 +31,10 @@ FunctionVerifier::Signature FunctionVerifier::CallVerifier::RequireTarget(Functi
   try {
     if (const auto signature = verifier.FindTarget(target)) return *signature;
   } catch (const std::logic_error& error) {
-    FailAt(caller, offset, error.what());
+    throw diagnostics::ProgramError(error.what(), diagnostics::CodeLocation{offset});
   }
-  FailAt(caller, offset, std::format("unpublished FunctionId {}", target.value));
+  throw diagnostics::ProgramError(std::format("unpublished FunctionId {}", target.value),
+                                  diagnostics::CodeLocation{offset});
 }
 
 }  // namespace lama::code::detail

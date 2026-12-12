@@ -6,6 +6,7 @@ add_library(lama-bytecode-translator STATIC
     src/translation/module_translator.cpp
     src/translation/module_translator.hpp
     src/translation/operations/function_operations.cpp
+    src/translation/operations/variable_operations.cpp
     include/bytecode_translator/translate_modules.hpp
 )
 target_include_directories(lama-bytecode-translator PUBLIC include PRIVATE src)

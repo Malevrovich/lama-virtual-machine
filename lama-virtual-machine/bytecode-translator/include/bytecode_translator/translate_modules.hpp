@@ -16,10 +16,11 @@ struct BytecodeModule;
 
 namespace bytecode_translator {
 
-/// @brief A loaded module with the name used by imports and source positions.
-struct NamedBytecodeModule {
+/// @brief Loaded bytecode, its import name and the base of its assigned global range.
+struct ModuleTranslationInput {
   std::string_view name;
   const BytecodeModule& module;
+  std::uint32_t globals_base{};
 };
 
 /// @brief Identifies a translated function by the input module index and its BEGIN offset.
@@ -38,10 +39,11 @@ struct TranslatedModules {
 /// @brief Translates and links modules into a batch of function updates.
 /// External calls see public functions from the caller's imports. Std provides native adapters from
 /// @ref lama::stdlib::StdFunctions, each registered once for the supplied set of modules.
+/// Each module with globals must have its own allocated range.
 /// On failure, reserved IDs are retained.
 /// @throws std::runtime_error For invalid code or unresolved targets, with the module, file code offset and source line
 /// when known.
-TranslatedModules TranslateModules(code::ProgramContext context, std::span<const NamedBytecodeModule> modules);
+TranslatedModules TranslateModules(code::ProgramContext context, std::span<const ModuleTranslationInput> modules);
 
 }  // namespace bytecode_translator
 }  // namespace lama

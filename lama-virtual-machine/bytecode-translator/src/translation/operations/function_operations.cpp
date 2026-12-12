@@ -13,6 +13,8 @@ void ModuleTranslator::Translate(const file::Begin& operation, std::uint32_t off
 
   body_.emplace(operations_, linker_.DefineFunction(module_index_, offset, operation.argument_count));
   begin_offset_ = offset;
+  argument_count_ = operation.argument_count;
+  local_count_ = operation.local_count;
   first_body_line_.reset();
   EmitFields<core::Begin>(operation, offset);
 }

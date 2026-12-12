@@ -23,6 +23,9 @@ class GlobalVariables {
   Value& At(std::uint32_t slot) { return storage_.words_[Index(slot)]; }
   const Value& At(std::uint32_t slot) const { return storage_.words_[Index(slot)]; }
 
+  /// @brief Accesses a slot verified to be allocated in this program.
+  Value& AtUnsafe(std::uint32_t slot) noexcept;
+
   std::uint32_t Size() const noexcept;
 
   std::uint32_t Capacity() const noexcept;
@@ -34,6 +37,10 @@ class GlobalVariables {
 
   ValueStorage& storage_;
 };
+
+inline Value& GlobalVariables::AtUnsafe(std::uint32_t slot) noexcept {
+  return storage_.words_[storage_.Origin().value + slot];
+}
 
 inline std::uint32_t GlobalVariables::Size() const noexcept {
   return static_cast<std::uint32_t>(storage_.GlobalsEnd().value - storage_.Origin().value);

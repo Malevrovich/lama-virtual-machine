@@ -19,14 +19,14 @@
 namespace lama::bytecode_translator::detail {
 namespace {
 
-bool ImportsStd(const NamedBytecodeModule& input) {
+bool ImportsStd(const ModuleTranslationInput& input) {
   const auto& imports = input.module.imports;
   return std::ranges::find(imports, "Std") != imports.end();
 }
 
 }  // namespace
 
-CallLinker::CallLinker(code::FunctionTable& functions, std::span<const NamedBytecodeModule> modules,
+CallLinker::CallLinker(code::FunctionTable& functions, std::span<const ModuleTranslationInput> modules,
                        std::vector<code::FunctionUpdate>& updates)
     : functions_(functions), modules_(modules), bindings_(modules.size()) {
   const auto exports = BuildExports(updates);

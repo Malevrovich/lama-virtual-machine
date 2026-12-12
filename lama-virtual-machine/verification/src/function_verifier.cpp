@@ -1,5 +1,6 @@
 #include "verification/function_verifier.hpp"
 
+#include <cstdint>
 #include <format>
 #include <span>
 #include <stdexcept>
@@ -11,9 +12,12 @@
 #include "code/functions/native_function.hpp"
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/program_context.hpp"
+#include "code/storage/source_map.hpp"
+#include "diagnostics/program_error.hpp"
 #include "function_batch_verifier.hpp"
 #include "verifiers/call_verifier.hpp"
 #include "verifiers/eof_verifier.hpp"
+#include "verifiers/slot_verifier.hpp"
 #include "verifiers/structure_verifier.hpp"
 
 namespace lama::code::detail {
@@ -32,13 +36,26 @@ void FunctionVerifier::Verify(std::span<const FunctionUpdate> updates) {
 void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
   const auto bytes = body.Bytes();
   const auto argument_count = context_.functions.GetArgumentCount(body.Owner());
-  // clang-format off
-  VisitInstructions<true>(
-      bytes, context_.Operations(), body.Owner(),
-      StructureVerifier{body.Owner(), bytes.size(), argument_count},
-      EofVerifier{body},
-      CallVerifier{*this, body});
-  // clang-format on
+  try {
+    // clang-format off
+    VisitInstructions<true>(
+        bytes, context_.Operations(), body.Owner(),
+        StructureVerifier{body.Owner(), bytes.size(), argument_count},
+        EofVerifier{},
+        SlotVerifier{context_.allocated_global_count},
+        CallVerifier{*this});
+    // clang-format on
+  } catch (const diagnostics::ProgramError& error) {
+    const auto* location = std::get_if<diagnostics::CodeLocation>(&error.Where());
+    if (!location) throw;
+
+    const auto offset = location->byte_offset;
+    if (const auto source = body.GetSourcePositionBefore(static_cast<std::uint32_t>(offset))) {
+      throw diagnostics::ProgramError(error.Reason(), ToDiagnosticLocation(*source));
+    }
+    throw std::runtime_error(
+        std::format("FunctionId {} at body offset {}: {}", body.Owner().value, offset, error.Reason()));
+  }
 }
 
 void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {

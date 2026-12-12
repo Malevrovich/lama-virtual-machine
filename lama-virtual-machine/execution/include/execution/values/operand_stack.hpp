@@ -26,8 +26,14 @@ class OperandStack {
   /// @brief Pushes host arguments in source order using the ordinary call layout.
   void PushArguments(std::span<const Value> arguments);
 
+  /// @brief Reads the top temporary within the current frame.
+  Value Top(StackIndex base) const { return storage_.words_[TopIndex(base)]; }
+
   /// @brief Pops only within the current frame's temporary range [Pointer(), base).
   Value Pop(StackIndex base);
+
+  /// @brief Accesses a verified local or argument offset from the current frame base.
+  Value& FrameSlotUnsafe(StackIndex base, std::uint32_t offset) noexcept;
 
   /// @brief Copies the current frame's top temporary onto the stack.
   void Duplicate(StackIndex base);
@@ -67,6 +73,7 @@ class OperandStack {
   [[noreturn]] static void ThrowMissingPair();
   [[noreturn]] static void ThrowMissingArguments();
 
+  std::size_t TopIndex(StackIndex base) const;
   std::size_t RequirePair(StackIndex base) const;
 
   ValueStorage& storage_;
@@ -81,20 +88,17 @@ inline void OperandStack::Push(Value value) {
 }
 
 inline Value OperandStack::Pop(StackIndex base) {
-  const auto sp = Pointer();
-  if (sp >= base) [[unlikely]]
-    ThrowEmpty();
-  const auto value = storage_.words_[sp.value];
-  storage_.SetOperandBegin(StackIndex{sp.value + 1});
+  const auto sp = TopIndex(base);
+  const auto value = storage_.words_[sp];
+  storage_.SetOperandBegin(StackIndex{sp + 1});
   return value;
 }
 
-inline void OperandStack::Duplicate(StackIndex base) {
-  const auto sp = Pointer();
-  if (sp >= base) [[unlikely]]
-    ThrowEmpty();
-  Push(storage_.words_[sp.value]);
+inline Value& OperandStack::FrameSlotUnsafe(StackIndex base, std::uint32_t offset) noexcept {
+  return storage_.words_[base.value + offset];
 }
+
+inline void OperandStack::Duplicate(StackIndex base) { Push(Top(base)); }
 
 inline void OperandStack::Swap(StackIndex base) {
   const auto sp = RequirePair(base);
@@ -106,6 +110,13 @@ void OperandStack::ApplyBinary(StackIndex base, const Operation& operation) {
   const auto sp = RequirePair(base);
   storage_.words_[sp + 1] = operation(storage_.words_[sp + 1], storage_.words_[sp]);
   storage_.SetOperandBegin(StackIndex{sp + 1});
+}
+
+inline std::size_t OperandStack::TopIndex(StackIndex base) const {
+  const auto sp = Pointer();
+  if (sp >= base) [[unlikely]]
+    ThrowEmpty();
+  return sp.value;
 }
 
 inline std::size_t OperandStack::RequirePair(StackIndex base) const {

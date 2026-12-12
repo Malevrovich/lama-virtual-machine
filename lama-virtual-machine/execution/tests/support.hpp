@@ -46,8 +46,8 @@ class ExecutionSmoke : public testing::Test {
   Vm vm{{.code_capacity = 1024,
          .value_stack_capacity = kValueStackCapacity,
          .activation_stack_capacity = 4,
-         .function_capacity = 8},
-        1};
+         .function_capacity = 8,
+         .global_capacity = 1}};
 };
 
 inline void ExecutionSmoke::TearDown() {

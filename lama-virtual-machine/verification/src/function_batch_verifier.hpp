@@ -1,11 +1,9 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 
 #include "code/identifiers.hpp"
@@ -28,7 +26,6 @@ class FunctionVerifier {
 
  private:
   struct CallVerifier;
-  struct EofVerifier;
 
   struct Signature {
     std::uint32_t argument_count;
@@ -43,7 +40,6 @@ class FunctionVerifier {
   std::optional<Signature> FindTarget(FunctionId target) const;
   std::optional<SourcePosition> EntrySource(const Signature& signature) const;
   std::string DescribeTarget(FunctionId target, const Signature& signature) const;
-  [[noreturn]] static void FailAt(const FunctionBody& body, std::size_t offset, std::string_view message);
 
   const ProgramContext context_;
   std::unordered_map<std::uint32_t, const FunctionBody*> pending_;

@@ -1,12 +1,14 @@
 #include <array>
 #include <cstdint>
 #include <stdexcept>
+#include <variant>
 
 #include <gtest/gtest.h>
 
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/translate_modules.hpp"
 #include "code_bytes.hpp"
+#include "diagnostics/program_error.hpp"
 #include "execution/vm/vm.hpp"
 #include "stdlib/std_functions.hpp"
 #include "verification/function_publication.hpp"
@@ -65,7 +67,7 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
   const BytecodeModule library{.imports = {"Std"},
                                .public_symbols = {{"answer", CodeOffset{0}}},
                                .code = {library_code.View().begin(), library_code.View().end()}};
-  const std::array inputs{NamedBytecodeModule{"Main", main}, NamedBytecodeModule{"Library", library}};
+  const std::array inputs{ModuleTranslationInput{"Main", main}, ModuleTranslationInput{"Library", library}};
 
   Vm vm{{.code_capacity = 128,
          .value_stack_capacity = 8,
@@ -95,6 +97,32 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
                             }),
                Finished);
   EXPECT_EQ(testing::internal::GetCapturedStdout(), "73\n");
+}
+
+TEST(BytecodeTranslatorSmoke, RejectsArgumentIndexThatWouldAddressALocalSlot) {
+  CodeBytes bytes;
+  AddBegin(bytes, 1, 1);
+  AddLine(bytes, 7);
+  const auto offset = bytes.View().size();
+  bytes.Op(Opcode::kLdArg);
+  bytes.Int32(1);
+  bytes.Op(Opcode::kEnd);
+  bytes.Op(Opcode::kEof);
+  const BytecodeModule module{.code = {bytes.View().begin(), bytes.View().end()}};
+  const std::array inputs{ModuleTranslationInput{"BadArgument", module}};
+  Vm vm{{.code_capacity = 32, .value_stack_capacity = 8, .activation_stack_capacity = 1, .function_capacity = 1}};
+
+  try {
+    TranslateModules(vm.GetContext(), inputs);
+    FAIL() << "LD_ARG 1 must be rejected before it becomes an access to local slot 0";
+  } catch (const diagnostics::ProgramError& error) {
+    EXPECT_EQ(error.Reason(), "LD_ARG argument index 1 is out of range (count 1)");
+    const auto* location = std::get_if<diagnostics::ModuleLocation>(&error.Where());
+    ASSERT_NE(location, nullptr);
+    EXPECT_EQ(location->module, "BadArgument");
+    EXPECT_EQ(location->line, 7u);
+    EXPECT_EQ(location->byte_offset, offset);
+  }
 }
 
 }  // namespace

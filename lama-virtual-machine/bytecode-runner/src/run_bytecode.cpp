@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "code/program_context.hpp"
 #include "code/values/value.hpp"
 #include "diagnostics/program_error.hpp"
+#include "execution/values/global_variables.hpp"
 #include "execution/vm/vm.hpp"
 #include "load_modules.hpp"
 #include "verification/function_publication.hpp"
@@ -18,7 +20,7 @@
 namespace lama::bytecode_runner {
 namespace {
 
-using bytecode_translator::NamedBytecodeModule;
+using bytecode_translator::ModuleTranslationInput;
 using bytecode_translator::TranslatedFunction;
 
 constexpr execution::VmLimits kDefaultVmLimits{
@@ -26,6 +28,7 @@ constexpr execution::VmLimits kDefaultVmLimits{
     .value_stack_capacity = 64 * 1024,
     .activation_stack_capacity = 4 * 1024,
     .function_capacity = 4 * 1024,
+    .global_capacity = 256,
 };
 
 struct ModuleEntry {
@@ -35,14 +38,25 @@ struct ModuleEntry {
 
 struct ModuleFinished {};
 
-std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<const NamedBytecodeModule> modules) {
+std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<const LoadedModule> loaded) {
+  auto& globals = vm.Globals();
+  std::vector<ModuleTranslationInput> modules;
+  modules.reserve(loaded.size());
+  for (const auto& module : loaded) {
+    try {
+      const auto base = globals.Allocate(module.bytecode.globals_count);
+      modules.push_back({module.name, module.bytecode, base});
+    } catch (const std::length_error& error) {
+      throw diagnostics::ProgramError(error.what(), diagnostics::ModuleLocation{.module = module.name});
+    }
+  }
   const auto context = vm.GetContext();
   auto translated = bytecode_translator::TranslateModules(context, modules);
   code::PublishFunctions(context, translated.updates);
   return std::move(translated.functions);
 }
 
-std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const NamedBytecodeModule> modules,
+std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const LoadedModule> modules,
                                         std::span<const TranslatedFunction> functions, std::size_t argument_count) {
   std::vector<ModuleEntry> entries(modules.size());
   for (const auto& function : functions) {
@@ -73,12 +87,8 @@ void RunModuleOnce(execution::Vm& vm, code::FunctionId entry, std::span<const ex
 }  // namespace
 
 void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments) {
-  const auto loaded = LoadModules(path);
+  const auto modules = LoadModules(path);
   execution::Vm vm(kDefaultVmLimits);
-  std::vector<NamedBytecodeModule> modules;
-  modules.reserve(loaded.size());
-  for (const auto& module : loaded) modules.push_back({module.name, module.bytecode});
-
   const auto prepared = PrepareModules(vm, modules);
   const auto entries = PrepareEntries(vm, modules, prepared, arguments.size());
   for (const auto& entry : entries) {

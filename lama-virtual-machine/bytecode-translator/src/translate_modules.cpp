@@ -9,13 +9,13 @@
 
 namespace lama::bytecode_translator {
 
-TranslatedModules TranslateModules(code::ProgramContext context, std::span<const NamedBytecodeModule> modules) {
+TranslatedModules TranslateModules(code::ProgramContext context, std::span<const ModuleTranslationInput> modules) {
   TranslatedModules result;
   detail::CallLinker linker(context.functions, modules, result.updates);
   const auto& operations = context.Operations();
   for (std::size_t module = 0; module < modules.size(); ++module) {
     const auto& input = modules[module];
-    detail::ModuleTranslator(operations, linker, input.name, module, result).Translate(input.module.code);
+    detail::ModuleTranslator(operations, linker, input, module, result).Translate(input.module.code);
     linker.VerifyTargets(module);
   }
   return result;

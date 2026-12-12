@@ -20,6 +20,7 @@ class OperationRegistry;
 }  // namespace lama::code
 
 namespace lama::bytecode_translator {
+struct ModuleTranslationInput;
 struct TranslatedModules;
 }  // namespace lama::bytecode_translator
 
@@ -32,7 +33,7 @@ class CallLinker;
 
 class ModuleTranslator {
  public:
-  ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker, std::string_view name,
+  ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker, const ModuleTranslationInput& input,
                    std::size_t module_index, TranslatedModules& result) noexcept;
 
   void Translate(std::span<const std::byte> code);
@@ -57,6 +58,12 @@ class ModuleTranslator {
   static auto DirectTarget(const file::Drop&) -> core::Drop;
   static auto DirectTarget(const file::Dup&) -> core::Dup;
   static auto DirectTarget(const file::Swap&) -> core::Swap;
+  static auto DirectTarget(const file::LoadGlobal&) -> core::LoadGlobal;
+  static auto DirectTarget(const file::StoreGlobal&) -> core::StoreGlobal;
+  static auto DirectTarget(const file::LoadLocal&) -> core::LoadFrame;
+  static auto DirectTarget(const file::StoreLocal&) -> core::StoreFrame;
+  static auto DirectTarget(const file::LoadArgument&) -> core::LoadFrame;
+  static auto DirectTarget(const file::StoreArgument&) -> core::StoreFrame;
 
   // Dedicated handlers for function boundaries and file metadata.
   void Translate(const file::Begin& operation, std::uint32_t offset);
@@ -76,6 +83,12 @@ class ModuleTranslator {
   static const Operand& ConvertOperand(const Operand& operand, std::uint32_t, std::string_view) noexcept;
   code::FunctionId ConvertOperand(const distribution_bytecode::FunctionRef& target, std::uint32_t offset,
                                   std::string_view mnemonic);
+  std::uint32_t ConvertOperand(const distribution_bytecode::GlobalRef& slot, std::uint32_t offset,
+                               std::string_view mnemonic) const;
+  std::uint32_t ConvertOperand(distribution_bytecode::LocalSlot slot, std::uint32_t offset,
+                               std::string_view mnemonic) const;
+  std::uint32_t ConvertOperand(distribution_bytecode::ArgumentSlot slot, std::uint32_t offset,
+                               std::string_view mnemonic) const;
 
   code::FunctionBuilder& RequireBody(std::uint32_t offset, std::string_view mnemonic);
   code::SourcePosition SourceAt(std::uint32_t offset) const { return {std::string(name_), offset, line_}; }
@@ -84,10 +97,14 @@ class ModuleTranslator {
   CallLinker& linker_;
   std::string_view name_;
   std::size_t module_index_;
+  std::uint32_t globals_base_;
+  std::uint32_t globals_count_;
   TranslatedModules& result_;
 
   std::optional<code::FunctionBuilder> body_;
   std::uint32_t begin_offset_{};
+  std::uint32_t argument_count_{};
+  std::uint32_t local_count_{};
   std::optional<std::uint32_t> line_;
   std::optional<std::uint32_t> first_body_line_;
   bool reached_eof_{};

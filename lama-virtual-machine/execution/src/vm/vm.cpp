@@ -14,10 +14,10 @@
 #include "diagnostics/program_error.hpp"
 
 namespace lama::execution {
-Vm::Vm(VmLimits limits, std::uint32_t global_capacity)
+Vm::Vm(VmLimits limits)
     : functions_(limits.function_capacity),
       code_(operations_, limits.code_capacity),
-      values_(limits.value_stack_capacity, global_capacity, runtime_),
+      values_(limits.value_stack_capacity, limits.global_capacity, runtime_),
       operands_(values_),
       globals_(values_),
       frames_(limits.activation_stack_capacity, operands_) {
