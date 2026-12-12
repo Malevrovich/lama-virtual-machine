@@ -150,7 +150,7 @@ TEST_F(ExecutionSmoke, RejectsHostArgumentsThatExceedStackCapacity) {
 TEST_F(ExecutionSmoke, ReportsTheOriginalSourceAndCleansUpAfterARuntimeError) {
   const auto root = vm.Functions().Register(0);
   auto body = Body(root);
-  body.EmitAt(code::SourcePosition{"broken.bc", 37, 9}, code::core::End{});
+  body.EmitAt(code::SourcePosition{"broken.bc", diagnostics::DistributionOffset{37}, 9}, code::core::End{});
   Publish(std::move(body));
   ExpectError(root, "module 'broken.bc:9': code at 0x00000025: END requires exactly one temporary result");
   EXPECT_EQ(RunOnce(vm, Constant(42)), BoxInteger(42));

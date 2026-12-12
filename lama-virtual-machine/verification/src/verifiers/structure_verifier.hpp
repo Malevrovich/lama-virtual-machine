@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "code/identifiers.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 
@@ -14,16 +14,15 @@ namespace detail {
 /// @brief Checks BEGIN and END boundaries in a function body.
 class StructureVerifier {
  public:
-  StructureVerifier(FunctionId owner, std::size_t byte_size, std::uint32_t argument_count) noexcept;
+  StructureVerifier(std::size_t byte_size, std::uint32_t argument_count) noexcept;
 
   void Visit(const InstructionView& instruction);
   void Finish() const;
 
  private:
-  FunctionId owner_;
   std::size_t byte_size_;
   std::uint32_t argument_count_;
-  std::size_t last_offset_{};
+  diagnostics::BodyOffset last_offset_{};
   bool ends_with_end_{};
 };
 

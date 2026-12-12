@@ -88,11 +88,16 @@ void RunModuleOnce(execution::Vm& vm, code::FunctionId entry, std::span<const ex
 
 void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments) {
   const auto modules = LoadModules(path);
-  execution::Vm vm(kDefaultVmLimits);
-  const auto prepared = PrepareModules(vm, modules);
-  const auto entries = PrepareEntries(vm, modules, prepared, arguments.size());
-  for (const auto& entry : entries) {
-    RunModuleOnce(vm, *entry.id, arguments.first(entry.argument_count));
+  try {
+    execution::Vm vm(kDefaultVmLimits);
+    const auto prepared = PrepareModules(vm, modules);
+    const auto entries = PrepareEntries(vm, modules, prepared, arguments.size());
+    for (const auto& entry : entries) {
+      RunModuleOnce(vm, *entry.id, arguments.first(entry.argument_count));
+    }
+  } catch (diagnostics::Error& error) {
+    for (const auto& module : modules) error.AttachModulePath(module.name, module.path);
+    throw;
   }
 }
 

@@ -1,9 +1,8 @@
 #include "verification/function_verifier.hpp"
 
 #include <cstdint>
-#include <format>
+#include <optional>
 #include <span>
-#include <stdexcept>
 #include <variant>
 
 #include "code/functions/function_body.hpp"
@@ -13,7 +12,7 @@
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/program_context.hpp"
 #include "code/storage/source_map.hpp"
-#include "diagnostics/program_error.hpp"
+#include "diagnostics/error.hpp"
 #include "function_batch_verifier.hpp"
 #include "verifiers/call_verifier.hpp"
 #include "verifiers/eof_verifier.hpp"
@@ -27,35 +26,47 @@ FunctionVerifier::FunctionVerifier(ProgramContext context) : context_(context) {
 void FunctionVerifier::Verify(std::span<const FunctionUpdate> updates) {
   pending_.reserve(updates.size());
 
-  for (const auto& update : updates) CheckUpdate(update);
-  for (const auto& update : updates) {
+  const auto for_each_update = [&](auto check) {
+    for (const auto& update : updates) {
+      try {
+        check(update);
+      } catch (diagnostics::Error& error) {
+        error.AddFrame<BodyOffset>(diagnostics::Stage::kVerification,
+                                   [&](auto offset) { return GetLocation(update, offset); });
+        throw;
+      }
+    }
+  };
+
+  for_each_update([&](const FunctionUpdate& update) { CheckUpdate(update); });
+  for_each_update([&](const FunctionUpdate& update) {
     if (const auto* body = std::get_if<FunctionBody>(&update.target)) CheckInstructions(*body);
+  });
+}
+
+diagnostics::Location FunctionVerifier::GetLocation(const FunctionUpdate& update,
+                                                    std::optional<BodyOffset> offset) const {
+  diagnostics::Location at{.executable = offset};
+  const auto* body = std::get_if<FunctionBody>(&update.target);
+  const auto* map = body && body->Owner() == update.function ? &body->Positions() : nullptr;
+  at.function = context_.functions.Describe(update.function, map ? map->Entry() : std::nullopt);
+  if (map && offset) {
+    if (const auto* position = map->Find(*offset)) at.source = position->source;
   }
+  return at;
 }
 
 void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
   const auto bytes = body.Bytes();
   const auto argument_count = context_.functions.GetArgumentCount(body.Owner());
-  try {
-    // clang-format off
-    VisitInstructions<true>(
-        bytes, context_.Operations(), body.Owner(),
-        StructureVerifier{body.Owner(), bytes.size(), argument_count},
-        EofVerifier{},
-        SlotVerifier{context_.allocated_global_count},
-        CallVerifier{*this});
-    // clang-format on
-  } catch (const diagnostics::ProgramError& error) {
-    const auto* location = std::get_if<diagnostics::CodeLocation>(&error.Where());
-    if (!location) throw;
-
-    const auto offset = location->byte_offset;
-    if (const auto source = body.GetSourcePositionBefore(static_cast<std::uint32_t>(offset))) {
-      throw diagnostics::ProgramError(error.Reason(), ToDiagnosticLocation(*source));
-    }
-    throw std::runtime_error(
-        std::format("FunctionId {} at body offset {}: {}", body.Owner().value, offset, error.Reason()));
-  }
+  // clang-format off
+  VisitInstructions<true>(
+      bytes, context_.Operations(),
+      StructureVerifier{bytes.size(), argument_count},
+      EofVerifier{},
+      SlotVerifier{context_.allocated_global_count},
+      CallVerifier{*this});
+  // clang-format on
 }
 
 void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
@@ -63,22 +74,17 @@ void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
   const auto* body = std::get_if<FunctionBody>(&update.target);
   if (body) {
     if (body->Owner() != update.function) {
-      throw std::invalid_argument(std::format("body of FunctionId {} cannot be published for FunctionId {}",
-                                              body->Owner().value, update.function.value));
+      throw diagnostics::Error("body belongs to FunctionId {}", body->Owner().value);
     }
   } else {
     const auto& native = std::get<NativeFunction>(update.target);
-    if (native.adapter == nullptr) throw std::invalid_argument("native function requires an adapter");
+    if (native.adapter == nullptr) throw diagnostics::Error("native function requires an adapter");
     if (native.argument_count != argument_count) {
-      throw std::invalid_argument(
-          std::format("native target for FunctionId {} has the wrong argument count "
-                      "(expected {}, got {})",
-                      update.function.value, argument_count, native.argument_count));
+      throw diagnostics::Error("native target has the wrong argument count (expected {}, got {})", argument_count,
+                               native.argument_count);
     }
   }
-  if (!pending_.emplace(update.function.value, body).second) {
-    throw std::invalid_argument(std::format("duplicate update for FunctionId {}", update.function.value));
-  }
+  if (!pending_.emplace(update.function.value, body).second) throw diagnostics::Error("duplicate update");
 }
 
 }  // namespace lama::code::detail

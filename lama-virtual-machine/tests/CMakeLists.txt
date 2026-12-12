@@ -1,7 +1,6 @@
 add_lama_golden_tests(vm-golden vm "LAMA_VM=$<TARGET_FILE:lama-virtual-machine>")
 
 add_executable(vm-bytecode-tests bytecode_execution.cpp)
-target_include_directories(vm-bytecode-tests PRIVATE ../cli/src)
 target_link_libraries(vm-bytecode-tests PRIVATE
     lama-bytecode-loader-test-support lama-distribution-bytecode-test-support GTest::gtest_main
 )

@@ -1,6 +1,5 @@
 add_executable(lama-virtual-machine
     src/main.cpp
-    src/report_error.hpp
 )
 target_link_libraries(lama-virtual-machine PRIVATE lama-bytecode-runner lama-diagnostics)
 

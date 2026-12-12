@@ -1,6 +1,5 @@
 #include <array>
 #include <cstdint>
-#include <stdexcept>
 #include <variant>
 
 #include <gtest/gtest.h>
@@ -8,6 +7,7 @@
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/translate_modules.hpp"
 #include "code_bytes.hpp"
+#include "diagnostics/error.hpp"
 #include "diagnostics/program_error.hpp"
 #include "execution/vm/vm.hpp"
 #include "stdlib/std_functions.hpp"
@@ -79,13 +79,17 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
   ASSERT_EQ(functions.size(), 3u);
   EXPECT_EQ(vm.Functions().Size(), functions.size() + stdlib::StdFunctions().size());
   EXPECT_EQ(vm.Code().Size(), code_size);
-  EXPECT_THROW(vm.Functions().GetEntry(functions.front().id), std::logic_error);
+  EXPECT_THROW(vm.Functions().GetEntry(functions.front().id), diagnostics::Error);
   code::PublishFunctions(vm.GetContext(), translated.updates);
 
   const auto helper = vm.Functions().GetEntry(functions.back().id);
+  const auto& body = vm.Code().GetFunctionCode(helper);
   // The execution cursor is after BEGIN (9) and CONST (5), the file offset after BEGIN (9) and LINE (5).
-  EXPECT_EQ(vm.Code().GetSourcePositionBefore(helper, code::CodeIndex{helper.value + 14}),
-            (code::SourcePosition{"Library", helper_offset + 14, 1}));
+  const auto* position = body.GetExecutingInstruction(code::CodeIndex{helper.value + 14});
+  ASSERT_NE(position, nullptr);
+  EXPECT_EQ(position->start.value, 9u);
+  EXPECT_EQ(position->source,
+            (code::SourcePosition{"Library", diagnostics::DistributionOffset{helper_offset + 14}, 1}));
 
   struct Finished {};
   const std::array arguments{BoxInteger(0), BoxInteger(0)};

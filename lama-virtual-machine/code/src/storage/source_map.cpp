@@ -4,34 +4,39 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
-#include <stdexcept>
-#include <string>
 #include <utility>
+
+#include "code/operations/core/control_flow.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 
-diagnostics::ModuleLocation ToDiagnosticLocation(const SourcePosition& source) {
-  return {source.module, source.line, source.byte_offset};
-}
-
-void SourceMap::AddInstruction(std::uint32_t instruction_offset, std::optional<SourcePosition> source) {
-  positions_.push_back({instruction_offset, std::move(source)});
+void SourceMap::AddInstruction(BodyOffset start, OpId operation, std::optional<SourcePosition> source) {
+  positions_.push_back({start, std::move(source)});
+  if (positions_.size() == 1) starts_with_begin_ = start.value == 0 && operation == core::Begin::id;
 }
 
 void SourceMap::SetEntryLine(std::optional<std::uint32_t> line) {
-  if (positions_.empty() || !positions_.front().source) {
-    throw std::logic_error("function entry has no source position");
+  if (positions_.empty() || !starts_with_begin_ || !positions_.front().source) {
+    throw diagnostics::Error("function entry has no source position");
   }
   positions_.front().source->line = line;
 }
 
-std::optional<SourcePosition> SourceMap::GetSourcePositionBefore(std::uint32_t cursor_offset) const {
-  const auto next = std::lower_bound(
-      positions_.begin(), positions_.end(), cursor_offset,
-      [](const Position& position, std::uint32_t offset) noexcept { return position.byte_offset < offset; });
-  if (next != positions_.begin()) return std::prev(next)->source;
-  if (next != positions_.end() && next->byte_offset == cursor_offset) return next->source;
-  throw std::out_of_range("no instruction before body cursor " + std::to_string(cursor_offset));
+const InstructionPosition* SourceMap::Find(BodyOffset start) const noexcept {
+  const auto it =
+      std::ranges::lower_bound(positions_, start.value, {}, [](const auto& item) { return item.start.value; });
+  return it != positions_.end() && it->start == start ? &*it : nullptr;
+}
+
+const InstructionPosition* SourceMap::Before(std::size_t cursor) const noexcept {
+  const auto it = std::ranges::lower_bound(positions_, cursor, {}, [](const auto& item) { return item.start.value; });
+  return it == positions_.begin() ? nullptr : &*std::prev(it);
+}
+
+std::optional<SourcePosition> SourceMap::Entry() const {
+  if (positions_.empty() || !starts_with_begin_) return std::nullopt;
+  return positions_.front().source;
 }
 
 }  // namespace lama::code

@@ -12,6 +12,7 @@
 
 #include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 
@@ -46,28 +47,33 @@ class FunctionTable {
   void SetArgumentCount(FunctionId function, std::uint32_t argument_count);
 
   /// @brief Gets the declared argument count of a function.
+  /// @throws lama::diagnostics::Error If the function or its argument count is unknown.
   std::uint32_t GetArgumentCount(FunctionId function) const;
 
   /// @brief Registers a native target; its signature counts Lama value arguments.
-  /// @throws std::invalid_argument For a null adapter.
-  /// @throws std::length_error If the table is full.
+  /// @throws lama::diagnostics::Error For a null adapter or a full table.
   FunctionId RegisterNative(NativeFunction function, std::string diagnostic_name = {});
 
   /// @brief Associates an owned display name with a registered function ID for diagnostics.
   void SetDiagnosticName(FunctionId function, std::string name);
 
+  /// @brief Copies the stable name and the specified version's original entry for a diagnostic.
+  diagnostics::FunctionInfo Describe(FunctionId function,
+                                     const std::optional<diagnostics::SourcePosition>& entry = {}) const;
+
   /// @brief Returns the qualified name, or an empty view for an unnamed function.
   std::string_view GetDiagnosticName(FunctionId function) const;
 
-  /// @throws std::out_of_range For an unknown function.
+  /// @brief Returns a registered function.
+  /// @throws lama::diagnostics::Error For an unknown function.
   /// References remain valid after further registrations and publications.
   const FunctionEntry& Get(FunctionId function) const;
 
   /// @brief Returns a registered function without checking its ID.
   const FunctionEntry& GetUnsafe(FunctionId function) const noexcept { return functions_[function.value]; }
 
-  /// @throws std::out_of_range For an unknown function.
-  /// @throws std::logic_error For a native target or a registered but unpublished function.
+  /// @brief Returns the entry of a published bytecode function.
+  /// @throws lama::diagnostics::Error For an unknown, native or unpublished function.
   CodeIndex GetEntry(FunctionId function) const;
 
   /// @brief Returns a published bytecode entry without checking its ID, target kind or publication.

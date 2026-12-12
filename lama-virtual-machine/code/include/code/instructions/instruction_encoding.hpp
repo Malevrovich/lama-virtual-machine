@@ -4,11 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <stdexcept>
 
 #include "code/identifiers.hpp"
 #include "code/operations/operation.hpp"
 #include "code/operations/operation_registry.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code::detail {
 
@@ -24,7 +24,7 @@ void WriteOpcode(std::span<std::byte> code, std::size_t& cursor, OpId operation)
 
 /// @brief Decodes the numeric opcode before registry lookup.
 /// The supplied reader controls byte bounds.
-/// With CheckExtension, a continuation after the second EXT group throws std::out_of_range.
+/// With CheckExtension, a continuation after the second EXT group throws lama::diagnostics::Error.
 template <bool CheckExtension, typename TakeByte>
 inline std::uint32_t DecodeOpcodeValue(TakeByte take_byte) noexcept(!CheckExtension && noexcept(take_byte()));
 
@@ -34,7 +34,7 @@ template <std::unsigned_integral Offset>
 inline OpId DecodeOpcode(std::span<const std::byte> code, Offset& cursor) noexcept;
 
 /// @brief Reads a registered operation ID from unverified bytes.
-/// @throws std::out_of_range For a truncated opcode, overflowing EXT encoding or an unregistered operation.
+/// @throws lama::diagnostics::Error For a truncated opcode, overflowing EXT encoding or an unregistered operation.
 OpId ReadOpcode(std::span<const std::byte> code, std::size_t& cursor, const OperationRegistry& registry);
 
 template <bool CheckExtension, typename TakeByte>
@@ -49,7 +49,7 @@ inline std::uint32_t DecodeOpcodeValue(TakeByte take_byte) noexcept(!CheckExtens
   const auto high = take_byte();
   if constexpr (CheckExtension) {
     if ((high & 0x80) != 0) [[unlikely]] {
-      throw std::out_of_range("EXT opcode overflow");
+      throw diagnostics::Error("EXT opcode overflow");
     }
   }
   return 255 + ((low & 0x7f) | (high << 7));

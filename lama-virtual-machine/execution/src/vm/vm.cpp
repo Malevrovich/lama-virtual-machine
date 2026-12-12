@@ -14,6 +14,10 @@
 #include "diagnostics/program_error.hpp"
 
 namespace lama::execution {
+static diagnostics::ModuleLocation ToDiagnosticLocation(const code::SourcePosition& source) {
+  return {source.module, source.line, source.instruction ? std::optional{source.instruction->value} : std::nullopt};
+}
+
 Vm::Vm(VmLimits limits)
     : functions_(limits.function_capacity),
       code_(operations_, limits.code_capacity),
@@ -28,7 +32,7 @@ code::CodeIndex Vm::CheckModuleEntryArgumentCount(code::FunctionId function, std
   const auto entry = functions_.GetEntry(function);
   const auto expected = functions_.GetArgumentCount(function);
   if (expected != argument_count) {
-    if (const auto source = code_.GetSourcePositionBefore(entry, entry)) {
+    if (const auto source = code_.GetFunctionCode(entry).Positions().Entry()) {
       throw diagnostics::ProgramError(
           std::format("entry function has the wrong argument count (expected {}, got {})", expected, argument_count),
           ToDiagnosticLocation(*source));
@@ -60,6 +64,8 @@ code::CodeIndex Vm::CheckModuleEntryArgumentCount(code::FunctionId function, std
       const auto operation = TakeOpcode();
       operations_.GetHandler(operation)(*this, operation);
     }
+  } catch (diagnostics::Error&) {
+    throw;
   } catch (const diagnostics::ProgramError& error) {
     if (!frames_.Empty() && std::holds_alternative<std::monostate>(error.Where())) {
       if (const auto source = CurrentSourcePosition()) {
@@ -96,11 +102,10 @@ void Vm::FinishModule() {
 code::OpId Vm::TakeOpcode() noexcept { return code::detail::DecodeOpcode(code_.Bytes(), ip_.value); }
 
 std::optional<code::SourcePosition> Vm::CurrentSourcePosition() const {
-  try {
-    return code_.GetSourcePositionBefore(frames_.Current().body_entry_ip, ip_);
-  } catch (const std::out_of_range&) {
-    return std::nullopt;
-  }
+  const auto* body = code_.FindFunctionCode(frames_.Current().body_entry_ip);
+  if (!body) return std::nullopt;
+  const auto* position = body->GetExecutingInstruction(ip_);
+  return position ? position->source : std::nullopt;
 }
 
 std::string Vm::DescribeError(const char* message) const {
@@ -111,7 +116,7 @@ std::string Vm::DescribeError(const char* message) const {
 }
 
 std::string Vm::DescribeFunctionError(const char* message) const {
-  const auto function = code_.GetFunctionCode(frames_.Current().body_entry_ip).owner;
+  const auto function = code_.GetFunctionCode(frames_.Current().body_entry_ip).Owner();
   return std::format("FunctionId {}, IP {}: {}", function.value, ip_.value, message);
 }
 

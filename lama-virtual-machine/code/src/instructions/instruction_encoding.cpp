@@ -3,12 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <stdexcept>
 
 #include "binary_io/bytes.hpp"
 #include "code/identifiers.hpp"
 #include "code/operations/operation.hpp"
 #include "code/operations/operation_registry.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code::detail {
 
@@ -49,7 +49,7 @@ void WriteOpcode(std::span<std::byte> code, std::size_t& cursor, OpId operation)
 OpId ReadOpcode(std::span<const std::byte> code, std::size_t& cursor, const OperationRegistry& registry) {
   return registry.Cast(DecodeOpcodeValue<true>([&]() {
     if (cursor >= code.size()) [[unlikely]] {
-      throw std::out_of_range("opcode extends past the current function body");
+      throw diagnostics::Error("opcode extends past the current function body");
     }
     return std::to_integer<std::uint32_t>(code[cursor++]);
   }));

@@ -1,11 +1,11 @@
 #include "code/operations/operation_registry.hpp"
 
 #include <cstdint>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "code/operations/core_operations.hpp"
+#include "diagnostics/error.hpp"
 #include "operations/operation_validation.hpp"
 
 namespace lama::code {
@@ -13,13 +13,13 @@ namespace {
 
 void ValidateStackCount(const OperationDesc& desc, const StackCount& count) {
   if (!detail::IsValidStackCount(desc.operands, count)) {
-    throw std::invalid_argument("operation " + desc.mnemonic + ": stack count must reference an unsigned operand");
+    throw diagnostics::Error("operation {}: stack count must reference an unsigned operand", desc.mnemonic);
   }
 }
 
 void ValidateRegistration(const OperationDesc& desc, OperationHandler handler) {
-  if (desc.mnemonic.empty()) throw std::invalid_argument("operation mnemonic must not be empty");
-  if (handler == nullptr) throw std::invalid_argument("operation " + desc.mnemonic + ": null handler");
+  if (desc.mnemonic.empty()) throw diagnostics::Error("operation mnemonic must not be empty");
+  if (handler == nullptr) throw diagnostics::Error("operation {}: null handler", desc.mnemonic);
 
   ValidateStackCount(desc, desc.stack.required);
   ValidateStackCount(desc, desc.stack.popped);
@@ -57,7 +57,7 @@ OpId OperationRegistry::RegisterExtended(OperationDesc desc, OperationHandler ha
 
 OpId OperationRegistry::RegisterAt(std::uint32_t& next, OperationDesc desc, OperationHandler handler) {
   if (next > kMaxOpId) {
-    throw std::length_error("operation registry exhausted the two-byte EXT opcode range");
+    throw diagnostics::Error("operation registry exhausted the two-byte EXT opcode range");
   }
 
   const OpId id{next};
@@ -70,7 +70,7 @@ OpId OperationRegistry::RegisterAt(std::uint32_t& next, OperationDesc desc, Oper
 
 OpId OperationRegistry::Cast(std::uint32_t opcode) const {
   if (opcode > kMaxOpId || descriptions_[opcode].mnemonic.empty()) {
-    throw std::out_of_range("unknown OpId " + std::to_string(opcode));
+    throw diagnostics::Error("unknown OpId {}", opcode);
   }
   return CastUnsafe(opcode);
 }

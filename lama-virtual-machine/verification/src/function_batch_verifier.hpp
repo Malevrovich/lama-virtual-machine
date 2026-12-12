@@ -8,12 +8,12 @@
 
 #include "code/identifiers.hpp"
 #include "code/program_context.hpp"
+#include "code/storage/source_map.hpp"
 
 namespace lama::code {
 
 class FunctionBody;
 struct FunctionUpdate;
-struct SourcePosition;
 
 namespace detail {
 
@@ -33,6 +33,7 @@ class FunctionVerifier {
     std::optional<CodeIndex> published_entry;
   };
 
+  diagnostics::Location GetLocation(const FunctionUpdate& update, std::optional<BodyOffset> offset) const;
   void CheckUpdate(const FunctionUpdate& update);
 
   void CheckInstructions(const FunctionBody& body) const;

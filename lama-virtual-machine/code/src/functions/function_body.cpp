@@ -14,10 +14,6 @@ FunctionBody::FunctionBody(FunctionId owner, std::vector<std::byte> bytes, Sourc
       source_map_(std::move(source_map)),
       relocation_offsets_(std::move(relocation_offsets)) {}
 
-std::optional<SourcePosition> FunctionBody::GetSourcePositionBefore(std::uint32_t offset) const {
-  return source_map_.GetSourcePositionBefore(offset);
-}
-
 void FunctionBody::CopyTo(std::span<std::byte> destination, CodeIndex entry) const noexcept {
   std::copy(bytes_.begin(), bytes_.end(), destination.begin());
 

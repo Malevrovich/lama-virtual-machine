@@ -1,13 +1,12 @@
 #include "verifiers/slot_verifier.hpp"
 
 #include <cstdint>
-#include <format>
 
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/operations/core/control_flow.hpp"
 #include "code/operations/core/variables.hpp"
-#include "diagnostics/program_error.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code::detail {
 
@@ -21,8 +20,7 @@ void SlotVerifier::Visit(const InstructionView& instruction) {
     case core::StoreFrame::id.Value(): {
       const auto slot = ReadU32(instruction.operands, 0);
       if (slot >= frame_slot_count) {
-        throw diagnostics::ProgramError(std::format("frame slot offset {} is out of range", slot),
-                                        diagnostics::CodeLocation{instruction.next_offset});
+        throw diagnostics::Error("frame slot {} is out of range (frame size: {})", slot, frame_slot_count);
       }
       return;
     }
@@ -30,9 +28,7 @@ void SlotVerifier::Visit(const InstructionView& instruction) {
     case core::StoreGlobal::id.Value(): {
       const auto slot = ReadU32(instruction.operands, 0);
       if (slot >= allocated_global_count) {
-        throw diagnostics::ProgramError(
-            std::format("unallocated global slot {} ({} allocated)", slot, allocated_global_count),
-            diagnostics::CodeLocation{instruction.next_offset});
+        throw diagnostics::Error("unallocated global slot {} ({} allocated)", slot, allocated_global_count);
       }
       return;
     }

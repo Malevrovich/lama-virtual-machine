@@ -1,12 +1,12 @@
 #include <array>
 #include <cstddef>
 #include <optional>
-#include <stdexcept>
-#include <string_view>
+#include <variant>
 #include <vector>
 
 #include "code/functions/function_update.hpp"
 #include "code/instructions/instruction_traversal.hpp"
+#include "diagnostics/error.hpp"
 #include "support.hpp"
 #include "verification/function_publication.hpp"
 
@@ -69,17 +69,17 @@ TEST_F(ExecutionSmoke, KeepsThePreviousTargetOnFailedReplacement) {
   broken.Emit(code::core::Const{}, 99).Emit(code::core::End{});
   const auto update = PrepareUpdate(std::move(broken));
   const auto initial_size = vm.Code().Size();
-  EXPECT_THROW(PublishConstant(root, 42), std::logic_error);
+  EXPECT_THROW(PublishConstant(root, 42), diagnostics::Error);
   vm.Functions().SetArgumentCount(root, 0);
-  EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), std::invalid_argument);
+  EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), diagnostics::Error);
   EXPECT_EQ(vm.Code().Size(), initial_size);
-  EXPECT_THROW(vm.Functions().GetEntry(root), std::logic_error);
+  EXPECT_THROW(vm.Functions().GetEntry(root), diagnostics::Error);
 
   PublishConstant(root, 42);
   const auto previous = vm.Functions().GetEntry(root);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
   const auto code_size = vm.Code().Size();
-  EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), std::invalid_argument);
+  EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), diagnostics::Error);
   EXPECT_EQ(vm.Code().Size(), code_size);
   EXPECT_EQ(vm.Functions().GetEntry(root), previous);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
@@ -92,7 +92,7 @@ TEST_F(ExecutionSmoke, RejectsAnIncompleteBodyBeforePlacement) {
   auto body = Body(root);
   body.Emit(code::core::Const{}, 42);
   const auto size = vm.Code().Size();
-  EXPECT_THROW(Publish(std::move(body)), std::invalid_argument);
+  EXPECT_THROW(Publish(std::move(body)), diagnostics::Error);
   EXPECT_EQ(vm.Code().Size(), size);
 }
 
@@ -106,10 +106,12 @@ TEST_F(ExecutionSmoke, RejectsExtContinuationAfterTwoGroups) {
   code.insert(code.begin() + opcode_offset, {std::byte{0xff}, std::byte{0x80}, std::byte{0x80}});
 
   try {
-    code::VisitInstructions<true>(code, vm.Operations(), root);
+    code::VisitInstructions<true>(code, vm.Operations());
     FAIL() << "Expected EXT overflow";
-  } catch (const std::invalid_argument& error) {
-    EXPECT_NE(std::string_view(error.what()).find("EXT opcode overflow"), std::string_view::npos);
+  } catch (const diagnostics::Error& error) {
+    EXPECT_STREQ(error.what(), "EXT opcode overflow");
+    EXPECT_EQ(std::get<code::BodyOffset>(error.Pending()), code::BodyOffset{opcode_offset});
+    EXPECT_TRUE(error.Frames().empty());
   }
 }
 
@@ -127,28 +129,36 @@ TEST_F(ExecutionSmoke, RejectsABatchWithAnUnknownCall) {
   try {
     code::PublishFunctions(vm.GetContext(), updates);
     FAIL() << "invalid batch was published";
-  } catch (const std::runtime_error& error) {
-    EXPECT_NE(std::string_view(error.what()).find("unknown FunctionId 999"), std::string_view::npos);
+  } catch (const diagnostics::Error& error) {
+    EXPECT_STREQ(error.what(), "unknown FunctionId 999");
+    ASSERT_FALSE(error.Frames().empty());
+    EXPECT_EQ(error.Frames().front().stage, diagnostics::Stage::kVerification);
+    EXPECT_EQ(error.Frames().front().location.executable, code::BodyOffset{9});
   }
   EXPECT_EQ(vm.Code().Size(), code_size);
-  EXPECT_THROW(vm.Functions().GetEntry(root), std::logic_error);
-  EXPECT_THROW(vm.Functions().GetEntry(leaf), std::logic_error);
+  EXPECT_THROW(vm.Functions().GetEntry(root), diagnostics::Error);
+  EXPECT_THROW(vm.Functions().GetEntry(leaf), diagnostics::Error);
   EXPECT_EQ(side_effects, 0);
 }
 
 TEST_F(ExecutionSmoke, RejectsACallWithMismatchedArity) {
   const auto native = vm.Functions().RegisterNative({1, Seven});
   const auto root = vm.Functions().Register(0);
-  auto body = Body(root);
-  body.Emit(code::core::Call{}, native, 0).Emit(code::core::End{});
-  try {
-    Publish(std::move(body));
-    FAIL() << "invalid call was published";
-  } catch (const std::runtime_error& error) {
-    EXPECT_NE(std::string_view(error.what())
-                  .find("CALL to a native function has the wrong argument count (expected 1, got 0)"),
-              std::string_view::npos);
-  }
+  const auto bytecode = Constant(1);
+  const auto check = [&](code::FunctionId target, unsigned count, const char* reason) {
+    auto body = Body(root);
+    body.Emit(code::core::Call{}, target, count).Emit(code::core::End{});
+    try {
+      Publish(std::move(body));
+      FAIL() << "invalid call was published";
+    } catch (const diagnostics::Error& error) {
+      EXPECT_STREQ(error.what(), reason);
+      ASSERT_FALSE(error.Frames().empty());
+      EXPECT_EQ(error.Frames().front().location.executable, code::BodyOffset{9});
+    }
+  };
+  check(native, 0, "CALL to native FunctionId 0 has the wrong argument count (expected 1, got 0)");
+  check(bytecode, 1, "CALL to bytecode FunctionId 2 has the wrong argument count (expected 0, got 1)");
 }
 
 }  // namespace

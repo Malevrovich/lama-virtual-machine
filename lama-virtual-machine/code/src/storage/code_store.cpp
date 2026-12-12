@@ -4,27 +4,31 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <stdexcept>
-#include <string>
 
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/core/control_flow.hpp"
 #include "code/program_context.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 
 FunctionCode::FunctionCode(const FunctionBody& body, CodeIndex entry)
-    : owner(body.Owner()),
-      entry_ip(entry),
-      byte_size(static_cast<std::uint32_t>(body.Bytes().size())),
-      source_map_(body.source_map_) {}
+    : owner_(body.Owner()),
+      entry_ip_(entry),
+      byte_size_(static_cast<std::uint32_t>(body.Bytes().size())),
+      source_map_(body.Positions()) {}
+
+const InstructionPosition* FunctionCode::GetExecutingInstruction(CodeIndex cursor) const noexcept {
+  if (cursor <= entry_ip_ || cursor.value - entry_ip_.value > byte_size_) return nullptr;
+  return source_map_.Before(cursor.value - entry_ip_.value);
+}
 
 CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : registry_(registry) {
   if (capacity < detail::OpcodeSize(core::Eof::id)) {
-    throw std::length_error("code capacity cannot fit EOF");
+    throw diagnostics::Error("code capacity cannot fit EOF");
   }
   if (capacity > std::numeric_limits<std::uint32_t>::max()) {
-    throw std::length_error("code capacity exceeds the u32 code-index range");
+    throw diagnostics::Error("code capacity exceeds the u32 code-index range");
   }
   code_.resize(capacity);
   detail::WriteOpcode(code_, size_, core::Eof::id);
@@ -33,7 +37,7 @@ CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : 
 CodeIndex CodeStore::Append(const FunctionBody& body) {
   const auto byte_size = body.Bytes().size();
   if (byte_size > Capacity() - size_) {
-    throw std::length_error("code store exhausted for FunctionId " + std::to_string(body.Owner().value));
+    throw diagnostics::Error("code store exhausted");
   }
 
   const CodeIndex entry{static_cast<std::uint32_t>(size_)};
@@ -44,21 +48,13 @@ CodeIndex CodeStore::Append(const FunctionBody& body) {
 }
 
 const FunctionCode& CodeStore::GetFunctionCode(CodeIndex entry) const {
-  const auto found = std::lower_bound(
-      entries_.begin(), entries_.end(), entry,
-      [](const FunctionCode& function_code, CodeIndex value) noexcept { return function_code.entry_ip < value; });
-  if (found == entries_.end() || found->entry_ip != entry) {
-    throw std::out_of_range("unknown function code at CodeIndex " + std::to_string(entry.value));
-  }
-  return *found;
+  if (const auto* body = FindFunctionCode(entry)) return *body;
+  throw diagnostics::Error("unknown function code at CodeIndex {}", entry.value);
 }
 
-std::optional<SourcePosition> CodeStore::GetSourcePositionBefore(CodeIndex entry, CodeIndex cursor) const {
-  const auto& body = GetFunctionCode(entry);
-  if (cursor < entry || cursor.value - entry.value > body.byte_size) {
-    throw std::out_of_range("cursor is outside the function body");
-  }
-  return body.source_map_.GetSourcePositionBefore(cursor.value - entry.value);
+const FunctionCode* CodeStore::FindFunctionCode(CodeIndex entry) const noexcept {
+  const auto found = std::ranges::lower_bound(entries_, entry, {}, &FunctionCode::Entry);
+  return found != entries_.end() && found->Entry() == entry ? &*found : nullptr;
 }
 
 const OperationRegistry& ProgramContext::Operations() const noexcept { return code.Operations(); }

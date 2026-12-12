@@ -28,8 +28,8 @@ class OperationRegistry {
   OperationRegistry& operator=(const OperationRegistry&) = delete;
 
   /// @brief Owns desc and returns a fresh @ref lama::code::OpId.
-  /// @throws std::invalid_argument For an empty mnemonic, null handler or inconsistent metadata.
-  /// @throws std::length_error If the next ID would exceed @ref lama::code::kMaxOpId.
+  /// @throws lama::diagnostics::Error For an empty mnemonic, null handler, inconsistent metadata
+  /// or an ID beyond @ref lama::code::kMaxOpId.
   /// A failed registration leaves previous entries and the next ID unchanged.
   OpId Register(OperationDesc desc, OperationHandler handler);
 
@@ -39,7 +39,7 @@ class OperationRegistry {
   OpId RegisterExtended(OperationDesc desc, OperationHandler handler);
 
   /// @brief Converts a numeric opcode to a registered operation ID.
-  /// @throws std::out_of_range If opcode exceeds the encodable range or has not been registered.
+  /// @throws lama::diagnostics::Error If opcode exceeds the encodable range or has not been registered.
   OpId Cast(std::uint32_t opcode) const;
 
   /// @brief Converts an opcode without checks when executing verified code.

@@ -3,7 +3,6 @@ add_library(lama-code STATIC
     src/functions/function_builder.cpp
     src/functions/function_table.cpp
     src/instructions/instruction_encoding.cpp
-    src/instructions/instruction_traversal.cpp
     src/operations/operation_registry.cpp
     src/operations/operation_validation.hpp
     src/storage/code_store.cpp

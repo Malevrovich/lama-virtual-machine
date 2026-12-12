@@ -32,7 +32,7 @@ std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path) {
   const auto main_name = main_path.stem().string();
   std::vector<LoadedModule> modules;
   std::vector<PendingModule> pending;
-  pending.push_back({{main_name, LoadModule(main_path, main_path)}});
+  pending.push_back({{main_name, LoadModule(main_path, main_path), main_path}});
   std::unordered_map<std::string, LoadState> states{{main_name, LoadState::kPending}};
 
   // Finish each module after visiting its imports in file order.
@@ -62,7 +62,7 @@ std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path) {
                                       diagnostics::ModuleLocation{.module = importer.name});
     }
     const auto path = directory / (name + ".bc");
-    pending.push_back({{name, LoadModule(path, diagnostics::ImportLocation{importer.name, name, path})}});
+    pending.push_back({{name, LoadModule(path, diagnostics::ImportLocation{importer.name, name, path}), path}});
   }
   return modules;
 }

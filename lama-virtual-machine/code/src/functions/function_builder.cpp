@@ -4,12 +4,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <stdexcept>
-#include <string>
 #include <utility>
 
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/operation_registry.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 namespace {
@@ -41,7 +40,7 @@ FunctionBuilder::FunctionBuilder(const OperationRegistry& registry, FunctionId o
 
 Label FunctionBuilder::NewLabel() {
   if (labels_.size() > std::numeric_limits<std::uint32_t>::max()) {
-    throw std::length_error("function body exhausted the u32 label range");
+    throw diagnostics::Error("function body exhausted the u32 label range");
   }
 
   const Label label{static_cast<std::uint32_t>(labels_.size())};
@@ -51,8 +50,8 @@ Label FunctionBuilder::NewLabel() {
 }
 
 void FunctionBuilder::Bind(Label label) {
-  if (label.value >= labels_.size()) throw std::out_of_range("unknown label " + std::to_string(label.value));
-  if (labels_[label.value]) throw std::invalid_argument("label " + std::to_string(label.value) + " is already bound");
+  if (label.value >= labels_.size()) throw diagnostics::Error("unknown label {}", label.value);
+  if (labels_[label.value]) throw diagnostics::Error("label {} is already bound", label.value);
 
   labels_[label.value] = static_cast<std::uint32_t>(bytes_.size());
 }
@@ -78,33 +77,33 @@ const OperationDesc& FunctionBuilder::CheckOperation(OpId operation, std::size_t
   const auto& desc = registry_.GetDescription(operation);
 
   if (desc.operands.size() != operand_count) {
-    throw std::invalid_argument("operation " + desc.mnemonic + ": incompatible operand count");
+    throw diagnostics::Error("operation {}: incompatible operand count", desc.mnemonic);
   }
 
   return desc;
 }
 
 FunctionBuilder::EncodedOperand FunctionBuilder::EncodeSigned(OperandKind kind, std::int64_t value) {
-  if (!Matches(kind, value)) throw std::invalid_argument("numeric operand has incompatible type or value");
+  if (!Matches(kind, value)) throw diagnostics::Error("numeric operand has incompatible type or value");
   return {.value = static_cast<std::uint32_t>(value)};
 }
 
 FunctionBuilder::EncodedOperand FunctionBuilder::EncodeUnsigned(OperandKind kind, std::uint64_t value) {
   if (value > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-    throw std::invalid_argument("numeric operand exceeds the supported range");
+    throw diagnostics::Error("numeric operand exceeds the supported range");
   }
 
   return EncodeSigned(kind, static_cast<std::int64_t>(value));
 }
 
 FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, FunctionId function) {
-  if (kind != OperandKind::kFunctionId) throw std::invalid_argument("expected a FunctionId operand");
+  if (kind != OperandKind::kFunctionId) throw diagnostics::Error("expected a FunctionId operand");
   return {.value = function.value};
 }
 
 FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, Label label) const {
-  if (kind != OperandKind::kCodeIndex) throw std::invalid_argument("expected a label operand");
-  if (label.value >= labels_.size()) throw std::out_of_range("unknown label " + std::to_string(label.value));
+  if (kind != OperandKind::kCodeIndex) throw diagnostics::Error("expected a label operand");
+  if (label.value >= labels_.size()) throw diagnostics::Error("unknown label {}", label.value);
 
   return {.target = label};
 }
@@ -116,7 +115,7 @@ void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& des
   for (const auto kind : desc.operands) size += detail::OperandSize(kind);
 
   if (size > std::numeric_limits<std::uint32_t>::max() - bytes_.size()) {
-    throw std::length_error("function body exceeds the u32 code-index range");
+    throw diagnostics::Error("function body exceeds the u32 code-index range");
   }
 
   const auto relocation_count = relocations_.size();
@@ -134,7 +133,7 @@ void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& des
 
     bytes_.resize(bytes_.size() + size);
 
-    source_map_.AddInstruction(static_cast<std::uint32_t>(instruction_offset), std::move(source));
+    source_map_.AddInstruction(BodyOffset{instruction_offset}, operation, std::move(source));
   } catch (...) {
     bytes_.resize(instruction_offset);
     relocations_.resize(relocation_count);
@@ -154,11 +153,10 @@ void FunctionBuilder::ValidateLabels() const {
   for (const auto& relocation : relocations_) {
     const auto offset = labels_[relocation.target.value];
 
-    if (!offset) throw std::invalid_argument("unbound label " + std::to_string(relocation.target.value));
+    if (!offset) throw diagnostics::Error("unbound label {}", relocation.target.value);
 
     if (*offset >= bytes_.size()) {
-      throw std::invalid_argument("label " + std::to_string(relocation.target.value) +
-                                  " does not target an instruction");
+      throw diagnostics::Error("label {} does not target an instruction", relocation.target.value);
     }
   }
 }

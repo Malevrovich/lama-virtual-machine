@@ -91,7 +91,9 @@ class ModuleTranslator {
                                std::string_view mnemonic) const;
 
   code::FunctionBuilder& RequireBody(std::uint32_t offset, std::string_view mnemonic);
-  code::SourcePosition SourceAt(std::uint32_t offset) const { return {std::string(name_), offset, line_}; }
+  code::SourcePosition SourceAt(std::uint32_t offset) const {
+    return {std::string(name_), diagnostics::DistributionOffset{offset}, line_};
+  }
 
   const code::OperationRegistry& operations_;
   CallLinker& linker_;

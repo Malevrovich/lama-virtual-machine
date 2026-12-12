@@ -2,48 +2,43 @@
 
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <vector>
 
-#include "diagnostics/program_error.hpp"
+#include "code/identifiers.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 
-/// @brief Original distribution-bytecode position, retained when code moves between functions.
-struct SourcePosition {
-  std::string module;
-  std::uint32_t byte_offset{};
-  std::optional<std::uint32_t> line;
-  bool operator==(const SourcePosition&) const = default;
-};
+using diagnostics::BodyOffset;
+using diagnostics::SourcePosition;
 
-/// @brief Uses the original bytecode position as the location of a diagnostic.
-diagnostics::ModuleLocation ToDiagnosticLocation(const SourcePosition& source);
+struct InstructionPosition {
+  BodyOffset start;
+  std::optional<SourcePosition> source;
+};
 
 /// @brief Instruction boundaries and source positions relative to the beginning of a body.
 class SourceMap {
  public:
   /// @brief Records an instruction, including synthetic instructions without an original position.
-  /// @pre instruction_offset is greater than every previously recorded instruction offset.
-  void AddInstruction(std::uint32_t instruction_offset, std::optional<SourcePosition> source);
+  /// @pre start is greater than every previously recorded instruction offset.
+  void AddInstruction(BodyOffset start, OpId operation, std::optional<SourcePosition> source);
 
   /// @brief Sets the line of the entry instruction, keeping its module and byte offset.
-  /// @throws std::logic_error If the entry instruction has no source position.
+  /// @throws lama::diagnostics::Error If the entry instruction has no source position.
   void SetEntryLine(std::optional<std::uint32_t> line);
 
-  /// @brief Maps a raw next-byte cursor to the nearest preceding instruction's source position.
-  /// At the first instruction's start, returns that instruction's source position.
-  /// @throws std::out_of_range If the cursor precedes the first instruction or the map is empty.
-  /// The caller checks the body's upper bound.
-  std::optional<SourcePosition> GetSourcePositionBefore(std::uint32_t cursor_offset) const;
+  /// @brief Finds an exact instruction start. A synthetic instruction has an empty source.
+  const InstructionPosition* Find(BodyOffset start) const noexcept;
+  /// @brief Last instruction starting strictly before a checked next-byte cursor.
+  const InstructionPosition* Before(std::size_t cursor) const noexcept;
+
+  /// @brief Original BEGIN position if recorded, independent of the failing instruction.
+  std::optional<SourcePosition> Entry() const;
 
  private:
-  struct Position {
-    std::uint32_t byte_offset;
-    std::optional<SourcePosition> source;
-  };
-
-  std::vector<Position> positions_;
+  std::vector<InstructionPosition> positions_;
+  bool starts_with_begin_{};
 };
 
 }  // namespace lama::code

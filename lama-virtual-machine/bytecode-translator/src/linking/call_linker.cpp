@@ -93,6 +93,9 @@ CallLinker::Target& CallLinker::ReserveTarget(std::size_t module, std::uint32_t 
 code::FunctionId CallLinker::DefineFunction(std::size_t module, std::uint32_t offset, std::uint32_t argument_count) {
   auto& target = ReserveTarget(module, offset);
   functions_.SetArgumentCount(target.id, argument_count);
+  if (offset == 0 && !target.export_name) {
+    functions_.SetDiagnosticName(target.id, std::format("{}.__entry_point", modules_[module].name));
+  }
   return target.id;
 }
 

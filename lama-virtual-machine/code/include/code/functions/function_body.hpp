@@ -17,13 +17,11 @@ class FunctionBody {
   FunctionId Owner() const noexcept { return owner_; }
   /// @brief Instruction bytes with body-relative targets.
   std::span<const std::byte> Bytes() const noexcept { return bytes_; }
-  /// @brief Finds the original position of the instruction preceding a body-relative byte offset.
-  std::optional<SourcePosition> GetSourcePositionBefore(std::uint32_t offset) const;
+  const SourceMap& Positions() const noexcept { return source_map_; }
 
  private:
   friend class FunctionBuilder;
   friend class CodeStore;
-  friend struct FunctionCode;
 
   FunctionBody(FunctionId owner, std::vector<std::byte> bytes, SourceMap source_map,
                std::vector<std::uint32_t> relocation_offsets) noexcept;

@@ -8,6 +8,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -72,6 +73,8 @@ struct Location {
   std::optional<BodyOffset> executable;
   std::optional<FunctionInfo> function;
 
+  /// @brief Adds the actual file path without losing a saved field offset.
+  void AttachFile(const std::filesystem::path& path);
   bool Empty() const noexcept { return !file && !source && !executable && !function; }
 };
 
@@ -107,6 +110,8 @@ class Error final : public std::runtime_error {
   template <typename Site, typename Resolver>
   void AddFrame(Stage stage, Resolver&& resolve);
 
+  /// @brief Associates a loaded module with its actual input file before the runner drops its module list.
+  void AttachModulePath(std::string_view module, const std::filesystem::path& path);
   /// @brief Completed operations, innermost first.
   std::span<const DiagnosticFrame> Frames() const noexcept { return frames_; }
 

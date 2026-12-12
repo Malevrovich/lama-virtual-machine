@@ -18,17 +18,25 @@ struct ProgramContext;
 
 /// @brief Placed executable code for one function, with its entry, size and source mapping.
 ///
-/// entry_ip is absolute within the shared code array; the source map retains body-relative offsets.
-struct FunctionCode {
-  FunctionId owner;
-  CodeIndex entry_ip;
-  std::uint32_t byte_size{};
+/// The entry is absolute within the shared code array. Source map offsets are relative to the body.
+class FunctionCode {
+ public:
+  FunctionId Owner() const noexcept { return owner_; }
+  CodeIndex Entry() const noexcept { return entry_ip_; }
+  std::uint32_t Size() const noexcept { return byte_size_; }
+  const SourceMap& Positions() const noexcept { return source_map_; }
+
+  /// @brief Resolves the handler's next unread byte in (Entry(), Entry() + Size()]. Returns null outside it.
+  const InstructionPosition* GetExecutingInstruction(CodeIndex cursor) const noexcept;
 
  private:
   friend class CodeStore;
 
   FunctionCode(const FunctionBody& body, CodeIndex entry);
 
+  FunctionId owner_;
+  CodeIndex entry_ip_;
+  std::uint32_t byte_size_;
   SourceMap source_map_;
 };
 
@@ -42,19 +50,16 @@ class CodeStore {
   static constexpr CodeIndex kEofEntry{0};
 
   /// @brief Allocates the final byte capacity and writes EOF at @ref lama::code::CodeStore::kEofEntry.
-  /// @throws std::length_error If capacity cannot fit EOF or exceeds the u32 code-index range.
+  /// @throws lama::diagnostics::Error If capacity cannot fit EOF or exceeds the u32 code-index range.
   CodeStore(const OperationRegistry& registry, std::size_t capacity);
 
   /// @brief Looks up placed function code by its exact entry, rejecting interior and unused positions.
-  /// @throws std::out_of_range For an unknown entry.
+  /// @throws lama::diagnostics::Error For an unknown entry.
   /// The returned reference may be invalidated when new code is placed.
   const FunctionCode& GetFunctionCode(CodeIndex entry) const;
 
-  /// @brief Resolves a raw execution cursor to the nearest preceding instruction's source position.
-  /// @throws std::out_of_range For an unknown entry or a cursor outside [entry, entry + byte_size].
-  /// At entry, uses the first instruction. At a later instruction's start, uses the preceding one.
-  /// The end cursor belongs to this version even if another version starts at that same index.
-  std::optional<SourcePosition> GetSourcePositionBefore(CodeIndex entry, CodeIndex cursor) const;
+  /// @brief Finds the active version even after its function has been republished.
+  const FunctionCode* FindFunctionCode(CodeIndex entry) const noexcept;
 
   /// @brief Initialized code bytes, including EOF; existing byte views remain valid after append.
   std::span<const std::byte> Bytes() const noexcept { return {code_.data(), size_}; }

@@ -11,18 +11,31 @@
 #include "code/functions/native_function.hpp"
 #include "code/program_context.hpp"
 #include "code/storage/code_store.hpp"
+#include "diagnostics/error.hpp"
 #include "verification/function_verifier.hpp"
 
 namespace lama::code {
 
 void PublishFunctions(ProgramContext context, std::span<const FunctionUpdate> updates) {
-  VerifyFunctionUpdates(context, updates);
+  try {
+    VerifyFunctionUpdates(context, updates);
+  } catch (diagnostics::Error& error) {
+    error.AddFrame(diagnostics::Stage::kPublication);
+    throw;
+  }
+
   std::vector<FunctionEntry::Target> targets;
   targets.reserve(updates.size());
   for (const auto& update : updates) {
     const auto& target = update.target;
     if (const auto* body = std::get_if<FunctionBody>(&target)) {
-      targets.emplace_back(BytecodeFunction{context.code.Append(*body)});
+      try {
+        targets.emplace_back(BytecodeFunction{context.code.Append(*body)});
+      } catch (diagnostics::Error& error) {
+        error.AddFrame(diagnostics::Stage::kPublication,
+                       {.function = context.functions.Describe(update.function, body->Positions().Entry())});
+        throw;
+      }
     } else {
       targets.emplace_back(std::get<NativeFunction>(target));
     }

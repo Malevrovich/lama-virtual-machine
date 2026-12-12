@@ -28,10 +28,10 @@ std::optional<FunctionVerifier::Signature> FunctionVerifier::FindTarget(Function
 }
 
 std::optional<SourcePosition> FunctionVerifier::EntrySource(const Signature& signature) const {
-  if (signature.pending_body) return signature.pending_body->GetSourcePositionBefore(0);
+  if (signature.pending_body) return signature.pending_body->Positions().Entry();
   if (signature.published_entry) {
     const auto entry = *signature.published_entry;
-    return context_.code.GetSourcePositionBefore(entry, entry);
+    return context_.code.GetFunctionCode(entry).Positions().Entry();
   }
   return std::nullopt;
 }
@@ -41,13 +41,14 @@ std::string FunctionVerifier::DescribeTarget(FunctionId target, const Signature&
   if (const auto name = context_.functions.GetDiagnosticName(target); !name.empty()) {
     description = std::format("'{}'", name);
   }
-  if (const auto source = EntrySource(signature)) {
+  if (const auto source = EntrySource(signature); source && source->instruction) {
     if (description.empty()) description = "function";
-    description += std::format(" at bytecode offset 0x{:08x} in {}", source->byte_offset,
+    description += std::format(" at bytecode offset 0x{:08x} in {}", source->instruction->value,
                                diagnostics::DescribeModule(source->module, source->line));
   }
   if (description.empty()) {
-    description = signature.pending_body || signature.published_entry ? "a bytecode function" : "a native function";
+    description = std::format(
+        "{} FunctionId {}", signature.pending_body || signature.published_entry ? "bytecode" : "native", target.value);
   }
   return description;
 }

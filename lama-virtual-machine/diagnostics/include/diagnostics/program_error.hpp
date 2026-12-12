@@ -27,7 +27,8 @@ struct ImportLocation {
   std::filesystem::path path;
 };
 
-using LegacyLocation = std::variant<std::monostate, std::filesystem::path, CodeLocation, ModuleLocation, ImportLocation>;
+using LegacyLocation =
+    std::variant<std::monostate, std::filesystem::path, CodeLocation, ModuleLocation, ImportLocation>;
 
 /// @brief An expected input or execution error with context that can be shown to the user.
 class ProgramError final : public std::runtime_error {

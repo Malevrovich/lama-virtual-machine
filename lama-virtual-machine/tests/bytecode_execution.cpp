@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <limits>
 #include <span>
 #include <stdexcept>
@@ -15,7 +16,7 @@
 
 #include "bytecode_file_test.hpp"
 #include "code_bytes.hpp"
-#include "report_error.hpp"
+#include "diagnostics/cli.hpp"
 
 namespace lama {
 namespace {
@@ -47,8 +48,11 @@ void ExportFunction(BytecodeFile& module, std::string_view name, std::int32_t en
   ++module.header.public_symbols_count;
 }
 
-[[noreturn]] void ExecVm(const char* executable, const std::filesystem::path& path) {
-  execl(executable, executable, path.c_str(), static_cast<char*>(nullptr));
+[[noreturn]] void ExecVm(const char* executable, const std::filesystem::path& path, bool debug) {
+  if (debug)
+    execl(executable, executable, "--debug", path.c_str(), static_cast<char*>(nullptr));
+  else
+    execl(executable, executable, path.c_str(), static_cast<char*>(nullptr));
   std::perror(executable);
   _exit(127);
 }
@@ -68,12 +72,12 @@ class BytecodeExecutionTest : public BytecodeFileTest {
   }
 
   void ExpectVmExit(const std::filesystem::path& path, int exit_code, std::string_view stderr_pattern,
-                    std::string_view expected_stdout = {}) const {
+                    std::string_view expected_stdout = {}, bool debug = false) const {
     const char* executable = std::getenv("LAMA_VM");
     ASSERT_NE(executable, nullptr);
 
     testing::internal::CaptureStdout();
-    EXPECT_EXIT(ExecVm(executable, path), testing::ExitedWithCode(exit_code),
+    EXPECT_EXIT(ExecVm(executable, path, debug), testing::ExitedWithCode(exit_code),
                 testing::MatchesRegex(std::string(stderr_pattern)));
     EXPECT_EQ(testing::internal::GetCapturedStdout(), expected_stdout);
   }
@@ -251,10 +255,11 @@ TEST_F(InvalidBytecodeTest, WrongArityIsReportedBeforeExecution) {
   const auto expect_wrong_arity = [&](std::string_view module, std::string_view target_location) {
     ExpectVmRejection(
         std::format("{}.bc", module),
-        std::format("module '{}:27': code at 0x{:08x}: "
-                    "CALL to function at bytecode offset 0x{:08x} in module '{}' has the wrong argument count "
-                    "\\(expected 0, got 1\\)",
-                    module, call, callee, target_location));
+        std::format(
+            "At {0}.bc 0x{1:08x}, in {0}.__entry_point\nAt executable bytecode offset 0x00000017\nVerification error: "
+            "CALL to function at bytecode offset 0x{2:08x} in module '{3}' has the wrong argument count "
+            "\\(expected 0, got 1\\)",
+            module, call, callee, target_location));
   };
   expect_wrong_arity("WrongArityNoLine", "WrongArityNoLine");
 
@@ -281,10 +286,16 @@ TEST_F(InvalidBytecodeTest, NativeCallArityNamesTarget) {
   const auto call = Offset(Opcode::kCall);
   WriteInt32(call + 1 + sizeof(std::int32_t), 0);
 
-  ExpectVmRejection("BadNativeCall.bc", std::format("module 'BadNativeCall:1': code at 0x{:08x}: "
-                                                    "CALL to 'Std\\.write' has the wrong argument count "
-                                                    "\\(expected 1, got 0\\)",
-                                                    call));
+  const auto path = SaveFile("Bad.bc");
+  std::ofstream(path.parent_path() / "Bad.lama") << "write(42)\n";
+  const std::string reason =
+      "Verification error: CALL to 'Std\\.write' has the wrong argument count \\(expected 1, got 0\\)\n";
+  ExpectVmExit(path, 1, "At Bad.lama:1, in Bad.__entry_point\n" + reason);
+  ExpectVmExit(path, 1,
+               std::format("At .*/Bad.lama:1, in Bad.__entry_point\nAt distribution-bytecode offset 0x{:08x}\n"
+                           "At executable bytecode offset 0x0000000e\n{}\nWhile publishing\n",
+                           call, reason),
+               {}, true);
 }
 
 TEST_F(InvalidBytecodeTest, ExportedCallArityIncludesNameAndTargetSource) {
@@ -303,7 +314,8 @@ TEST_F(InvalidBytecodeTest, ExportedCallArityIncludesNameAndTargetSource) {
   SaveBytecodeFile(path.parent_path() / "Library.bc", library);
 
   ExpectVmExit(path, 1,
-               std::format("module 'BadExportCall:1': code at 0x{:08x}: "
+               std::format("At BadExportCall.bc 0x{:08x}, in BadExportCall.__entry_point\nAt executable bytecode "
+                           "offset 0x0000000e\nVerification error: "
                            "CALL to 'Library\\.write' at bytecode offset 0x00000000 in module 'Library:41' "
                            "has the wrong argument count \\(expected 0, got 1\\)\n",
                            call));
@@ -366,13 +378,10 @@ TEST_F(InvalidBytecodeTest, LocalAllocationOverflowReportsCalleeLine) {
 
 TEST(CliDiagnostics, HidesUnexpectedExceptionDetails) {
   const std::runtime_error error("unknown FunctionId 42 at IP 200");
-  EXPECT_EQ(cli::FormatCliError(&error, "Main.bc"), "internal VM error while processing 'Main.bc'");
-  EXPECT_EQ(cli::FormatCliError(nullptr, "Main.bc"), "internal VM error while processing 'Main.bc'");
-}
-
-TEST(CliDiagnostics, AddsInputFileToAnUnqualifiedCodeOffset) {
-  const diagnostics::ProgramError error("truncated operand", diagnostics::CodeLocation{32});
-  EXPECT_EQ(cli::FormatCliError(&error, "Main.bc"), "Main.bc: code at 0x00000020: truncated operand");
+  EXPECT_EQ(diagnostics::FormatCliError(&error, "Main.bc", false), "At Main.bc\nInternal error: unexpected failure");
+  EXPECT_EQ(diagnostics::FormatCliError(nullptr, "Main.bc", false), "At Main.bc\nInternal error: unexpected failure");
+  EXPECT_EQ(diagnostics::FormatCliError(&error, "Main.bc", true),
+            "At Main.bc\nInternal error: unknown FunctionId 42 at IP 200");
 }
 
 }  // namespace
