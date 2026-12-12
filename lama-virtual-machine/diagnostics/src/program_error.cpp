@@ -5,7 +5,7 @@
 
 namespace lama::diagnostics {
 
-ProgramError::ProgramError(std::string reason, Location location)
+ProgramError::ProgramError(std::string reason, LegacyLocation location)
     : std::runtime_error(FormatError(reason, location)), reason_(std::move(reason)), location_(std::move(location)) {}
 
 std::string DescribeModule(std::string_view module, std::optional<std::uint32_t> line) {
@@ -13,7 +13,7 @@ std::string DescribeModule(std::string_view module, std::optional<std::uint32_t>
   return std::format("module '{}'", module);
 }
 
-std::string FormatError(std::string_view reason, const Location& location) {
+std::string FormatError(std::string_view reason, const LegacyLocation& location) {
   if (const auto* path = std::get_if<std::filesystem::path>(&location)) {
     return std::format("{}: {}", path->string(), reason);
   }

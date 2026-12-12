@@ -7,8 +7,9 @@
 #include <cstddef>
 #include <cstring>
 #include <span>
-#include <stdexcept>
 #include <type_traits>
+
+#include "diagnostics/error.hpp"
 
 namespace lama::binary_io {
 
@@ -40,7 +41,7 @@ void WriteLittleEndian(std::span<std::byte> destination, T value, std::size_t by
 namespace detail {
 
 inline void CheckSize(std::size_t available, std::size_t required) {
-  if (available < required) throw std::out_of_range("binary buffer is too small");
+  if (available < required) throw diagnostics::Error("binary buffer is too small");
 }
 
 template <std::size_t Size>
@@ -87,7 +88,7 @@ T ReadLittleEndian(std::span<const std::byte> source) {
 template <typename T>
   requires(std::integral<T> && !std::same_as<T, bool>)
 void WriteLittleEndian(std::span<std::byte> destination, T value, std::size_t byte_count) {
-  if (byte_count > sizeof(T)) throw std::invalid_argument("integer byte count exceeds its size");
+  if (byte_count > sizeof(T)) throw diagnostics::Error("integer byte count exceeds its size");
   detail::CheckSize(destination.size(), byte_count);
 
   auto bytes = std::bit_cast<std::array<std::byte, sizeof(T)>>(value);

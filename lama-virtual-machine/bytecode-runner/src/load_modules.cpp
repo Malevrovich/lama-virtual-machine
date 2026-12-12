@@ -17,7 +17,7 @@ struct PendingModule {
 
 enum class LoadState { kPending, kLoaded };
 
-BytecodeModule LoadModule(const std::filesystem::path& path, diagnostics::Location location) {
+BytecodeModule LoadModule(const std::filesystem::path& path, diagnostics::LegacyLocation location) {
   try {
     return LoadBytecodeModule(path);
   } catch (const diagnostics::ProgramError& error) {

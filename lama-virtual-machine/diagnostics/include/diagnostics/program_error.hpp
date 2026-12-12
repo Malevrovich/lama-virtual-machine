@@ -27,25 +27,25 @@ struct ImportLocation {
   std::filesystem::path path;
 };
 
-using Location = std::variant<std::monostate, std::filesystem::path, CodeLocation, ModuleLocation, ImportLocation>;
+using LegacyLocation = std::variant<std::monostate, std::filesystem::path, CodeLocation, ModuleLocation, ImportLocation>;
 
 /// @brief An expected input or execution error with context that can be shown to the user.
 class ProgramError final : public std::runtime_error {
  public:
-  explicit ProgramError(std::string reason, Location location = {});
+  explicit ProgramError(std::string reason, LegacyLocation location = {});
 
   const std::string& Reason() const noexcept { return reason_; }
-  const Location& Where() const noexcept { return location_; }
+  const LegacyLocation& Where() const noexcept { return location_; }
 
  private:
   std::string reason_;
-  Location location_;
+  LegacyLocation location_;
 };
 
 /// @brief Formats a module name and its optional source line.
 std::string DescribeModule(std::string_view module, std::optional<std::uint32_t> line);
 
 /// @brief Formats an expected error for presentation.
-std::string FormatError(std::string_view reason, const Location& location);
+std::string FormatError(std::string_view reason, const LegacyLocation& location);
 
 }  // namespace lama::diagnostics

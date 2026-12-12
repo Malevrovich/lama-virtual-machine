@@ -1,4 +1,8 @@
 add_library(lama-diagnostics STATIC
+    src/error.cpp
+    src/format.cpp
+    include/diagnostics/error.hpp
+    include/diagnostics/format.hpp
     src/program_error.cpp
     include/diagnostics/program_error.hpp
 )
