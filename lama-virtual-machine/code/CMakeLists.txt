@@ -24,6 +24,7 @@ add_library(lama-code STATIC
     include/code/operations/impl/operation_catalog.hpp
     include/code/operations/operation.hpp
     include/code/operations/operation_registry.hpp
+    include/code/program_context.hpp
     include/code/storage/code_store.hpp
     include/code/storage/source_map.hpp
     include/code/values/value.hpp

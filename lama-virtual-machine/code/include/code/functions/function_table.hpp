@@ -15,8 +15,8 @@
 
 namespace lama::code {
 
-class CodeStore;
 struct FunctionUpdate;
+struct ProgramContext;
 
 struct BytecodeFunction {
   std::optional<CodeIndex> entry_ip;
@@ -77,7 +77,7 @@ class FunctionTable {
   std::size_t Capacity() const noexcept { return functions_.size(); }
 
  private:
-  friend void PublishFunctions(CodeStore& code, FunctionTable& functions, std::span<const FunctionUpdate> updates);
+  friend void PublishFunctions(ProgramContext context, std::span<const FunctionUpdate> updates);
 
   void Publish(FunctionId function, FunctionEntry::Target target) noexcept;
   FunctionId Add(FunctionEntry entry, std::string diagnostic_name = {});

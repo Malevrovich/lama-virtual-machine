@@ -18,7 +18,7 @@
 namespace lama::code::detail {
 
 std::optional<FunctionVerifier::Signature> FunctionVerifier::FindTarget(FunctionId target) const {
-  const auto& entry = functions_.Get(target);
+  const auto& entry = context_.functions.Get(target);
   if (!entry.argument_count) return std::nullopt;
   const auto argument_count = *entry.argument_count;
   if (const auto found = pending_.find(target.value); found != pending_.end()) {
@@ -35,14 +35,14 @@ std::optional<SourcePosition> FunctionVerifier::EntrySource(const Signature& sig
   if (signature.pending_body) return signature.pending_body->GetSourcePositionBefore(0);
   if (signature.published_entry) {
     const auto entry = *signature.published_entry;
-    return code_.GetSourcePositionBefore(entry, entry);
+    return context_.code.GetSourcePositionBefore(entry, entry);
   }
   return std::nullopt;
 }
 
 std::string FunctionVerifier::DescribeTarget(FunctionId target, const Signature& signature) const {
   std::string description;
-  if (const auto name = functions_.GetDiagnosticName(target); !name.empty()) {
+  if (const auto name = context_.functions.GetDiagnosticName(target); !name.empty()) {
     description = std::format("'{}'", name);
   }
   if (const auto source = EntrySource(signature)) {

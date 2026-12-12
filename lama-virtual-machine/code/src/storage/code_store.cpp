@@ -9,6 +9,7 @@
 
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/core/control_flow.hpp"
+#include "code/program_context.hpp"
 
 namespace lama::code {
 
@@ -59,5 +60,7 @@ std::optional<SourcePosition> CodeStore::GetSourcePositionBefore(CodeIndex entry
   }
   return body.source_map_.GetSourcePositionBefore(cursor.value - entry.value);
 }
+
+const OperationRegistry& ProgramContext::Operations() const noexcept { return code.Operations(); }
 
 }  // namespace lama::code

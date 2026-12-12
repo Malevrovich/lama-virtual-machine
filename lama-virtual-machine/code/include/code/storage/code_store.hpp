@@ -13,8 +13,8 @@
 namespace lama::code {
 
 class OperationRegistry;
-class FunctionTable;
 struct FunctionUpdate;
+struct ProgramContext;
 
 /// @brief Placed executable code for one function, with its entry, size and source mapping.
 ///
@@ -63,7 +63,7 @@ class CodeStore {
   const OperationRegistry& Operations() const noexcept { return registry_; }
 
  private:
-  friend void PublishFunctions(CodeStore& code, FunctionTable& functions, std::span<const FunctionUpdate> updates);
+  friend void PublishFunctions(ProgramContext context, std::span<const FunctionUpdate> updates);
 
   /// @brief Places a verified body and returns its entry index.
   CodeIndex Append(const FunctionBody& body);

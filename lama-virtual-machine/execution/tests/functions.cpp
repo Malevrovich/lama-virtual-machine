@@ -23,7 +23,7 @@ Value Seven(NativeArguments) noexcept { return BoxInteger(7); }
 
 void PublishNativeSeven(Vm& vm, code::OpId) {
   const code::FunctionUpdate update{code::FunctionId{vm.TakeU32()}, code::NativeFunction{0, Seven}};
-  code::PublishFunctions(vm.Code(), vm.Functions(), {&update, 1});
+  code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 
 Value SideEffect(NativeArguments) noexcept {
@@ -39,7 +39,7 @@ TEST_F(ExecutionSmoke, ReplacesBytecodeWithNativeAndBack) {
   Publish(std::move(main));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
   const code::FunctionUpdate update{leaf, code::NativeFunction{0, Seven}};
-  code::PublishFunctions(vm.Code(), vm.Functions(), {&update, 1});
+  code::PublishFunctions(vm.GetContext(), {&update, 1});
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(7));
   PublishConstant(leaf, 99);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(99));
@@ -71,7 +71,7 @@ TEST_F(ExecutionSmoke, KeepsThePreviousTargetOnFailedReplacement) {
   const auto initial_size = vm.Code().Size();
   EXPECT_THROW(PublishConstant(root, 42), std::logic_error);
   vm.Functions().SetArgumentCount(root, 0);
-  EXPECT_THROW(code::PublishFunctions(vm.Code(), vm.Functions(), {&update, 1}), std::invalid_argument);
+  EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), std::invalid_argument);
   EXPECT_EQ(vm.Code().Size(), initial_size);
   EXPECT_THROW(vm.Functions().GetEntry(root), std::logic_error);
 
@@ -79,7 +79,7 @@ TEST_F(ExecutionSmoke, KeepsThePreviousTargetOnFailedReplacement) {
   const auto previous = vm.Functions().GetEntry(root);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
   const auto code_size = vm.Code().Size();
-  EXPECT_THROW(code::PublishFunctions(vm.Code(), vm.Functions(), {&update, 1}), std::invalid_argument);
+  EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), std::invalid_argument);
   EXPECT_EQ(vm.Code().Size(), code_size);
   EXPECT_EQ(vm.Functions().GetEntry(root), previous);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
@@ -125,7 +125,7 @@ TEST_F(ExecutionSmoke, RejectsABatchWithAnUnknownCall) {
   const std::array updates{PrepareUpdate(std::move(main)), PrepareUpdate(std::move(callee))};
   const auto code_size = vm.Code().Size();
   try {
-    code::PublishFunctions(vm.Code(), vm.Functions(), updates);
+    code::PublishFunctions(vm.GetContext(), updates);
     FAIL() << "invalid batch was published";
   } catch (const std::runtime_error& error) {
     EXPECT_NE(std::string_view(error.what()).find("unknown FunctionId 999"), std::string_view::npos);

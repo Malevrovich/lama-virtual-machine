@@ -2,14 +2,13 @@
 
 #include <span>
 
+#include "code/program_context.hpp"
+
 namespace lama::code {
 
-class CodeStore;
-class FunctionTable;
 struct FunctionUpdate;
 
-/// @brief Verifies candidates and their direct calls against the batch and already published targets.
-void VerifyFunctionUpdates(const CodeStore& code, const FunctionTable& functions,
-                           std::span<const FunctionUpdate> updates);
+/// @brief Verifies instruction bodies, variable slots and direct calls before publication.
+void VerifyFunctionUpdates(ProgramContext context, std::span<const FunctionUpdate> updates);
 
 }  // namespace lama::code

@@ -9,12 +9,11 @@
 #include <unordered_map>
 
 #include "code/identifiers.hpp"
+#include "code/program_context.hpp"
 
 namespace lama::code {
 
-class CodeStore;
 class FunctionBody;
-class FunctionTable;
 struct FunctionUpdate;
 struct SourcePosition;
 
@@ -23,7 +22,7 @@ namespace detail {
 /// @brief Verifies one batch of updates before any code is placed.
 class FunctionVerifier {
  public:
-  FunctionVerifier(const CodeStore& code, const FunctionTable& functions);
+  explicit FunctionVerifier(ProgramContext context);
 
   void Verify(std::span<const FunctionUpdate> updates);
 
@@ -46,8 +45,7 @@ class FunctionVerifier {
   std::string DescribeTarget(FunctionId target, const Signature& signature) const;
   [[noreturn]] static void FailAt(const FunctionBody& body, std::size_t offset, std::string_view message);
 
-  const CodeStore& code_;
-  const FunctionTable& functions_;
+  const ProgramContext context_;
   std::unordered_map<std::uint32_t, const FunctionBody*> pending_;
 };
 

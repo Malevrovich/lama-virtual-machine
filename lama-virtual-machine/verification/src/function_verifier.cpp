@@ -10,7 +10,7 @@
 #include "code/functions/function_update.hpp"
 #include "code/functions/native_function.hpp"
 #include "code/instructions/instruction_traversal.hpp"
-#include "code/storage/code_store.hpp"
+#include "code/program_context.hpp"
 #include "function_batch_verifier.hpp"
 #include "verifiers/call_verifier.hpp"
 #include "verifiers/eof_verifier.hpp"
@@ -18,8 +18,7 @@
 
 namespace lama::code::detail {
 
-FunctionVerifier::FunctionVerifier(const CodeStore& code, const FunctionTable& functions)
-    : code_(code), functions_(functions) {}
+FunctionVerifier::FunctionVerifier(ProgramContext context) : context_(context) {}
 
 void FunctionVerifier::Verify(std::span<const FunctionUpdate> updates) {
   pending_.reserve(updates.size());
@@ -32,10 +31,10 @@ void FunctionVerifier::Verify(std::span<const FunctionUpdate> updates) {
 
 void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
   const auto bytes = body.Bytes();
-  const auto argument_count = functions_.GetArgumentCount(body.Owner());
+  const auto argument_count = context_.functions.GetArgumentCount(body.Owner());
   // clang-format off
   VisitInstructions<true>(
-      bytes, code_.Operations(), body.Owner(),
+      bytes, context_.Operations(), body.Owner(),
       StructureVerifier{body.Owner(), bytes.size(), argument_count},
       EofVerifier{body},
       CallVerifier{*this, body});
@@ -43,7 +42,7 @@ void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
 }
 
 void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
-  const auto argument_count = functions_.GetArgumentCount(update.function);
+  const auto argument_count = context_.functions.GetArgumentCount(update.function);
   const auto* body = std::get_if<FunctionBody>(&update.target);
   if (body) {
     if (body->Owner() != update.function) {
@@ -69,9 +68,8 @@ void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
 
 namespace lama::code {
 
-void VerifyFunctionUpdates(const CodeStore& code, const FunctionTable& functions,
-                           std::span<const FunctionUpdate> updates) {
-  detail::FunctionVerifier(code, functions).Verify(updates);
+void VerifyFunctionUpdates(ProgramContext context, std::span<const FunctionUpdate> updates) {
+  detail::FunctionVerifier(context).Verify(updates);
 }
 
 }  // namespace lama::code

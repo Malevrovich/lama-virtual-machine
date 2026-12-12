@@ -11,6 +11,7 @@
 #include "code/functions/function_table.hpp"
 #include "code/identifiers.hpp"
 #include "code/operations/operation_registry.hpp"
+#include "code/program_context.hpp"
 #include "execution/runtime/runtime_context.hpp"
 #include "execution/values/global_variables.hpp"
 #include "execution/values/operand_stack.hpp"
@@ -50,6 +51,9 @@ class Vm {
   const code::FunctionTable& Functions() const noexcept { return functions_; }
   code::CodeStore& Code() noexcept { return code_; }
   const code::CodeStore& Code() const noexcept { return code_; }
+
+  /// @brief Returns the program's code and tables.
+  code::ProgramContext GetContext() & noexcept;
 
   /// @brief Returns the stack used by instruction handlers.
   /// Pass the current activation's base to operations that inspect or remove temporaries.
@@ -138,6 +142,8 @@ class Vm {
   void* completion_context_{};
   CompletionHandler on_finished_{};
 };
+
+inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functions_}; }
 
 inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   const auto& target = functions_.GetUnsafe(function).target;

@@ -8,15 +8,11 @@
 
 #include "code/functions/function_update.hpp"
 #include "code/identifiers.hpp"
+#include "code/program_context.hpp"
 
 namespace lama {
 
 struct BytecodeModule;
-
-namespace code {
-class FunctionTable;
-class OperationRegistry;
-}  // namespace code
 
 namespace bytecode_translator {
 
@@ -45,8 +41,7 @@ struct TranslatedModules {
 /// On failure, reserved IDs are retained.
 /// @throws std::runtime_error For invalid code or unresolved targets, with the module, file code offset and source line
 /// when known.
-TranslatedModules TranslateModules(const code::OperationRegistry& operations, code::FunctionTable& function_table,
-                                   std::span<const NamedBytecodeModule> modules);
+TranslatedModules TranslateModules(code::ProgramContext context, std::span<const NamedBytecodeModule> modules);
 
 }  // namespace bytecode_translator
 }  // namespace lama

@@ -69,7 +69,7 @@ inline code::FunctionUpdate ExecutionSmoke::PrepareUpdate(code::FunctionBuilder&
 
 inline void ExecutionSmoke::Publish(code::FunctionBuilder&& body) {
   const auto update = PrepareUpdate(std::move(body));
-  code::PublishFunctions(vm.Code(), vm.Functions(), {&update, 1});
+  code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 
 inline void ExecutionSmoke::PublishConstant(code::FunctionId function, int value) {

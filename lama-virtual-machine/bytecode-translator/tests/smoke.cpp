@@ -72,13 +72,13 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
          .activation_stack_capacity = 3,
          .function_capacity = 3 + stdlib::StdFunctions().size()}};
   const auto code_size = vm.Code().Size();
-  const auto translated = TranslateModules(vm.Operations(), vm.Functions(), inputs);
+  const auto translated = TranslateModules(vm.GetContext(), inputs);
   const auto& functions = translated.functions;
   ASSERT_EQ(functions.size(), 3u);
   EXPECT_EQ(vm.Functions().Size(), functions.size() + stdlib::StdFunctions().size());
   EXPECT_EQ(vm.Code().Size(), code_size);
   EXPECT_THROW(vm.Functions().GetEntry(functions.front().id), std::logic_error);
-  code::PublishFunctions(vm.Code(), vm.Functions(), translated.updates);
+  code::PublishFunctions(vm.GetContext(), translated.updates);
 
   const auto helper = vm.Functions().GetEntry(functions.back().id);
   // The execution cursor is after BEGIN (9) and CONST (5), the file offset after BEGIN (9) and LINE (5).

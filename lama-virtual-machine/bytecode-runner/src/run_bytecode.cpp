@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "bytecode_translator/translate_modules.hpp"
+#include "code/program_context.hpp"
 #include "code/values/value.hpp"
 #include "diagnostics/program_error.hpp"
 #include "execution/vm/vm.hpp"
@@ -35,8 +36,9 @@ struct ModuleEntry {
 struct ModuleFinished {};
 
 std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<const NamedBytecodeModule> modules) {
-  auto translated = bytecode_translator::TranslateModules(vm.Operations(), vm.Functions(), modules);
-  code::PublishFunctions(vm.Code(), vm.Functions(), translated.updates);
+  const auto context = vm.GetContext();
+  auto translated = bytecode_translator::TranslateModules(context, modules);
+  code::PublishFunctions(context, translated.updates);
   return std::move(translated.functions);
 }
 
