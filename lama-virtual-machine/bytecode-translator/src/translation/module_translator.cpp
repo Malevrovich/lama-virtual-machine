@@ -30,7 +30,9 @@ void ModuleTranslator::Translate(std::span<const std::byte> code) {
   std::size_t offset = 0;
   const auto translate = [&](const auto& operation) {
     try {
+      const auto start = body_ ? std::optional{body_->Position()} : std::nullopt;
       Translate(operation, static_cast<std::uint32_t>(offset));
+      if (body_ && start == body_->Position()) body_->EmitEmptyAt(SourceAt(offset));
     } catch (diagnostics::Error& error) {
       AddTranslationFrame(error, offset);
       throw;

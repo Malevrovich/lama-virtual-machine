@@ -41,6 +41,12 @@ class FunctionBuilder {
   template <typename... Args>
   FunctionBuilder& EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands);
 
+  /// @brief Associates a source instruction that emits no bytes with the next emitted instruction.
+  void EmitEmptyAt(SourcePosition source);
+
+  /// @brief Offset where the next instruction will be written.
+  BodyOffset Position() const noexcept { return {bytes_.size()}; }
+
   /// @brief Sets the line of the entry instruction after its source position has been emitted.
   void SetEntryLine(std::optional<std::uint32_t> line) { instruction_map_.SetLine(FunctionBody::kEntryOffset, line); }
 

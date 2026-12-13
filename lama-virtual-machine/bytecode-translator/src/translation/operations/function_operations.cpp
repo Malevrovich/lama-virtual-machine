@@ -34,7 +34,7 @@ code::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::F
                                                   std::uint32_t offset, std::string_view mnemonic) {
   return linker_.ResolveFunction(module_index_, target,
                                  {.offset = {offset},
-                                  .emitted = {body_->Bytes().size()},
+                                  .emitted = body_->Position(),
                                   .owner = body_->Owner(),
                                   .entry = {begin_offset_},
                                   .line = line_,

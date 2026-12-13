@@ -99,18 +99,18 @@ TEST_F(ExecutionSmoke, RejectsAnIncompleteBodyBeforePlacement) {
 TEST_F(ExecutionSmoke, RejectsExtContinuationAfterTwoGroups) {
   const auto root = vm.Functions().Register(0);
   auto body = Body(root);
-  const auto opcode_offset = body.Bytes().size();
+  const auto opcode_offset = body.Position();
   body.Emit(code::core::End{});
   const auto complete = std::move(body).Finalize();
   std::vector<std::byte> code(complete.Bytes().begin(), complete.Bytes().end());
-  code.insert(code.begin() + opcode_offset, {std::byte{0xff}, std::byte{0x80}, std::byte{0x80}});
+  code.insert(code.begin() + opcode_offset.value, {std::byte{0xff}, std::byte{0x80}, std::byte{0x80}});
 
   try {
     code::VisitInstructions<true>(code, vm.Operations());
     FAIL() << "Expected EXT overflow";
   } catch (const diagnostics::Error& error) {
     EXPECT_STREQ(error.what(), "EXT opcode overflow");
-    EXPECT_EQ(std::get<code::BodyOffset>(error.Pending()), code::BodyOffset{opcode_offset});
+    EXPECT_EQ(std::get<code::BodyOffset>(error.Pending()), opcode_offset);
     EXPECT_TRUE(error.Frames().empty());
   }
 }

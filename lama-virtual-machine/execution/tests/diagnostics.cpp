@@ -68,7 +68,7 @@ TEST_F(ExecutionSmoke, FailingActiveVersionSurvivesReplacement) {
   code::FunctionBuilder callee(vm.Operations(), leaf);
   callee.EmitAt(Source("Old", 43, 1), code::core::Begin{}, 0, 0);
   callee.Emit(replace, leaf).Emit(code::core::Const{}, 10).Emit(code::core::Const{}, 0);
-  const auto site = callee.Bytes().size();
+  const auto site = callee.Position();
   callee.EmitAt(Source("Old", 55, 3), code::core::Div{}).Emit(code::core::End{});
   Publish(std::move(callee));
   auto main = Body(root);
@@ -80,7 +80,7 @@ TEST_F(ExecutionSmoke, FailingActiveVersionSurvivesReplacement) {
     FAIL();
   } catch (const diagnostics::Error& error) {
     ASSERT_EQ(error.Frames().size(), 2);
-    EXPECT_EQ(error.Frames()[0].location.executable, code::BodyOffset{site});
+    EXPECT_EQ(error.Frames()[0].location.executable, site);
     EXPECT_EQ(error.Frames()[1].location.source, Source("Main", 50, 17));
     EXPECT_EQ(error.Frames()[1].location.executable, code::BodyOffset{9});
     EXPECT_EQ(FormatError(error, {.sources = {"Old.lama"}}),

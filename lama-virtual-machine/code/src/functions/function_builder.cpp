@@ -38,6 +38,10 @@ bool Matches(OperandKind kind, std::int64_t value) noexcept {
 FunctionBuilder::FunctionBuilder(const OperationRegistry& registry, FunctionId owner) noexcept
     : registry_(registry), owner_(owner) {}
 
+void FunctionBuilder::EmitEmptyAt(SourcePosition source) {
+  instruction_map_.AddEmpty(Position(), std::move(source));
+}
+
 Label FunctionBuilder::NewLabel() {
   if (labels_.size() > std::numeric_limits<std::uint32_t>::max()) {
     throw diagnostics::Error("function body exhausted the u32 label range");
