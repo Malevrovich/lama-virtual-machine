@@ -46,8 +46,9 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
       FinishGc);
   const auto root = vm.Functions().Register(0);
   auto body = Body(root, 0, 1);
-  body.Emit(code::core::String{}, "r")
-      .Emit(code::core::String{}, "r")
+  const auto literal = vm.Literals().Append("r");
+  body.Emit(code::core::String{}, literal)
+      .Emit(code::core::String{}, literal)
       .Emit(code::core::Call{}, collect, 1)
       .Emit(finish)
       .Emit(code::core::End{});
@@ -58,7 +59,7 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
 TEST_F(ExecutionSmoke, MovingGcUpdatesHostArgumentsDuringEofCallback) {
   const auto producer = vm.Functions().Register(0);
   auto producer_body = Body(producer);
-  producer_body.Emit(code::core::String{}, "r").Emit(code::core::End{});
+  producer_body.Emit(code::core::String{}, vm.Literals().Append("r")).Emit(code::core::End{});
   Publish(std::move(producer_body));
   const std::array arguments{RunOnce(vm, producer)};
 

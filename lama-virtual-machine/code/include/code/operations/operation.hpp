@@ -18,11 +18,10 @@ namespace lama::code {
 
 /// @brief Internal operand formats in encoded order; unrelated to the distribution format.
 ///
-/// kFunctionId encodes a function ID as u32. kCodeIndex encodes a local jump target as u32,
+/// kFunctionId and kLiteralId encode program-wide IDs as u32. kCodeIndex encodes a local jump target as u32,
 /// relative to the function body until placement, then absolute within the shared code array.
-/// kStringLiteral holds a borrowed pointer to a NUL-terminated literal in this process.
 /// kU8/kU32 also serve as frame-slot offsets and counts. Multi-byte operands use native byte order.
-enum class OperandKind { kI8, kI32, kU8, kU32, kFunctionId, kCodeIndex, kStringLiteral };
+enum class OperandKind { kI8, kI32, kU8, kU32, kFunctionId, kCodeIndex, kLiteralId };
 
 /// @brief Number of values: a fixed count plus the value of an optional unsigned operand.
 ///

@@ -18,6 +18,7 @@ namespace lama::execution {
 Vm::Vm(VmLimits limits)
     : functions_(limits.function_capacity),
       code_(operations_, limits.code_capacity),
+      literals_(limits.literal_capacity),
       values_(limits.value_stack_capacity, limits.global_capacity, runtime_),
       operands_(values_),
       globals_(values_),

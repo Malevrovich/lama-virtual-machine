@@ -21,7 +21,7 @@ LoadedModule LoadModule(const std::filesystem::path& path) {
 }
 
 diagnostics::Location ImportSite(const PendingModule& importer) {
-  const auto& import = importer.module.bytecode.imports[importer.next_import - 1];
+  const auto& import = importer.module.bytecode->imports[importer.next_import - 1];
   return {.file = diagnostics::FileLocation{importer.module.path, import.record},
           .source = diagnostics::SourcePosition{importer.module.name}};
 }
@@ -40,14 +40,14 @@ std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path) {
   try {
     while (!pending.empty()) {
       auto& [importer, next_import] = pending.back();
-      if (next_import == importer.bytecode.imports.size()) {
+      if (next_import == importer.bytecode->imports.size()) {
         states.at(importer.name) = LoadState::kLoaded;
         modules.push_back(std::move(importer));
         pending.pop_back();
         continue;
       }
 
-      const auto& name = importer.bytecode.imports[next_import++].name;
+      const auto& name = importer.bytecode->imports[next_import++].name;
       if (name == "Std") continue;
       const auto [state, inserted] = states.try_emplace(name, LoadState::kPending);
       if (!inserted) {

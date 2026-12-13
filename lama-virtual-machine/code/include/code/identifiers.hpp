@@ -41,6 +41,12 @@ struct FunctionId {
   auto operator<=>(const FunctionId&) const = default;
 };
 
+/// @brief Stable index in one program's @ref lama::code::LiteralPool.
+struct LiteralId {
+  std::uint32_t value{};
+  auto operator<=>(const LiteralId&) const = default;
+};
+
 /// @brief Byte index from the start of the VM's shared executable code array.
 struct CodeIndex {
   std::uint32_t value{};

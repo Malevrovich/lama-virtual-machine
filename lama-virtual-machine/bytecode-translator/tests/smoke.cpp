@@ -1,5 +1,6 @@
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <variant>
 
 #include <gtest/gtest.h>
@@ -63,15 +64,17 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
   library_code.Op(Opcode::kEnd);
   AddConstantFunction(library_code, 73);
   library_code.Op(Opcode::kEof);
-  const BytecodeModule library{.imports = {{"Std"}},
-                               .public_symbols = {{"answer", CodeOffset{0}}},
-                               .code = {library_code.View().begin(), library_code.View().end()}};
-  const std::array inputs{ModuleTranslationInput{"Main", main}, ModuleTranslationInput{"Library", library}};
+  BytecodeModule library{.imports = {{"Std"}},
+                         .public_symbols = {{"answer", CodeOffset{0}}},
+                         .code = {library_code.View().begin(), library_code.View().end()}};
+  std::array inputs{ModuleTranslationInput{"Main", std::move(main)},
+                    ModuleTranslationInput{"Library", std::move(library)}};
 
   Vm vm{{.code_capacity = 128,
          .value_stack_capacity = 8,
          .activation_stack_capacity = 3,
-         .function_capacity = 3 + stdlib::StdFunctions().size()}};
+         .function_capacity = 3 + stdlib::StdFunctions().size(),
+         .literal_capacity = 2}};
   const auto code_size = vm.Code().Size();
   const auto translated = TranslateModules(vm.GetContext(), inputs);
   const auto& functions = translated.functions;
@@ -111,8 +114,8 @@ TEST(BytecodeTranslatorSmoke, RejectsArgumentIndexThatWouldAddressALocalSlot) {
   bytes.Int32(1);
   bytes.Op(Opcode::kEnd);
   bytes.Op(Opcode::kEof);
-  const BytecodeModule module{.code = {bytes.View().begin(), bytes.View().end()}};
-  const std::array inputs{ModuleTranslationInput{"BadArgument", module}};
+  BytecodeModule module{.code = {bytes.View().begin(), bytes.View().end()}};
+  std::array inputs{ModuleTranslationInput{"BadArgument", std::move(module)}};
   Vm vm{{.code_capacity = 32, .value_stack_capacity = 8, .activation_stack_capacity = 1, .function_capacity = 1}};
 
   try {

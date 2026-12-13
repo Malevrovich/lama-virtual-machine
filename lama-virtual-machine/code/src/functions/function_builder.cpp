@@ -96,14 +96,14 @@ FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind,
   return {.value = function.value};
 }
 
+FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, LiteralId literal) {
+  if (kind != OperandKind::kLiteralId) throw diagnostics::Error("expected a LiteralId operand");
+  return {.value = literal.value};
+}
+
 FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, DistributionOffset target) {
   if (kind != OperandKind::kCodeIndex) throw diagnostics::Error("expected a code target operand");
   return {.target = target};
-}
-
-FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, const char* literal) {
-  if (kind != OperandKind::kStringLiteral || !literal) throw diagnostics::Error("invalid string literal operand");
-  return {.value = reinterpret_cast<std::uintptr_t>(literal)};
 }
 
 void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& desc,

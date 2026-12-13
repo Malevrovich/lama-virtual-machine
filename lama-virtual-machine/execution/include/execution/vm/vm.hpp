@@ -11,6 +11,7 @@
 #include "code/operations/operation_registry.hpp"
 #include "code/program_context.hpp"
 #include "code/storage/code_store.hpp"
+#include "code/storage/literal_pool.hpp"
 #include "code/values/value.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/runtime/runtime_context.hpp"
@@ -29,6 +30,7 @@ struct VmLimits {
   std::size_t activation_stack_capacity;
   std::size_t function_capacity;
   std::uint32_t global_capacity{};
+  std::uint32_t literal_capacity{};
 };
 
 /// @brief Iterative executor of the internal byte stream, independent of the distribution format.
@@ -38,7 +40,7 @@ struct VmLimits {
 /// Ordinary instruction execution neither allocates temporary containers nor grows the stacks.
 class Vm {
  public:
-  /// @brief Allocates function, code, value and activation storage.
+  /// @brief Allocates function, code, literal, value and activation storage.
   /// @throws lama::diagnostics::Error For invalid capacities or overflow in the storage size.
   /// @throws std::length_error If a container cannot hold the requested number of elements.
   explicit Vm(VmLimits limits);
@@ -52,6 +54,8 @@ class Vm {
   const code::FunctionTable& Functions() const noexcept { return functions_; }
   code::CodeStore& Code() noexcept { return code_; }
   const code::CodeStore& Code() const noexcept { return code_; }
+  code::LiteralPool& Literals() noexcept { return literals_; }
+  const code::LiteralPool& Literals() const noexcept { return literals_; }
 
   /// @brief Returns the program's code and tables with the current allocated global count.
   code::ProgramContext GetContext() & noexcept;
@@ -102,7 +106,6 @@ class Vm {
   std::int8_t TakeI8() noexcept { return TakeNative<std::int8_t>(); }
   std::int32_t TakeI32() noexcept { return TakeNative<std::int32_t>(); }
   std::uint32_t TakeU32() noexcept { return TakeNative<std::uint32_t>(); }
-  const char* TakeStringLiteral() noexcept { return reinterpret_cast<const char*>(TakeNative<std::uintptr_t>()); }
 
   /// @brief Calls the current bytecode or native target; bytecode calls add an activation and return through END.
   /// Requires a published target and matching arity. @ref lama::code::PublishFunctions checks core CALLs.
@@ -132,6 +135,7 @@ class Vm {
   code::OperationRegistry operations_;
   code::FunctionTable functions_;
   code::CodeStore code_;
+  code::LiteralPool literals_;
   RuntimeContext runtime_;
   ValueStorage values_;
   OperandStack operands_;
@@ -143,7 +147,7 @@ class Vm {
   CompletionHandler on_finished_{};
 };
 
-inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functions_, globals_.Size()}; }
+inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functions_, literals_, globals_.Size()}; }
 
 inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   const auto& target = functions_.GetUnsafe(function).target;

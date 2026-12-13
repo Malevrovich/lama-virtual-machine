@@ -7,6 +7,7 @@ add_library(lama-code STATIC
     src/operations/operation_validation.hpp
     src/storage/code_store.cpp
     src/storage/instruction_map.cpp
+    src/storage/literal_pool.cpp
     include/code/functions/function_body.hpp
     include/code/functions/function_builder.hpp
     include/code/functions/function_table.hpp
@@ -27,6 +28,7 @@ add_library(lama-code STATIC
     include/code/program_context.hpp
     include/code/storage/code_store.hpp
     include/code/storage/instruction_map.hpp
+    include/code/storage/literal_pool.hpp
     include/code/values/value.hpp
 )
 target_include_directories(lama-code PUBLIC include PRIVATE src)

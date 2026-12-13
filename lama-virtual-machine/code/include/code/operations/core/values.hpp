@@ -16,10 +16,18 @@ struct Const : impl::CatalogEntry<Const, Catalog> {
   static void Execute(execution::Vm& vm, OpId operation);
 };
 
-/// @brief Creates a fresh mutable string from a borrowed NUL-terminated literal.
+/// @brief Creates a fresh mutable string from a program-wide @ref lama::code::LiteralId.
 struct String : impl::CatalogEntry<String, Catalog> {
   static constexpr std::string_view mnemonic = "STRING";
-  static constexpr std::array operands{OperandKind::kStringLiteral};
+  static constexpr std::array operands{OperandKind::kLiteralId};
+  static constexpr StackEffect stack{.pushed = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
+/// @brief Creates a fresh string from a literal suffix. An offset at the terminator yields an empty string.
+struct StringSuffix : impl::CatalogEntry<StringSuffix, Catalog> {
+  static constexpr std::string_view mnemonic = "STRING_SUFFIX";
+  static constexpr std::array operands{OperandKind::kLiteralId, OperandKind::kU32};
   static constexpr StackEffect stack{.pushed = {.fixed_count = 1}};
   static void Execute(execution::Vm& vm, OpId operation);
 };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -10,7 +11,7 @@ namespace lama::bytecode_runner {
 
 struct LoadedModule {
   std::string name;
-  BytecodeModule bytecode;
+  std::optional<BytecodeModule> bytecode;  ///< Cleared when the translator takes ownership.
   std::filesystem::path path;
 };
 

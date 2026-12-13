@@ -22,7 +22,7 @@ struct Catalog : impl::OperationCatalog<
 
     struct Jump, struct JumpZero, struct JumpNonzero,
 
-    struct String, struct Elem, struct Sta, struct IsString, struct IsStrCmp,
+    struct String, struct StringSuffix, struct Elem, struct Sta, struct IsString, struct IsStrCmp,
 
     impl::Extended,
 

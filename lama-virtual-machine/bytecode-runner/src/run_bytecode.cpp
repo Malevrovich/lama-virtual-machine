@@ -28,6 +28,7 @@ constexpr execution::VmLimits kDefaultVmLimits{
     .activation_stack_capacity = 4 * 1024,
     .function_capacity = 4 * 1024,
     .global_capacity = 256,
+    .literal_capacity = 4 * 1024,
 };
 
 struct ModuleEntry {
@@ -37,14 +38,16 @@ struct ModuleEntry {
 
 struct ModuleFinished {};
 
-std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<const LoadedModule> loaded) {
+std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<LoadedModule> loaded) {
   auto& globals = vm.Globals();
   std::vector<ModuleTranslationInput> modules;
   modules.reserve(loaded.size());
-  for (const auto& module : loaded) {
+  for (auto& module : loaded) {
     try {
-      const auto base = globals.Allocate(module.bytecode.globals_count);
-      modules.push_back({module.name, module.bytecode, base});
+      auto& bytecode = module.bytecode.value();
+      const auto base = globals.Allocate(bytecode.globals_count);
+      modules.emplace_back(module.name, std::move(bytecode), base);
+      module.bytecode.reset();
     } catch (diagnostics::Error& error) {
       error.AddFrame(diagnostics::Stage::kLoading, {.source = diagnostics::SourcePosition{module.name}});
       throw;
@@ -88,7 +91,7 @@ void RunModuleOnce(execution::Vm& vm, code::FunctionId entry, std::span<const ex
 }  // namespace
 
 void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments) {
-  const auto modules = LoadModules(path);
+  auto modules = LoadModules(path);
   try {
     execution::Vm vm(kDefaultVmLimits);
     const auto prepared = PrepareModules(vm, modules);

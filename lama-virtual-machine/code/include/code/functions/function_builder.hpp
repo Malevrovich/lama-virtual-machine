@@ -29,8 +29,6 @@ class FunctionBuilder {
   /// Catalog tags such as @ref lama::code::core::Begin convert to @ref lama::code::OpId.
   /// Pass @ref lama::diagnostics::DistributionOffset for local code targets.
   /// Such bodies require strictly increasing source offsets from one module, including empty positions.
-  /// String literals are borrowed. Keep their NUL-terminated bytes alive and unmoved for as long
-  /// as any version of the emitted code may execute.
   /// Failure leaves the body unchanged.
   template <typename... Args>
   FunctionBuilder& Emit(OpId operation, Args... operands);
@@ -60,7 +58,7 @@ class FunctionBuilder {
 
  private:
   struct EncodedOperand {
-    std::uintptr_t value{};
+    std::uint32_t value{};
     std::optional<DistributionOffset> target;
   };
 
@@ -77,8 +75,8 @@ class FunctionBuilder {
   template <std::integral T>
   EncodedOperand EncodeOperand(OperandKind kind, T value) const;
   static EncodedOperand EncodeOperand(OperandKind kind, FunctionId function);
+  static EncodedOperand EncodeOperand(OperandKind kind, LiteralId literal);
   static EncodedOperand EncodeOperand(OperandKind kind, DistributionOffset target);
-  static EncodedOperand EncodeOperand(OperandKind kind, const char* literal);
 
   void AppendInstruction(OpId operation, const OperationDesc& desc, std::span<const EncodedOperand> operands,
                          std::optional<SourcePosition> source);

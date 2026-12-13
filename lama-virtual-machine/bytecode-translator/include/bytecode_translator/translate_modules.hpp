@@ -6,20 +6,17 @@
 #include <string_view>
 #include <vector>
 
+#include "bytecode_loader/bytecode_module.hpp"
 #include "code/functions/function_update.hpp"
 #include "code/identifiers.hpp"
 #include "code/program_context.hpp"
 
-namespace lama {
+namespace lama::bytecode_translator {
 
-struct BytecodeModule;
-
-namespace bytecode_translator {
-
-/// @brief Loaded bytecode, its import name and the base of its assigned global range.
+/// @brief Owns the loaded bytecode and borrows its import name for translation.
 struct ModuleTranslationInput {
   std::string_view name;
-  const BytecodeModule& module;
+  BytecodeModule module;
   std::uint32_t globals_base{};
 };
 
@@ -40,12 +37,10 @@ struct TranslatedModules {
 /// External calls see public functions from the caller's imports. Std provides native adapters from
 /// @ref lama::stdlib::StdFunctions, each registered once for the supplied set of modules.
 /// Each module with globals must have its own allocated range.
-/// Translated STRING instructions borrow pointers into the input modules' string tables.
-/// Keep those tables alive and unchanged while any translated code can execute.
-/// On failure, reserved IDs are retained.
-/// @throws lama::diagnostics::Error For invalid code or unresolved targets, with the module, file code offset and
-/// source line when known.
-TranslatedModules TranslateModules(code::ProgramContext context, std::span<const ModuleTranslationInput> modules);
+/// On success, moves all string table entries into the program's literal pool in input order.
+/// Translation and linking failures leave the string tables and pool intact. Reserved function IDs are retained.
+/// @throws lama::diagnostics::Error For invalid inputs, unresolved targets or insufficient literal capacity,
+/// with the module, file code offset and source line when known.
+TranslatedModules TranslateModules(code::ProgramContext context, std::span<ModuleTranslationInput> modules);
 
-}  // namespace bytecode_translator
-}  // namespace lama
+}  // namespace lama::bytecode_translator

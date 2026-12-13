@@ -13,11 +13,12 @@ namespace lama::bytecode_translator::detail {
 
 ModuleTranslator::ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker,
                                    const ModuleTranslationInput& input, std::size_t module_index,
-                                   TranslatedModules& result) noexcept
+                                   std::uint32_t literal_base, TranslatedModules& result) noexcept
     : operations_(operations),
       linker_(linker),
       name_(input.name),
       strings_(input.module.strings),
+      literal_base_(literal_base),
       module_index_(module_index),
       globals_base_(input.globals_base),
       globals_count_(input.module.globals_count),
@@ -82,9 +83,15 @@ void ModuleTranslator::AddTranslationFrame(diagnostics::Error& error, std::size_
   });
 }
 
-const char* ModuleTranslator::ConvertOperand(distribution_bytecode::StringRef literal, std::uint32_t,
-                                             std::string_view) const {
-  return strings_.Get(literal.byte_offset);
+void ModuleTranslator::Translate(const file::StringLiteral& operation, std::uint32_t offset) {
+  auto& body = RequireBody(operation.mnemonic);
+  const auto [index, start] = strings_.Locate(operation.value.byte_offset);
+  const code::LiteralId literal{literal_base_ + index};
+  if (start == 0) {
+    body.EmitAt(SourceAt(offset), core::String{}, literal);
+  } else {
+    body.EmitAt(SourceAt(offset), core::StringSuffix{}, literal, start);
+  }
 }
 
 void ModuleTranslator::Translate(const file::Line& operation, std::uint32_t) {
