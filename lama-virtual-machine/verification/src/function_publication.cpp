@@ -32,8 +32,9 @@ void PublishFunctions(ProgramContext context, std::span<const FunctionUpdate> up
       try {
         targets.emplace_back(BytecodeFunction{context.code.Append(*body)});
       } catch (diagnostics::Error& error) {
+        const auto entry = body->Positions().SourceAt(FunctionBody::kEntryOffset);
         error.AddFrame(diagnostics::Stage::kPublication,
-                       {.function = context.functions.Describe(update.function, body->Positions().Entry())});
+                       {.function = context.functions.Describe(update.function, entry)});
         throw;
       }
     } else {

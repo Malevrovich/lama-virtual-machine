@@ -8,8 +8,9 @@
 #include <ranges>
 #include <utility>
 
+#include "code/functions/function_body.hpp"
 #include "code/instructions/instruction_encoding.hpp"
-#include "code/storage/source_map.hpp"
+#include "code/storage/instruction_map.hpp"
 #include "diagnostics/error.hpp"
 
 namespace lama::execution {
@@ -104,8 +105,8 @@ void Vm::AddEntryFrame(diagnostics::Error& error, diagnostics::Stage stage, code
                        std::optional<code::CodeIndex> entry) const {
   diagnostics::Location at;
   if (entry) {
-    at.executable = code::BodyOffset{0};
-    at.source = code_.GetFunctionCode(*entry).Positions().Entry();
+    at.executable = code::FunctionBody::kEntryOffset;
+    at.source = code_.GetFunctionCode(*entry).Positions().SourceAt(*at.executable);
   }
   at.function = functions_.Describe(function, at.source);
   error.AddFrame(stage, std::move(at));
@@ -119,7 +120,7 @@ void Vm::AddExecutionFrames(diagnostics::Error& error) const {
       diagnostics::Location at{.executable = offset};
       const auto* body = code_.FindFunctionCode(frame.body_entry_ip);
       if (!body) return at;
-      at.function = functions_.Describe(body->Owner(), body->Positions().Entry());
+      at.function = functions_.Describe(body->Owner(), body->Positions().SourceAt(code::FunctionBody::kEntryOffset));
       const auto* position = offset ? body->Positions().Find(*offset) : body->GetExecutingInstruction(cursor);
       if (position) {
         at.executable = position->start;

@@ -11,7 +11,7 @@
 #include "code/functions/native_function.hpp"
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/program_context.hpp"
-#include "code/storage/source_map.hpp"
+#include "code/storage/instruction_map.hpp"
 #include "diagnostics/error.hpp"
 #include "function_batch_verifier.hpp"
 #include "verifiers/call_verifier.hpp"
@@ -49,10 +49,9 @@ diagnostics::Location FunctionVerifier::GetLocation(const FunctionUpdate& update
   diagnostics::Location at{.executable = offset};
   const auto* body = std::get_if<FunctionBody>(&update.target);
   const auto* map = body && body->Owner() == update.function ? &body->Positions() : nullptr;
-  at.function = context_.functions.Describe(update.function, map ? map->Entry() : std::nullopt);
-  if (map && offset) {
-    if (const auto* position = map->Find(*offset)) at.source = position->source;
-  }
+  const auto entry = map ? map->SourceAt(FunctionBody::kEntryOffset) : std::nullopt;
+  at.function = context_.functions.Describe(update.function, entry);
+  if (map && offset) at.source = map->SourceAt(*offset);
   return at;
 }
 

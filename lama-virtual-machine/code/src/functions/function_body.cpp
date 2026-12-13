@@ -7,11 +7,11 @@
 
 namespace lama::code {
 
-FunctionBody::FunctionBody(FunctionId owner, std::vector<std::byte> bytes, SourceMap source_map,
+FunctionBody::FunctionBody(FunctionId owner, std::vector<std::byte> bytes, InstructionMap instruction_map,
                            std::vector<std::uint32_t> relocation_offsets) noexcept
     : owner_(owner),
       bytes_(std::move(bytes)),
-      source_map_(std::move(source_map)),
+      instruction_map_(std::move(instruction_map)),
       relocation_offsets_(std::move(relocation_offsets)) {}
 
 void FunctionBody::CopyTo(std::span<std::byte> destination, CodeIndex entry) const noexcept {

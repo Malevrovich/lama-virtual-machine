@@ -7,30 +7,33 @@
 #include <vector>
 
 #include "code/identifiers.hpp"
-#include "code/storage/source_map.hpp"
+#include "code/storage/instruction_map.hpp"
 
 namespace lama::code {
 
 /// @brief Finalized internal bytes and source positions of one function.
 class FunctionBody {
  public:
+  /// @brief Entry relative to this body, independent of placement and verification.
+  static constexpr BodyOffset kEntryOffset{0};
+
   FunctionId Owner() const noexcept { return owner_; }
   /// @brief Instruction bytes with body-relative targets.
   std::span<const std::byte> Bytes() const noexcept { return bytes_; }
-  const SourceMap& Positions() const noexcept { return source_map_; }
+  const InstructionMap& Positions() const noexcept { return instruction_map_; }
 
  private:
   friend class FunctionBuilder;
   friend class CodeStore;
 
-  FunctionBody(FunctionId owner, std::vector<std::byte> bytes, SourceMap source_map,
+  FunctionBody(FunctionId owner, std::vector<std::byte> bytes, InstructionMap instruction_map,
                std::vector<std::uint32_t> relocation_offsets) noexcept;
 
   void CopyTo(std::span<std::byte> destination, CodeIndex entry) const noexcept;
 
   FunctionId owner_;
   std::vector<std::byte> bytes_;
-  SourceMap source_map_;
+  InstructionMap instruction_map_;
   std::vector<std::uint32_t> relocation_offsets_;
 };
 

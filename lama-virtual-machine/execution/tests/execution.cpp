@@ -138,7 +138,7 @@ TEST_F(ExecutionSmoke, RejectsHostArityMismatchBeforeExecution) {
   } catch (const diagnostics::Error& error) {
     ASSERT_EQ(error.Frames().size(), 2);
     EXPECT_EQ(error.Frames()[0].stage, diagnostics::Stage::kVerification);
-    EXPECT_EQ(error.Frames()[0].location.executable, code::BodyOffset{0});
+    EXPECT_EQ(error.Frames()[0].location.executable, code::FunctionBody::kEntryOffset);
     EXPECT_EQ(error.Frames()[1].stage, diagnostics::Stage::kExecution);
     ASSERT_TRUE(error.Frames()[1].location.function);
     EXPECT_EQ(error.Frames()[1].location.function->id, root.value);

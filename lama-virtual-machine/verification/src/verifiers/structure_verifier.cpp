@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "code/functions/function_body.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/operations/core/control_flow.hpp"
@@ -13,7 +14,7 @@ StructureVerifier::StructureVerifier(std::size_t byte_size, std::uint32_t argume
     : byte_size_(byte_size), argument_count_(argument_count) {}
 
 void StructureVerifier::Visit(const InstructionView& instruction) {
-  if (instruction.offset == 0) {
+  if (instruction.Site() == FunctionBody::kEntryOffset) {
     if (instruction.operation != core::Begin::id) {
       throw diagnostics::Error("function must start with BEGIN");
     }

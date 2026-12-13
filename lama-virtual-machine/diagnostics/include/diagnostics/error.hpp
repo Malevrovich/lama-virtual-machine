@@ -40,7 +40,7 @@ struct DistributionOffset {
   bool operator==(const DistributionOffset&) const = default;
 };
 
-/// @brief Opcode start relative to one version of an executable function body.
+/// @brief Byte offset relative to one version of an executable function body.
 struct BodyOffset {
   std::size_t value;
   bool operator==(const BodyOffset&) const = default;

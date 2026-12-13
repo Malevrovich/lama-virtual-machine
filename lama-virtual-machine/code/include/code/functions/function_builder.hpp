@@ -42,7 +42,7 @@ class FunctionBuilder {
   FunctionBuilder& EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands);
 
   /// @brief Sets the line of the entry instruction after its source position has been emitted.
-  void SetEntryLine(std::optional<std::uint32_t> line) { source_map_.SetEntryLine(line); }
+  void SetEntryLine(std::optional<std::uint32_t> line) { instruction_map_.SetLine(FunctionBody::kEntryOffset, line); }
 
   Label NewLabel();
   /// @brief Binds a label before the next emitted instruction.
@@ -85,7 +85,7 @@ class FunctionBuilder {
   FunctionId owner_;
 
   std::vector<std::byte> bytes_;
-  SourceMap source_map_;
+  InstructionMap instruction_map_;
   std::vector<std::optional<std::uint32_t>> labels_;
   std::vector<Relocation> relocations_;
 };

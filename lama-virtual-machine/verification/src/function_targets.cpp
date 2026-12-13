@@ -7,7 +7,7 @@
 #include "code/functions/function_table.hpp"
 #include "code/identifiers.hpp"
 #include "code/storage/code_store.hpp"
-#include "code/storage/source_map.hpp"
+#include "code/storage/instruction_map.hpp"
 #include "function_batch_verifier.hpp"
 
 namespace lama::code::detail {
@@ -27,10 +27,10 @@ std::optional<FunctionVerifier::Signature> FunctionVerifier::FindTarget(Function
 }
 
 std::optional<SourcePosition> FunctionVerifier::EntrySource(const Signature& signature) const {
-  if (signature.pending_body) return signature.pending_body->Positions().Entry();
+  if (signature.pending_body) return signature.pending_body->Positions().SourceAt(FunctionBody::kEntryOffset);
   if (signature.published_entry) {
     const auto entry = *signature.published_entry;
-    return context_.code.GetFunctionCode(entry).Positions().Entry();
+    return context_.code.GetFunctionCode(entry).Positions().SourceAt(FunctionBody::kEntryOffset);
   }
   return std::nullopt;
 }

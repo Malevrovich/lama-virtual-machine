@@ -8,7 +8,7 @@
 
 #include "code/identifiers.hpp"
 #include "code/program_context.hpp"
-#include "code/storage/source_map.hpp"
+#include "code/storage/instruction_map.hpp"
 
 namespace lama::code {
 

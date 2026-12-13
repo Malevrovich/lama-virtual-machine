@@ -67,10 +67,10 @@ FunctionBody FunctionBuilder::Finalize() && {
     relocation_offsets.push_back(relocation.operand_offset);
   }
 
-  FunctionBody body(owner_, std::move(bytes_), std::move(source_map_), std::move(relocation_offsets));
   labels_.clear();
   relocations_.clear();
-  return body;
+  return FunctionBody(owner_, std::exchange(bytes_, {}), std::exchange(instruction_map_, {}),
+                      std::move(relocation_offsets));
 }
 
 const OperationDesc& FunctionBuilder::CheckOperation(OpId operation, std::size_t operand_count) const {
@@ -133,7 +133,7 @@ void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& des
 
     bytes_.resize(bytes_.size() + size);
 
-    source_map_.AddInstruction(BodyOffset{instruction_offset}, operation, std::move(source));
+    instruction_map_.AddInstruction(BodyOffset{instruction_offset}, std::move(source));
   } catch (...) {
     bytes_.resize(instruction_offset);
     relocations_.resize(relocation_count);

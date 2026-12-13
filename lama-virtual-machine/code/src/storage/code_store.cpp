@@ -16,11 +16,11 @@ FunctionCode::FunctionCode(const FunctionBody& body, CodeIndex entry)
     : owner_(body.Owner()),
       entry_ip_(entry),
       byte_size_(static_cast<std::uint32_t>(body.Bytes().size())),
-      source_map_(body.Positions()) {}
+      instruction_map_(body.Positions()) {}
 
 const InstructionPosition* FunctionCode::GetExecutingInstruction(CodeIndex cursor) const noexcept {
   if (cursor <= entry_ip_ || cursor.value - entry_ip_.value > byte_size_) return nullptr;
-  return source_map_.Before(cursor.value - entry_ip_.value);
+  return instruction_map_.Before(BodyOffset{cursor.value - entry_ip_.value});
 }
 
 CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : registry_(registry) {

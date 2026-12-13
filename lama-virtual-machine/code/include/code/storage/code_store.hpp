@@ -8,7 +8,7 @@
 
 #include "code/functions/function_body.hpp"
 #include "code/identifiers.hpp"
-#include "code/storage/source_map.hpp"
+#include "code/storage/instruction_map.hpp"
 
 namespace lama::code {
 
@@ -18,13 +18,13 @@ struct ProgramContext;
 
 /// @brief Placed executable code for one function, with its entry, size and source mapping.
 ///
-/// The entry is absolute within the shared code array. Source map offsets are relative to the body.
+/// The entry is absolute within the shared code array. Instruction map offsets are relative to the body.
 class FunctionCode {
  public:
   FunctionId Owner() const noexcept { return owner_; }
   CodeIndex Entry() const noexcept { return entry_ip_; }
   std::uint32_t Size() const noexcept { return byte_size_; }
-  const SourceMap& Positions() const noexcept { return source_map_; }
+  const InstructionMap& Positions() const noexcept { return instruction_map_; }
 
   /// @brief Resolves the handler's next unread byte in (Entry(), Entry() + Size()]. Returns null outside it.
   const InstructionPosition* GetExecutingInstruction(CodeIndex cursor) const noexcept;
@@ -37,7 +37,7 @@ class FunctionCode {
   FunctionId owner_;
   CodeIndex entry_ip_;
   std::uint32_t byte_size_;
-  SourceMap source_map_;
+  InstructionMap instruction_map_;
 };
 
 /// @brief Append-only shared executable bytes, allocated to final capacity at construction.
