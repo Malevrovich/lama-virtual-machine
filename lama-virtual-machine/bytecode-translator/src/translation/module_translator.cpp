@@ -17,6 +17,7 @@ ModuleTranslator::ModuleTranslator(const code::OperationRegistry& operations, Ca
     : operations_(operations),
       linker_(linker),
       name_(input.name),
+      strings_(input.module.strings),
       module_index_(module_index),
       globals_base_(input.globals_base),
       globals_count_(input.module.globals_count),
@@ -79,6 +80,11 @@ void ModuleTranslator::AddTranslationFrame(diagnostics::Error& error, std::size_
         .function = CurrentFunction(),
     };
   });
+}
+
+const char* ModuleTranslator::ConvertOperand(distribution_bytecode::StringRef literal, std::uint32_t,
+                                             std::string_view) const {
+  return strings_.Get(literal.byte_offset);
 }
 
 void ModuleTranslator::Translate(const file::Line& operation, std::uint32_t) {

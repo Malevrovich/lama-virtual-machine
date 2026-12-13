@@ -102,6 +102,7 @@ class Vm {
   std::int8_t TakeI8() noexcept { return TakeNative<std::int8_t>(); }
   std::int32_t TakeI32() noexcept { return TakeNative<std::int32_t>(); }
   std::uint32_t TakeU32() noexcept { return TakeNative<std::uint32_t>(); }
+  const char* TakeStringLiteral() noexcept { return reinterpret_cast<const char*>(TakeNative<std::uintptr_t>()); }
 
   /// @brief Calls the current bytecode or native target; bytecode calls add an activation and return through END.
   /// Requires a published target and matching arity. @ref lama::code::PublishFunctions checks core CALLs.
@@ -147,7 +148,7 @@ inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functio
 inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   const auto& target = functions_.GetUnsafe(function).target;
   if (const auto* native = std::get_if<code::NativeFunction>(&target)) {
-    operands_.CallNative(argument_count, frames_.Current().base, *native->adapter);
+    operands_.ApplyRuntime(argument_count, frames_.Current().base, *native->adapter);
   } else {
     CallBytecode(*std::get_if<code::BytecodeFunction>(&target), argument_count);
   }

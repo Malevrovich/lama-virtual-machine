@@ -12,7 +12,7 @@ TEST_F(ModuleSmoke, LoadsCodeAndSymbolTables) {
   ASSERT_EQ(module.imports.size(), file.imports.size());
   ASSERT_FALSE(module.imports.empty());
   const auto& import = module.imports.front();
-  EXPECT_EQ(import.name, module.strings.Find(file.imports.front().name_offset).value());
+  EXPECT_EQ(import.name, module.strings.Get(file.imports.front().name_offset));
   ASSERT_TRUE(import.record);
   EXPECT_EQ(import.record->value, BytecodeFile::kHeaderSize + file.string_table.size());
 }

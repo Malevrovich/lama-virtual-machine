@@ -11,6 +11,7 @@
 
 extern "C" aint Lwrite(aint value);
 extern "C" aint Lread();
+extern "C" aint Llength(void* object);
 
 namespace lama::stdlib {
 namespace {
@@ -21,9 +22,16 @@ execution::Value Write(execution::NativeArguments arguments) { return Lwrite(arg
 
 execution::Value Read(execution::NativeArguments) { return Lread(); }
 
+execution::Value Length(execution::NativeArguments arguments) {
+  const auto value = arguments[0];
+  if (!value) throw diagnostics::Error("null object");
+  return Llength(reinterpret_cast<void*>(value));
+}
+
 constexpr StdFunction kStdFunctions[] = {
     {"write", {.argument_count = 1, .adapter = Write}},
     {"read", {.argument_count = 0, .adapter = Read}},
+    {"length", {.argument_count = 1, .adapter = Length}},
 };
 
 }  // namespace

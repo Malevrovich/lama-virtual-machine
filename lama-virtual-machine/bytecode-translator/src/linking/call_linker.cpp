@@ -126,14 +126,14 @@ code::FunctionId CallLinker::ResolveFunction(std::size_t module, const distribut
   }
 
   const auto name_offset = std::get<distribution_bytecode::ExternalSymbol>(target).name.byte_offset;
-  const auto name = modules_[module].module.strings.Find(name_offset);
+  const auto* name = modules_[module].module.strings.Find(name_offset);
   if (!name) {
     throw diagnostics::Error("invalid external {} name offset 0x{:08x}", site.mnemonic, name_offset);
   }
 
   const auto& names = bindings_[module].visible_names;
-  const auto found = names.find(*name);
-  if (found == names.end()) throw diagnostics::Error("unknown external function '{}'", *name);
+  const auto found = names.find(name);
+  if (found == names.end()) throw diagnostics::Error("unknown external function '{}'", name);
   return found->second;
 } catch (diagnostics::Error& error) {
   error.AddFrame(diagnostics::Stage::kLinking, ReferenceLocation(module, site));

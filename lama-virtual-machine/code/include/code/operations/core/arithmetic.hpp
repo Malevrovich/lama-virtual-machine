@@ -9,13 +9,6 @@
 
 namespace lama::code::core {
 
-template <typename Operation>
-struct BinaryOperation : impl::CatalogEntry<Operation, Catalog> {
-  static constexpr std::array<OperandKind, 0> operands{};
-  static constexpr StackEffect stack{
-      .required = {.fixed_count = 2}, .popped = {.fixed_count = 2}, .pushed = {.fixed_count = 1}};
-};
-
 struct Add : BinaryOperation<Add> {
   static constexpr std::string_view mnemonic = "ADD";
   static void Execute(execution::Vm& vm, OpId operation);

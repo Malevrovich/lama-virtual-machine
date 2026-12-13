@@ -1,5 +1,6 @@
 #include "dumper/module.hpp"
 
+#include <cstdint>
 #include <format>
 #include <ostream>
 #include <string_view>
@@ -43,9 +44,7 @@ std::string Quoted(std::string_view value) {
   return result;
 }
 
-std::string FormatString(StringRef ref, const Module& module) {
-  return Quoted(module.strings.Find(ref.byte_offset).value());
-}
+std::string FormatString(StringRef ref, const Module& module) { return Quoted(module.strings.Get(ref.byte_offset)); }
 
 std::string CodeAddress(InstructionIndex target, const Module& module) {
   if (target.index >= static_cast<std::size_t>(module.code.end() - module.code.begin())) {
@@ -111,14 +110,14 @@ void Instruction::Print(std::ostream& out, const Module& module) const {
 }
 
 void Module::Dump(std::ostream& out) const {
-  const auto& entries = strings.Entries();
-  const auto string_bytes = entries.empty() ? 0 : entries.back().byte_offset + entries.back().value.size() + 1;
-  out << "Version: " << version << "\nSize of the string table (in bytes): " << string_bytes
+  out << "Version: " << version << "\nSize of the string table (in bytes): " << strings.ByteSize()
       << "\nNumber of global variables: " << globals_count << "\nNumber of imports: " << imports.size()
       << "\nNumber of public symbols: " << public_symbols.size() << "\nCode size: " << code.ByteSize()
       << "\nString table:\n";
-  for (const auto& entry : entries) {
-    out << std::format("   0x{:08x}: ", entry.byte_offset) << Quoted(entry.value) << '\n';
+  for (std::uint32_t offset = 0; offset < strings.ByteSize();) {
+    const std::string_view value = strings.Get(offset);
+    out << std::format("   0x{:08x}: ", offset) << Quoted(value) << '\n';
+    offset += static_cast<std::uint32_t>(value.size() + 1);
   }
   out << "Imports:\n";
   for (const auto& import : imports) out << "   " << Quoted(import.name) << '\n';

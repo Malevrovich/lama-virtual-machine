@@ -18,12 +18,15 @@ std::size_t OpcodeSize(OpId operation) noexcept {
 }
 
 std::size_t OperandSize(OperandKind kind) noexcept {
+  if (kind == OperandKind::kStringLiteral) return sizeof(std::uintptr_t);
   return kind == OperandKind::kI8 || kind == OperandKind::kU8 ? 1 : 4;
 }
 
-void WriteUnsigned(std::span<std::byte> code, std::size_t& cursor, std::uint32_t value, std::size_t width) {
+void WriteUnsigned(std::span<std::byte> code, std::size_t& cursor, std::uintptr_t value, std::size_t width) {
   if (width == 1) {
     binary_io::WriteNative(code.subspan(cursor), static_cast<std::uint8_t>(value));
+  } else if (width == 4) {
+    binary_io::WriteNative(code.subspan(cursor), static_cast<std::uint32_t>(value));
   } else {
     binary_io::WriteNative(code.subspan(cursor), value);
   }

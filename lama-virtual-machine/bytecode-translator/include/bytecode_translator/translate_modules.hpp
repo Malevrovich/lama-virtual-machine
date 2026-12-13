@@ -40,6 +40,8 @@ struct TranslatedModules {
 /// External calls see public functions from the caller's imports. Std provides native adapters from
 /// @ref lama::stdlib::StdFunctions, each registered once for the supplied set of modules.
 /// Each module with globals must have its own allocated range.
+/// Translated STRING instructions borrow pointers into the input modules' string tables.
+/// Keep those tables alive and unchanged while any translated code can execute.
 /// On failure, reserved IDs are retained.
 /// @throws lama::diagnostics::Error For invalid code or unresolved targets, with the module, file code offset and
 /// source line when known.

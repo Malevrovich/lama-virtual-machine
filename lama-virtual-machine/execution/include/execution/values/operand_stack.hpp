@@ -41,10 +41,18 @@ class OperandStack {
   /// @brief Exchanges the current frame's top two temporaries.
   void Swap(StackIndex base);
 
+  /// @brief Replaces the top temporary with an operation that cannot trigger GC.
+  template <typename Operation>
+  void ApplyUnary(StackIndex base, const Operation& operation);
+
   /// @brief Replaces two temporaries with the operation's result, passing the top as the right operand.
-  /// The operation must leave the stack untouched and must not enter the Lama runtime.
+  /// The operation must leave the stack untouched and must not trigger GC.
   template <typename Operation>
   void ApplyBinary(StackIndex base, const Operation& operation);
+
+  /// @brief Replaces three temporaries in source order with an operation that cannot trigger GC.
+  template <typename Operation>
+  void ApplyTernary(StackIndex base, const Operation& operation);
 
   /// @brief Adds local slots initialized to @ref lama::execution::BoxInteger (0).
   void AllocateLocals(std::uint32_t count);
@@ -62,7 +70,8 @@ class OperandStack {
   /// The adapter may modify argument slots and invoke GC, but must not mutate this stack through other references.
   /// If it grows the allocated global range, roots must be republished before another possible GC.
   /// If the adapter throws, the stack boundary is unchanged; writes to argument slots are retained.
-  void CallNative(std::uint32_t count, StackIndex base, Value (&adapter)(NativeArguments));
+  template <typename Operation>
+  void ApplyRuntime(std::uint32_t count, StackIndex base, const Operation& adapter);
 
   StackIndex Pointer() const noexcept { return storage_.OperandBegin(); }
   StackIndex Origin() const noexcept { return storage_.Origin(); }
@@ -106,10 +115,26 @@ inline void OperandStack::Swap(StackIndex base) {
 }
 
 template <typename Operation>
+void OperandStack::ApplyUnary(StackIndex base, const Operation& operation) {
+  auto& value = storage_.words_[TopIndex(base)];
+  value = operation(value);
+}
+
+template <typename Operation>
 void OperandStack::ApplyBinary(StackIndex base, const Operation& operation) {
   const auto sp = RequirePair(base);
   storage_.words_[sp + 1] = operation(storage_.words_[sp + 1], storage_.words_[sp]);
   storage_.SetOperandBegin(StackIndex{sp + 1});
+}
+
+template <typename Operation>
+void OperandStack::ApplyTernary(StackIndex base, const Operation& operation) {
+  const auto sp = Pointer().value;
+  if (base.value - sp < 3) [[unlikely]]
+    throw diagnostics::Error("temporary value stack needs three operands");
+  auto& words = storage_.words_;
+  words[sp + 2] = operation(words[sp + 2], words[sp + 1], words[sp]);
+  storage_.SetOperandBegin(StackIndex{sp + 2});
 }
 
 inline std::size_t OperandStack::TopIndex(StackIndex base) const {
@@ -137,6 +162,21 @@ inline void OperandStack::RequireArguments(std::uint32_t count, StackIndex base)
   if (count > base.value - Pointer().value) [[unlikely]] {
     ThrowMissingArguments();
   }
+}
+
+template <typename Operation>
+void OperandStack::ApplyRuntime(std::uint32_t count, StackIndex base, const Operation& adapter) {
+  const auto sp = Pointer().value;
+  RequireArguments(count, base);
+  if (count == 0 && sp == 1) [[unlikely]]
+    ThrowExhausted();
+
+  const auto arguments = NativeArguments(std::span(storage_.words_).subspan(sp, count));
+  storage_.PublishRoots();
+  const auto result = adapter(arguments);
+  const auto result_slot = sp + count - 1;
+  storage_.words_[result_slot] = result;
+  storage_.SetOperandBegin(StackIndex{result_slot});
 }
 
 }  // namespace lama::execution

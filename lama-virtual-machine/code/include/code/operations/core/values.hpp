@@ -16,6 +16,41 @@ struct Const : impl::CatalogEntry<Const, Catalog> {
   static void Execute(execution::Vm& vm, OpId operation);
 };
 
+/// @brief Creates a fresh mutable string from a borrowed NUL-terminated literal.
+struct String : impl::CatalogEntry<String, Catalog> {
+  static constexpr std::string_view mnemonic = "STRING";
+  static constexpr std::array operands{OperandKind::kStringLiteral};
+  static constexpr StackEffect stack{.pushed = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
+struct Elem : BinaryOperation<Elem> {
+  static constexpr std::string_view mnemonic = "ELEM";
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
+/// @brief Stores an element and returns the original assigned value, even for a byte store.
+struct Sta : impl::CatalogEntry<Sta, Catalog> {
+  static constexpr std::string_view mnemonic = "STA";
+  static constexpr std::array<OperandKind, 0> operands{};
+  static constexpr StackEffect stack{
+      .required = {.fixed_count = 3}, .popped = {.fixed_count = 3}, .pushed = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
+struct IsString : impl::CatalogEntry<IsString, Catalog> {
+  static constexpr std::string_view mnemonic = "PATT_STRING";
+  static constexpr std::array<OperandKind, 0> operands{};
+  static constexpr StackEffect stack{
+      .required = {.fixed_count = 1}, .popped = {.fixed_count = 1}, .pushed = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
+struct IsStrCmp : BinaryOperation<IsStrCmp> {
+  static constexpr std::string_view mnemonic = "PATT_STR_CMP";
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
 struct Drop : impl::CatalogEntry<Drop, Catalog> {
   static constexpr std::string_view mnemonic = "DROP";
   static constexpr std::array<OperandKind, 0> operands{};

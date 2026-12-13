@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 
 #include "code/operations/impl/operation_catalog.hpp"
+#include "code/operations/operation.hpp"
 
 namespace lama::code::core {
 
@@ -20,11 +22,20 @@ struct Catalog : impl::OperationCatalog<
 
     struct Jump, struct JumpZero, struct JumpNonzero,
 
+    struct String, struct Elem, struct Sta, struct IsString, struct IsStrCmp,
+
     impl::Extended,
 
     struct Eof
 > {};
 // clang-format on
+
+template <typename Operation>
+struct BinaryOperation : impl::CatalogEntry<Operation, Catalog> {
+  static constexpr std::array<OperandKind, 0> operands{};
+  static constexpr StackEffect stack{
+      .required = {.fixed_count = 2}, .popped = {.fixed_count = 2}, .pushed = {.fixed_count = 1}};
+};
 
 inline constexpr std::size_t kOperationCount = Catalog::Size();
 

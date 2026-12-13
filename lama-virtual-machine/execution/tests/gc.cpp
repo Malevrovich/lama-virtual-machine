@@ -1,20 +1,12 @@
 #include <array>
-#include <runtime_common.h>
+#include <utility>
 
 #include "support.hpp"
 
-extern "C" void* LmakeString(aint length);
 extern "C" void* gc_alloc(std::size_t size);
 
 namespace lama::execution::test {
 namespace {
-
-Value MakeString(NativeArguments) {
-  auto* contents = static_cast<char*>(LmakeString(BoxInteger(8)));
-  contents[0] = 'r';
-  contents[1] = '\0';
-  return reinterpret_cast<Value>(contents);
-}
 
 Value CollectWithRoots(NativeArguments arguments) {
   auto* roots = reinterpret_cast<Value*>(__gc_stack_top) + 1;
@@ -47,7 +39,6 @@ void FinishGc(Vm& vm, code::OpId) {
 }
 
 TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
-  const auto make = vm.Functions().RegisterNative({0, MakeString});
   const auto collect = vm.Functions().RegisterNative({1, CollectWithRoots});
   const auto finish = vm.Operations().Register(
       {.mnemonic = "FINISH_GC",
@@ -55,8 +46,8 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
       FinishGc);
   const auto root = vm.Functions().Register(0);
   auto body = Body(root, 0, 1);
-  body.Emit(code::core::Call{}, make, 0)
-      .Emit(code::core::Call{}, make, 0)
+  body.Emit(code::core::String{}, "r")
+      .Emit(code::core::String{}, "r")
       .Emit(code::core::Call{}, collect, 1)
       .Emit(finish)
       .Emit(code::core::End{});
@@ -65,10 +56,9 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
 }
 
 TEST_F(ExecutionSmoke, MovingGcUpdatesHostArgumentsDuringEofCallback) {
-  const auto make = vm.Functions().RegisterNative({0, MakeString});
   const auto producer = vm.Functions().Register(0);
   auto producer_body = Body(producer);
-  producer_body.Emit(code::core::Call{}, make, 0).Emit(code::core::End{});
+  producer_body.Emit(code::core::String{}, "r").Emit(code::core::End{});
   Publish(std::move(producer_body));
   const std::array arguments{RunOnce(vm, producer)};
 

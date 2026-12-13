@@ -1,7 +1,6 @@
 #include "bytecode_loader/string_table.hpp"
 
 #include <algorithm>
-#include <cstddef>
 #include <iterator>
 #include <limits>
 #include <utility>
@@ -11,35 +10,31 @@
 namespace lama::bytecode_loader {
 
 void StringTable::Append(std::string value) {
-  std::size_t offset = 0;
-  if (!entries_.empty()) {
-    const auto& last = entries_.back();
-    offset = last.byte_offset + last.value.size() + 1;
-  }
-
   constexpr std::size_t kMaxTableSize = std::numeric_limits<std::int32_t>::max();
-  // The remaining space must also fit the terminating NUL.
-  if (value.size() >= kMaxTableSize - offset) {
-    throw diagnostics::Error("string table exceeds the .bc format limit");
-  }
-  entries_.push_back({static_cast<std::uint32_t>(offset), std::move(value)});
+  const auto offset = ByteSize();
+  if (value.size() >= kMaxTableSize - offset) throw diagnostics::Error("string table exceeds the .bc format limit");
+  if (value.find('\0') != std::string::npos) throw diagnostics::Error("string table entry contains NUL");
+
+  entries_.emplace_back(static_cast<std::uint32_t>(offset), std::move(value));
 }
 
-std::optional<std::string_view> StringTable::Find(std::uint32_t byte_offset) const {
+const char* StringTable::Find(std::uint32_t byte_offset) const noexcept {
+  if (byte_offset >= ByteSize()) return nullptr;
+
   const auto next = std::ranges::upper_bound(entries_, byte_offset, {}, &Entry::byte_offset);
-  if (next == entries_.begin()) {
-    return std::nullopt;
-  }
-
   const auto& entry = *std::prev(next);
-  const auto start = byte_offset - entry.byte_offset;
-  if (start > entry.value.size()) {
-    return std::nullopt;
-  }
-
-  return std::string_view(entry.value).substr(start);
+  return entry.value.c_str() + (byte_offset - entry.byte_offset);
 }
 
-const std::vector<StringTable::Entry>& StringTable::Entries() const { return entries_; }
+const char* StringTable::Get(std::uint32_t byte_offset) const {
+  if (const auto* string = Find(byte_offset)) return string;
+  throw diagnostics::Error("invalid string offset {}", byte_offset);
+}
+
+std::size_t StringTable::ByteSize() const noexcept {
+  if (entries_.empty()) return 0;
+  const auto& last = entries_.back();
+  return last.byte_offset + last.value.size() + 1;
+}
 
 }  // namespace lama::bytecode_loader

@@ -15,9 +15,9 @@ namespace lama::code::detail {
 std::size_t OpcodeSize(OpId operation) noexcept;
 std::size_t OperandSize(OperandKind kind) noexcept;
 
-/// @brief Writes a one- or four-byte operand in native byte order.
+/// @brief Writes a one-byte, four-byte or pointer-sized operand in native byte order.
 /// The caller checks capacity and range.
-void WriteUnsigned(std::span<std::byte> code, std::size_t& cursor, std::uint32_t value, std::size_t width);
+void WriteUnsigned(std::span<std::byte> code, std::size_t& cursor, std::uintptr_t value, std::size_t width);
 
 std::uint32_t ReadU32(std::span<const std::byte> code, std::size_t offset);
 void WriteOpcode(std::span<std::byte> code, std::size_t& cursor, OpId operation);

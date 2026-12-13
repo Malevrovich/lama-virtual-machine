@@ -1,6 +1,7 @@
 add_library(lama-execution STATIC
     src/operations/core/arithmetic.cpp
     src/operations/core/control_flow.cpp
+    src/operations/core/strings.cpp
     src/operations/core/values.cpp
     src/operations/core/variables.cpp
     src/operations/core_operations.cpp

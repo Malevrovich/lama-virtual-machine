@@ -13,13 +13,13 @@ using namespace bytecode_loader;
 
 StringTable DecodeStringTable(std::span<const std::byte> bytes) {
   StringTable table;
-  const auto size_bytes = bytes.size();
   while (!bytes.empty()) {
     const auto end = std::ranges::find(bytes, std::byte{0});
     if (end == bytes.end()) {
       throw diagnostics::Error("unterminated entry in string table")
-          .At(diagnostics::FileOffset{BytecodeFile::kHeaderSize + size_bytes - bytes.size()});
+          .At(diagnostics::FileOffset{BytecodeFile::kHeaderSize + table.ByteSize()});
     }
+
     const auto size = static_cast<std::size_t>(end - bytes.begin());
     table.Append(std::string(reinterpret_cast<const char*>(bytes.data()), size));
     bytes = bytes.subspan(size + 1);
@@ -27,18 +27,13 @@ StringTable DecodeStringTable(std::span<const std::byte> bytes) {
   return table;
 }
 
-std::string ReadName(const StringTable& strings, std::int32_t offset) {
-  return std::string(strings.Find(static_cast<std::uint32_t>(offset)).value());
-}
-
 void ReadSymbols(BytecodeModule& module, const BytecodeFile& file) {
   for (const auto& import : file.imports) {
-    module.imports.push_back(
-        {ReadName(module.strings, import.name_offset), diagnostics::FileOffset{import.file_offset}});
+    module.imports.push_back({module.strings.Get(import.name_offset), diagnostics::FileOffset{import.file_offset}});
   }
   for (const auto& symbol : file.public_symbols) {
     BytecodeModule::PublicSymbol entry{
-        ReadName(module.strings, symbol.name_offset), {}, diagnostics::FileOffset{symbol.file_offset}};
+        module.strings.Get(symbol.name_offset), {}, diagnostics::FileOffset{symbol.file_offset}};
     if (symbol.flag == BytecodeFile::PublicSymbol::Flag::kGlobal) {
       entry.target = distribution_bytecode::GlobalSlot{static_cast<std::uint32_t>(symbol.code_offset)};
     } else {

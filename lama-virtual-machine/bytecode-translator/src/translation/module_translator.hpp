@@ -11,6 +11,7 @@
 #include <boost/pfr/core.hpp>
 
 #include "bytecode_format/operands.hpp"
+#include "bytecode_loader/string_table.hpp"
 #include "code/functions/function_builder.hpp"
 #include "code/operations/core_operations.hpp"
 #include "diagnostics/error.hpp"
@@ -42,6 +43,11 @@ class ModuleTranslator {
  private:
   // Emit the operands in file order after applying conversions.
   static auto DirectTarget(const file::Const&) -> core::Const;
+  static auto DirectTarget(const file::StringLiteral&) -> core::String;
+  static auto DirectTarget(const file::Elem&) -> core::Elem;
+  static auto DirectTarget(const file::Sta&) -> core::Sta;
+  static auto DirectTarget(const file::pattern::IsString&) -> core::IsString;
+  static auto DirectTarget(const file::pattern::IsStrCmp&) -> core::IsStrCmp;
   static auto DirectTarget(const file::Jump&) -> core::Jump;
   static auto DirectTarget(const file::JumpZero&) -> core::JumpZero;
   static auto DirectTarget(const file::JumpNonzero&) -> core::JumpNonzero;
@@ -83,6 +89,7 @@ class ModuleTranslator {
 
   template <typename Operand>
   static const Operand& ConvertOperand(const Operand& operand, std::uint32_t, std::string_view) noexcept;
+  const char* ConvertOperand(distribution_bytecode::StringRef literal, std::uint32_t, std::string_view) const;
   static code::DistributionOffset ConvertOperand(distribution_bytecode::CodeOffset target, std::uint32_t,
                                                  std::string_view) noexcept;
   code::FunctionId ConvertOperand(const distribution_bytecode::FunctionRef& target, std::uint32_t offset,
@@ -104,6 +111,7 @@ class ModuleTranslator {
   const code::OperationRegistry& operations_;
   CallLinker& linker_;
   std::string_view name_;
+  const bytecode_loader::StringTable& strings_;
   std::size_t module_index_;
   std::uint32_t globals_base_;
   std::uint32_t globals_count_;

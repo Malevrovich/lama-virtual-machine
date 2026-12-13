@@ -66,9 +66,7 @@ class CodeValidator {
   void CheckOperand(std::int32_t, const FunctionBody&) const noexcept {}
   void CheckOperand(std::uint32_t, const FunctionBody&) const noexcept {}
 
-  void CheckOperand(StringRef ref, const FunctionBody&) const {
-    if (!module_.strings.Find(ref.byte_offset)) throw diagnostics::Error("invalid string offset {}", ref.byte_offset);
-  }
+  void CheckOperand(StringRef ref, const FunctionBody&) const { (void)module_.strings.Get(ref.byte_offset); }
 
   void CheckOperand(GlobalSlot slot, const FunctionBody&) const {
     if (slot.index >= module_.globals_count) throw diagnostics::Error("global slot out of range");

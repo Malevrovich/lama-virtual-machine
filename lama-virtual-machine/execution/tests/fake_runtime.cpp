@@ -1,4 +1,5 @@
 #include <cassert>
+#include <cstdlib>
 #include <cstring>
 
 #include "runtime/runtime_abi.hpp"
@@ -25,11 +26,18 @@ void __init() {
 
 void __shutdown() { __gc_stack_top = __gc_stack_bottom = 0; }
 
-void* LmakeString(aint length) {
-  assert(length == lama::execution::BoxInteger(8));
-  assert(allocated < 2);
-  return strings[allocated++];
+void* Bstring(aint* args) {
+  const auto* literal = reinterpret_cast<const char*>(args[0]);
+  const auto size = std::strlen(literal) + 1;
+  if (allocated >= 2 || size > sizeof(strings[0])) std::abort();
+  return std::memcpy(strings[allocated++], literal, size);
 }
+
+// Only string allocation is supported by this moving-GC fixture.
+void* Belem(void*, aint) { std::abort(); }
+void* Bsta(void*, aint, void*) { std::abort(); }
+aint Bstring_tag_patt(void*) { std::abort(); }
+aint Bstring_patt(void*, void*) { std::abort(); }
 
 /// @brief Moves the test's two strings and rewrites only the published roots.
 void* gc_alloc(std::size_t size) {

@@ -101,6 +101,11 @@ FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind,
   return {.target = target};
 }
 
+FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, const char* literal) {
+  if (kind != OperandKind::kStringLiteral || !literal) throw diagnostics::Error("invalid string literal operand");
+  return {.value = reinterpret_cast<std::uintptr_t>(literal)};
+}
+
 void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& desc,
                                         std::span<const EncodedOperand> operands,
                                         std::optional<SourcePosition> source) {

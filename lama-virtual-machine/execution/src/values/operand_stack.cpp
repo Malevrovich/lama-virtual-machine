@@ -39,17 +39,4 @@ void OperandStack::AllocateLocals(std::uint32_t count) {
   storage_.SetOperandBegin(StackIndex{base});
 }
 
-void OperandStack::CallNative(std::uint32_t count, StackIndex base, Value (&adapter)(NativeArguments)) {
-  const auto sp = Pointer().value;
-  RequireArguments(count, base);
-  if (count == 0 && sp == 1) throw diagnostics::Error("value stack exhausted by native result");
-
-  const auto arguments = NativeArguments(std::span(storage_.words_).subspan(sp, count));
-  storage_.PublishRoots();
-  const auto result = adapter(arguments);
-  const auto result_slot = sp + count - 1;
-  storage_.words_[result_slot] = result;
-  storage_.SetOperandBegin(StackIndex{result_slot});
-}
-
 }  // namespace lama::execution
