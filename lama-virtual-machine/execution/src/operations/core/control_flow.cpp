@@ -19,6 +19,20 @@ void Call::Execute(execution::Vm& vm, OpId) {
   vm.Call(function, argument_count);
 }
 
+void Jump::Execute(execution::Vm& vm, OpId) noexcept { vm.SetIp(CodeIndex{vm.TakeU32()}); }
+
+void JumpZero::Execute(execution::Vm& vm, OpId) {
+  const CodeIndex target{vm.TakeU32()};
+  const auto condition = execution::UnboxInteger(vm.Operands().Pop(vm.Frames().Current().base));
+  if (condition == 0) vm.SetIp(target);
+}
+
+void JumpNonzero::Execute(execution::Vm& vm, OpId) {
+  const CodeIndex target{vm.TakeU32()};
+  const auto condition = execution::UnboxInteger(vm.Operands().Pop(vm.Frames().Current().base));
+  if (condition != 0) vm.SetIp(target);
+}
+
 void Eof::Execute(execution::Vm& vm, OpId) { vm.FinishModule(); }
 
 }  // namespace lama::code::core

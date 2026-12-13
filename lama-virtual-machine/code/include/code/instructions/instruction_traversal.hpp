@@ -7,6 +7,7 @@
 
 #include "code/identifiers.hpp"
 #include "code/instructions/instruction_encoding.hpp"
+#include "code/operations/operation.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "code/storage/code_store.hpp"
 #include "diagnostics/error.hpp"
@@ -19,6 +20,7 @@ struct InstructionView {
   std::span<const std::byte> operands;
   std::size_t offset;
   std::size_t next_offset;
+  std::span<const OperandKind> operand_kinds;
 
   /// @brief Stable body-relative site for checks deferred until Finish().
   BodyOffset Site() const noexcept { return BodyOffset{offset}; }
@@ -89,7 +91,7 @@ void VisitInstructions(std::span<const std::byte> body, const OperationRegistry&
         next_offset += size;
       }
       const InstructionView instruction{operation, body.subspan(operands_begin, next_offset - operands_begin), offset,
-                                        next_offset};
+                                        next_offset, description.operands};
       (visitors.Visit(instruction), ...);
     } catch (diagnostics::Error& error) {
       error.RecordSite(BodyOffset{offset});

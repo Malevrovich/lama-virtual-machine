@@ -31,6 +31,27 @@ struct Call : impl::CatalogEntry<Call, Catalog> {
   static void Execute(execution::Vm& vm, OpId operation);
 };
 
+struct Jump : impl::CatalogEntry<Jump, Catalog> {
+  static constexpr std::string_view mnemonic = "JMP";
+  static constexpr std::array operands{OperandKind::kCodeIndex};
+  static constexpr StackEffect stack{};
+  static void Execute(execution::Vm& vm, OpId operation) noexcept;
+};
+
+struct JumpZero : impl::CatalogEntry<JumpZero, Catalog> {
+  static constexpr std::string_view mnemonic = "CJMP_Z";
+  static constexpr std::array operands{OperandKind::kCodeIndex};
+  static constexpr StackEffect stack{.required = {.fixed_count = 1}, .popped = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
+struct JumpNonzero : impl::CatalogEntry<JumpNonzero, Catalog> {
+  static constexpr std::string_view mnemonic = "CJMP_NZ";
+  static constexpr std::array operands{OperandKind::kCodeIndex};
+  static constexpr StackEffect stack{.required = {.fixed_count = 1}, .popped = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
 /// @brief Host continuation after the root returns; a returning callback restarts the module.
 struct Eof : impl::CatalogEntry<Eof, Catalog> {
   static constexpr std::string_view mnemonic = "EOF";

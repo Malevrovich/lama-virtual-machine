@@ -16,6 +16,7 @@
 #include "function_batch_verifier.hpp"
 #include "verifiers/call_verifier.hpp"
 #include "verifiers/eof_verifier.hpp"
+#include "verifiers/jump_verifier.hpp"
 #include "verifiers/slot_verifier.hpp"
 #include "verifiers/structure_verifier.hpp"
 
@@ -64,6 +65,7 @@ void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
       StructureVerifier{bytes.size(), argument_count},
       EofVerifier{},
       SlotVerifier{context_.allocated_global_count},
+      JumpVerifier{body.Positions()},
       CallVerifier{*this});
   // clang-format on
 }

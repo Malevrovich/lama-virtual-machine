@@ -18,6 +18,8 @@ struct Catalog : impl::OperationCatalog<
     struct Drop, struct Dup, struct Swap,
     struct LoadGlobal, struct StoreGlobal, struct LoadFrame, struct StoreFrame,
 
+    struct Jump, struct JumpZero, struct JumpNonzero,
+
     impl::Extended,
 
     struct Eof
