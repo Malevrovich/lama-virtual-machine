@@ -42,6 +42,9 @@ class ModuleTranslator {
  private:
   // Emit the operands in file order after applying conversions.
   static auto DirectTarget(const file::Const&) -> core::Const;
+  static auto DirectTarget(const file::Jump&) -> core::Jump;
+  static auto DirectTarget(const file::JumpZero&) -> core::JumpZero;
+  static auto DirectTarget(const file::JumpNonzero&) -> core::JumpNonzero;
   static auto DirectTarget(const file::Call&) -> core::Call;
   static auto DirectTarget(const file::Add&) -> core::Add;
   static auto DirectTarget(const file::Sub&) -> core::Sub;
@@ -80,6 +83,8 @@ class ModuleTranslator {
 
   template <typename Operand>
   static const Operand& ConvertOperand(const Operand& operand, std::uint32_t, std::string_view) noexcept;
+  static code::DistributionOffset ConvertOperand(distribution_bytecode::CodeOffset target, std::uint32_t,
+                                                 std::string_view) noexcept;
   code::FunctionId ConvertOperand(const distribution_bytecode::FunctionRef& target, std::uint32_t offset,
                                   std::string_view mnemonic);
   std::uint32_t ConvertOperand(const distribution_bytecode::GlobalRef& slot, std::uint32_t offset,

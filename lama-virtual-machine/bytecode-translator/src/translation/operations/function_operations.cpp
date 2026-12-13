@@ -30,6 +30,11 @@ void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offse
   line_.reset();
 }
 
+code::DistributionOffset ModuleTranslator::ConvertOperand(distribution_bytecode::CodeOffset target, std::uint32_t,
+                                                          std::string_view) noexcept {
+  return {target.byte_offset};
+}
+
 code::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target,
                                                   std::uint32_t offset, std::string_view mnemonic) {
   return linker_.ResolveFunction(module_index_, target,

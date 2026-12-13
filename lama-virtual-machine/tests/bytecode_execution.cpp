@@ -124,6 +124,21 @@ class ValidBytecodeTest : public BytecodeExecutionTest {
   }
 };
 
+TEST_F(ValidBytecodeTest, BackwardJumpToLineRepeatsTheLoop) {
+  // Count down the seed's 42 before passing it to write.
+  const auto loop = Offset(Opcode::kCall);
+  CodeBytes body;
+  body.Op(Opcode::kLine, {2});
+  body.Op(Opcode::kLine, {3});
+  body.Op(Opcode::kConst, {1});
+  body.Op(Opcode::kSub);
+  body.Op(Opcode::kDup);
+  body.Op(Opcode::kCjmpNz, {static_cast<std::int32_t>(loop)});
+  file.code.insert(file.code.begin() + loop, body.View().begin(), body.View().end());
+
+  ExpectVmSuccess("Loop.bc", "0\n");
+}
+
 TEST_F(ValidBytecodeTest, InitializesSharedDependencyOnceBeforeItsImporters) {
   const auto main = file;
   const auto value_offset = Offset(Opcode::kConst) + 1;
@@ -187,6 +202,27 @@ TEST_F(InvalidBytecodeTest, InstructionBetweenFunctions) {
   ExpectVmRejection(
       "BetweenFunctions.bc",
       std::format("At BetweenFunctions.bc 0x{:08x}\nTranslation error: CONST outside a function", stray_offset));
+}
+
+TEST_F(InvalidBytecodeTest, InvalidJumpReportsTheBranchEvenWhenResolvedAtEnd) {
+  CodeBytes code;
+  code.Op(Opcode::kBegin, {2, 0});
+  code.Op(Opcode::kLine, {3});
+  code.Op(Opcode::kCjmpZ, {20});  // Inside the operand of LINE at offset 19.
+  code.Op(Opcode::kLine, {7});
+  code.Op(Opcode::kEnd);
+  code.Op(Opcode::kEof);
+  file = MakeModule(code);
+
+  const auto path = SaveFile("BadJump.bc");
+  std::ofstream(path.parent_path() / "BadJump.lama") << "\n\nif x then\n";
+  ExpectVmExit(path, 1,
+               "At .*/BadJump.lama:3, in BadJump.__entry_point\n"
+               "At distribution-bytecode offset 0x0000000e\nAt executable bytecode offset 0x00000009\n"
+               "Translation error: invalid jump target 0x00000014\n\n"
+               "While decoding BadJump.__entry_point at .*/BadJump.lama:7\n"
+               "  At distribution-bytecode offset 0x00000018\n",
+               {}, true);
 }
 
 TEST_F(InvalidBytecodeTest, MalformedBeginDoesNotInheritPreviousLine) {

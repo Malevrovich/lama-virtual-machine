@@ -72,7 +72,13 @@ void ModuleTranslator::AddDecodingFrame(diagnostics::Error& error, std::size_t o
 }
 
 void ModuleTranslator::AddTranslationFrame(diagnostics::Error& error, std::size_t offset) const {
-  error.AddFrame(diagnostics::Stage::kTranslation, {.source = SourceAt(offset), .function = CurrentFunction()});
+  error.AddFrame<code::BodyOffset>(diagnostics::Stage::kTranslation, [&](auto site) {
+    return diagnostics::Location{
+        .source = site ? body_->Positions().SourceAt(*site) : SourceAt(offset),
+        .executable = site,
+        .function = CurrentFunction(),
+    };
+  });
 }
 
 void ModuleTranslator::Translate(const file::Line& operation, std::uint32_t) {

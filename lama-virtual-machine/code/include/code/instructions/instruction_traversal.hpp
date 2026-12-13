@@ -78,8 +78,8 @@ void VisitInstructions(std::span<const std::byte> body, const OperationRegistry&
   while (next_offset < body.size()) {
     const auto offset = next_offset;
     try {
-      const auto operation = CheckEncoding ? detail::ReadOpcode(body, next_offset, operations)
-                                           : detail::DecodeOpcode(body, next_offset);
+      const auto operation =
+          CheckEncoding ? detail::ReadOpcode(body, next_offset, operations) : detail::DecodeOpcode(body, next_offset);
       const auto operands_begin = next_offset;
       const auto& description = operations.GetDescription(operation);
       for (const auto kind : description.operands) {
