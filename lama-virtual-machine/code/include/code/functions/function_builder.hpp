@@ -17,13 +17,7 @@ namespace lama::code {
 
 class OperationRegistry;
 
-/// @brief Label local to one @ref lama::code::FunctionBuilder.
-struct Label {
-  std::uint32_t value{};
-  auto operator<=>(const Label&) const = default;
-};
-
-/// @brief Builds internal instruction bytes, local labels and source mappings for one function.
+/// @brief Builds instruction bytes and their source mapping for one function.
 ///
 /// The registry must outlive the builder. Further registrations are allowed.
 class FunctionBuilder {
@@ -33,7 +27,8 @@ class FunctionBuilder {
   /// @brief Immediately encodes an instruction, checking operand count, types and ranges.
   ///
   /// Catalog tags such as @ref lama::code::core::Begin convert to @ref lama::code::OpId.
-  /// Label fields are resolved by @ref lama::code::FunctionBuilder::Finalize.
+  /// Pass @ref lama::diagnostics::DistributionOffset for local code targets.
+  /// Such bodies require strictly increasing source offsets from one module, including empty positions.
   /// Failure leaves the body unchanged.
   template <typename... Args>
   FunctionBuilder& Emit(OpId operation, Args... operands);
@@ -50,27 +45,27 @@ class FunctionBuilder {
   /// @brief Sets the line of the entry instruction after its source position has been emitted.
   void SetEntryLine(std::optional<std::uint32_t> line) { instruction_map_.SetLine(FunctionBody::kEntryOffset, line); }
 
-  Label NewLabel();
-  /// @brief Binds a label before the next emitted instruction.
-  void Bind(Label label);
-
-  /// @brief Resolves labels and moves the assembled bytes and source positions into a function body.
-  /// All referenced labels must precede an instruction. Failure leaves bytes unchanged.
+  /// @brief Resolves local targets and moves the assembled bytes and positions into a function body.
+  /// Success leaves the builder empty for another body of the same function.
+  /// A failed lookup identifies the referring instruction and leaves all bytes unchanged.
   FunctionBody Finalize() &&;
 
   FunctionId Owner() const noexcept { return owner_; }
+  /// @brief Positions of emitted instructions, including after a failed finalization.
+  const InstructionMap& Positions() const noexcept { return instruction_map_; }
   /// @brief Current instruction bytes with unresolved target placeholders.
   std::span<const std::byte> Bytes() const noexcept { return bytes_; }
 
  private:
   struct EncodedOperand {
     std::uint32_t value{};
-    std::optional<Label> target;
+    std::optional<DistributionOffset> target;
   };
 
   struct Relocation {
-    std::uint32_t operand_offset;
-    Label target;
+    BodyOffset instruction;
+    BodyOffset operand;
+    DistributionOffset target;
   };
 
   const OperationDesc& CheckOperation(OpId operation, std::size_t operand_count) const;
@@ -80,19 +75,18 @@ class FunctionBuilder {
   template <std::integral T>
   EncodedOperand EncodeOperand(OperandKind kind, T value) const;
   static EncodedOperand EncodeOperand(OperandKind kind, FunctionId function);
-  EncodedOperand EncodeOperand(OperandKind kind, Label label) const;
+  static EncodedOperand EncodeOperand(OperandKind kind, DistributionOffset target);
 
   void AppendInstruction(OpId operation, const OperationDesc& desc, std::span<const EncodedOperand> operands,
                          std::optional<SourcePosition> source);
 
-  void ValidateLabels() const;
+  std::vector<std::uint32_t> ResolveTargets() const;
 
   const OperationRegistry& registry_;
   FunctionId owner_;
 
   std::vector<std::byte> bytes_;
   InstructionMap instruction_map_;
-  std::vector<std::optional<std::uint32_t>> labels_;
   std::vector<Relocation> relocations_;
 };
 

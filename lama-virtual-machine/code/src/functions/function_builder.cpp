@@ -38,40 +38,31 @@ bool Matches(OperandKind kind, std::int64_t value) noexcept {
 FunctionBuilder::FunctionBuilder(const OperationRegistry& registry, FunctionId owner) noexcept
     : registry_(registry), owner_(owner) {}
 
-void FunctionBuilder::EmitEmptyAt(SourcePosition source) {
-  instruction_map_.AddEmpty(Position(), std::move(source));
-}
+void FunctionBuilder::EmitEmptyAt(SourcePosition source) { instruction_map_.AddEmpty(Position(), std::move(source)); }
 
-Label FunctionBuilder::NewLabel() {
-  if (labels_.size() > std::numeric_limits<std::uint32_t>::max()) {
-    throw diagnostics::Error("function body exhausted the u32 label range");
+std::vector<std::uint32_t> FunctionBuilder::ResolveTargets() const {
+  std::vector<std::uint32_t> targets;
+  targets.reserve(relocations_.size());
+  for (const auto& relocation : relocations_) {
+    const auto target = instruction_map_.Resolve(relocation.target);
+    if (!target || *target == FunctionBody::kEntryOffset) {
+      throw diagnostics::Error("invalid jump target 0x{:08x}", relocation.target.value).At(relocation.instruction);
+    }
+    targets.push_back(static_cast<std::uint32_t>(target->value));
   }
-
-  const Label label{static_cast<std::uint32_t>(labels_.size())};
-  labels_.push_back(std::nullopt);
-
-  return label;
-}
-
-void FunctionBuilder::Bind(Label label) {
-  if (label.value >= labels_.size()) throw diagnostics::Error("unknown label {}", label.value);
-  if (labels_[label.value]) throw diagnostics::Error("label {} is already bound", label.value);
-
-  labels_[label.value] = static_cast<std::uint32_t>(bytes_.size());
+  return targets;
 }
 
 FunctionBody FunctionBuilder::Finalize() && {
-  ValidateLabels();
-
+  const auto targets = ResolveTargets();
   std::vector<std::uint32_t> relocation_offsets;
   relocation_offsets.reserve(relocations_.size());
-  for (const auto& relocation : relocations_) {
-    auto cursor = static_cast<std::size_t>(relocation.operand_offset);
-    detail::WriteUnsigned(bytes_, cursor, *labels_[relocation.target.value], 4);
-    relocation_offsets.push_back(relocation.operand_offset);
+  for (std::size_t i = 0; i < relocations_.size(); ++i) {
+    auto cursor = relocations_[i].operand.value;
+    relocation_offsets.push_back(static_cast<std::uint32_t>(cursor));
+    detail::WriteUnsigned(bytes_, cursor, targets[i], sizeof(std::uint32_t));
   }
 
-  labels_.clear();
   relocations_.clear();
   return FunctionBody(owner_, std::exchange(bytes_, {}), std::exchange(instruction_map_, {}),
                       std::move(relocation_offsets));
@@ -105,11 +96,9 @@ FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind,
   return {.value = function.value};
 }
 
-FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, Label label) const {
-  if (kind != OperandKind::kCodeIndex) throw diagnostics::Error("expected a label operand");
-  if (label.value >= labels_.size()) throw diagnostics::Error("unknown label {}", label.value);
-
-  return {.target = label};
+FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, DistributionOffset target) {
+  if (kind != OperandKind::kCodeIndex) throw diagnostics::Error("expected a code target operand");
+  return {.target = target};
 }
 
 void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& desc,
@@ -129,7 +118,7 @@ void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& des
   try {
     for (std::size_t index = 0; index < operands.size(); ++index) {
       if (operands[index].target) {
-        relocations_.push_back({static_cast<std::uint32_t>(cursor), *operands[index].target});
+        relocations_.push_back({{instruction_offset}, {cursor}, *operands[index].target});
       }
 
       cursor += detail::OperandSize(desc.operands[index]);
@@ -150,18 +139,6 @@ void FunctionBuilder::AppendInstruction(OpId operation, const OperationDesc& des
 
   for (std::size_t index = 0; index < operands.size(); ++index) {
     detail::WriteUnsigned(bytes_, cursor, operands[index].value, detail::OperandSize(desc.operands[index]));
-  }
-}
-
-void FunctionBuilder::ValidateLabels() const {
-  for (const auto& relocation : relocations_) {
-    const auto offset = labels_[relocation.target.value];
-
-    if (!offset) throw diagnostics::Error("unbound label {}", relocation.target.value);
-
-    if (*offset >= bytes_.size()) {
-      throw diagnostics::Error("label {} does not target an instruction", relocation.target.value);
-    }
   }
 }
 
