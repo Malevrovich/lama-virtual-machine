@@ -3,7 +3,7 @@ ColumnLimit: 120
 IncludeBlocks: Regroup
 IncludeIsMainRegex: '(_dump|_validation)?$'
 IncludeCategories:
-  - Regex: '^<(boost|gtest)/'
+  - Regex: '^<(boost/|gtest/|runtime_common\.h>)'
     Priority: 2
   - Regex: '^<'
     Priority: 1

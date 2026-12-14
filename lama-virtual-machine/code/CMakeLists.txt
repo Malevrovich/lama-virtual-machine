@@ -32,5 +32,6 @@ add_library(lama-code STATIC
     include/code/values/value.hpp
 )
 target_include_directories(lama-code PUBLIC include PRIVATE src)
+target_include_directories(lama-code SYSTEM PUBLIC "${LAMA_RUNTIME_SOURCE_DIR}")
 target_link_libraries(lama-code PUBLIC lama-binary-io lama-diagnostics)
 target_compile_features(lama-code PUBLIC cxx_std_20)
