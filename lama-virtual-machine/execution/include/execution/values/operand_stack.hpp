@@ -5,8 +5,8 @@
 #include <span>
 #include <utility>
 
-#include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
+#include "code/values/value.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/values/value_storage.hpp"
 
@@ -65,6 +65,7 @@ class OperandStack {
   void RequireArguments(std::uint32_t count, StackIndex base) const;
 
   /// @brief Invokes an adapter on live argument slots and replaces them with its result.
+  /// The adapter receives a mutable span in memory order, starting at the top of the stack.
   /// Checks argument availability and result space before invoking the adapter.
   /// Requires an initialized runtime; publishes all live values before the adapter may run GC.
   /// The adapter may modify argument slots and invoke GC, but must not mutate this stack through other references.
@@ -80,7 +81,7 @@ class OperandStack {
   [[noreturn]] static void ThrowExhausted();
   [[noreturn]] static void ThrowEmpty();
   [[noreturn]] static void ThrowMissingPair();
-  [[noreturn]] static void ThrowMissingArguments();
+  [[noreturn]] static void ThrowMissingArguments(std::uint32_t count, std::size_t available);
 
   std::size_t TopIndex(StackIndex base) const;
   std::size_t RequirePair(StackIndex base) const;
@@ -159,9 +160,9 @@ inline void OperandStack::Restore(StackIndex position) {
 }
 
 inline void OperandStack::RequireArguments(std::uint32_t count, StackIndex base) const {
-  if (count > base.value - Pointer().value) [[unlikely]] {
-    ThrowMissingArguments();
-  }
+  const auto available = base.value - Pointer().value;
+  if (count > available) [[unlikely]]
+    ThrowMissingArguments(count, available);
 }
 
 template <typename Operation>
@@ -171,9 +172,9 @@ void OperandStack::ApplyRuntime(std::uint32_t count, StackIndex base, const Oper
   if (count == 0 && sp == 1) [[unlikely]]
     ThrowExhausted();
 
-  const auto arguments = NativeArguments(std::span(storage_.words_).subspan(sp, count));
+  const auto slots = std::span(storage_.words_).subspan(sp, count);
   storage_.PublishRoots();
-  const auto result = adapter(arguments);
+  const auto result = adapter(slots);
   const auto result_slot = sp + count - 1;
   storage_.words_[result_slot] = result;
   storage_.SetOperandBegin(StackIndex{result_slot});

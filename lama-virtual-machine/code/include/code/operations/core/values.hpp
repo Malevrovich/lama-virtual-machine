@@ -32,6 +32,15 @@ struct StringSuffix : impl::CatalogEntry<StringSuffix, Catalog> {
   static void Execute(execution::Vm& vm, OpId operation);
 };
 
+/// @brief Builds a fresh array from the specified number of temporaries in their original push order.
+struct BuildArray : impl::CatalogEntry<BuildArray, Catalog> {
+  static constexpr std::string_view mnemonic = "BARRAY";
+  static constexpr std::array operands{OperandKind::kU32};
+  static constexpr StackEffect stack{
+      .required = {.count_operand_index = 0}, .popped = {.count_operand_index = 0}, .pushed = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
 struct Elem : BinaryOperation<Elem> {
   static constexpr std::string_view mnemonic = "ELEM";
   static void Execute(execution::Vm& vm, OpId operation);

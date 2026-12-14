@@ -34,6 +34,8 @@ void* Bstring(aint* args) {
 }
 
 // Only string allocation is supported by this moving-GC fixture.
+void* Barray(aint*, aint) { std::abort(); }
+aint LkindOf(void*) { std::abort(); }
 void* Belem(void*, aint) { std::abort(); }
 void* Bsta(void*, aint, void*) { std::abort(); }
 aint Bstring_tag_patt(void*) { std::abort(); }

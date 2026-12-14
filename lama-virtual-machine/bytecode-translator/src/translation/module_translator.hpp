@@ -43,6 +43,7 @@ class ModuleTranslator {
  private:
   // Emit the operands in file order after applying conversions.
   static auto DirectTarget(const file::Const&) -> core::Const;
+  static auto DirectTarget(const file::Barray&) -> core::BuildArray;
   static auto DirectTarget(const file::Elem&) -> core::Elem;
   static auto DirectTarget(const file::Sta&) -> core::Sta;
   static auto DirectTarget(const file::pattern::IsString&) -> core::IsString;

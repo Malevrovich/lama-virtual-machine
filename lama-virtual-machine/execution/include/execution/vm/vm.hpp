@@ -7,6 +7,7 @@
 
 #include "binary_io/bytes.hpp"
 #include "code/functions/function_table.hpp"
+#include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "code/program_context.hpp"
@@ -152,7 +153,8 @@ inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functio
 inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   const auto& target = functions_.GetUnsafe(function).target;
   if (const auto* native = std::get_if<code::NativeFunction>(&target)) {
-    operands_.ApplyRuntime(argument_count, frames_.Current().base, *native->adapter);
+    operands_.ApplyRuntime(argument_count, frames_.Current().base,
+                           [native](std::span<Value> slots) { return native->adapter(NativeArguments{slots}); });
   } else {
     CallBytecode(*std::get_if<code::BytecodeFunction>(&target), argument_count);
   }
