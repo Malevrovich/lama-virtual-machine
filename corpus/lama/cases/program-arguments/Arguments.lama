@@ -1,0 +1,3 @@
+public initialCount = sysargs.length;
+
+public fun argumentCount () { sysargs.length }

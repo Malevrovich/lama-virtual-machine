@@ -1,0 +1,7 @@
+var format = sprintf;
+var message = format ("%s-%d", "Lama", 42);
+
+if matchSubString (message, "42", 5)
+then printf ("%s\n", substring (message, 0, 4) ++ " VM")
+else failure ("unexpected message: %s\n", message)
+fi

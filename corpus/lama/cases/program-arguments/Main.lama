@@ -1,0 +1,11 @@
+import Arguments;
+
+var i;
+
+printf ("initial count: %d\n", initialCount);
+for i := 0, i < sysargs.length, i := i + 1 do
+  printf ("[%d] %s\n", i, sysargs[i].string)
+od;
+
+sysargs := ["changed"];
+printf ("new count: %d\n", argumentCount ())
