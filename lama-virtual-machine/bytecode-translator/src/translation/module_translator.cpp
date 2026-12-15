@@ -8,11 +8,11 @@
 #include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
-#include "linking/call_linker.hpp"
+#include "linking/module_linker.hpp"
 
 namespace lama::bytecode_translator::detail {
 
-ModuleTranslator::ModuleTranslator(code::ProgramContext context, CallLinker& linker,
+ModuleTranslator::ModuleTranslator(code::ProgramContext context, ModuleLinker& linker,
                                    const ModuleTranslationInput& input, std::size_t module_index,
                                    std::uint32_t literal_base, TranslatedModules& result) noexcept
     : context_(context),
@@ -21,9 +21,16 @@ ModuleTranslator::ModuleTranslator(code::ProgramContext context, CallLinker& lin
       strings_(input.module.strings),
       literal_base_(literal_base),
       module_index_(module_index),
-      globals_base_(input.globals_base),
-      globals_count_(input.module.globals_count),
       result_(result) {}
+
+ModuleLinker::ReferenceSite ModuleTranslator::ReferenceAt(Site site) const noexcept {
+  return {.offset = {site.offset},
+          .emitted = body_->Position(),
+          .owner = body_->Owner(),
+          .entry = {begin_offset_},
+          .line = line_,
+          .mnemonic = site.mnemonic};
+}
 
 code::SourcePosition ModuleTranslator::SourceAt(std::size_t offset) const {
   return {std::string(name_), diagnostics::DistributionOffset{offset}, line_};

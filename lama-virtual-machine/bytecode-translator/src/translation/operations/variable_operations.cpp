@@ -1,6 +1,5 @@
 #include <concepts>
 #include <cstdint>
-#include <limits>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -23,14 +22,7 @@ void CheckSlotIndex(std::uint32_t index, std::uint32_t count, std::string_view k
 }  // namespace
 
 std::uint32_t ModuleTranslator::ConvertOperand(const distribution_bytecode::GlobalRef& slot, Site site) const {
-  const auto* local = std::get_if<distribution_bytecode::GlobalSlot>(&slot);
-  if (!local) throw diagnostics::Error("{} of an external global is unsupported", site.mnemonic);
-
-  CheckSlotIndex(local->index, globals_count_, "global", site.mnemonic);
-  if (local->index > std::numeric_limits<std::uint32_t>::max() - globals_base_) {
-    throw diagnostics::Error("{} global slot exceeds the u32 range", site.mnemonic);
-  }
-  return globals_base_ + local->index;
+  return linker_.ResolveGlobal(module_index_, slot, ReferenceAt(site));
 }
 
 std::uint32_t ModuleTranslator::ConvertOperand(distribution_bytecode::LocalSlot slot, Site site) const {

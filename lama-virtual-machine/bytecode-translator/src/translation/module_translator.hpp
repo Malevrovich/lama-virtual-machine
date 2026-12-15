@@ -19,6 +19,7 @@
 #include "code/program_context.hpp"
 #include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction.hpp"
+#include "linking/module_linker.hpp"
 
 namespace lama::bytecode_translator {
 struct ModuleTranslationInput;
@@ -30,11 +31,9 @@ namespace lama::bytecode_translator::detail {
 namespace file = distribution_bytecode::op;
 namespace core = code::core;
 
-class CallLinker;
-
 class ModuleTranslator {
  public:
-  ModuleTranslator(code::ProgramContext context, CallLinker& linker, const ModuleTranslationInput& input,
+  ModuleTranslator(code::ProgramContext context, ModuleLinker& linker, const ModuleTranslationInput& input,
                    std::size_t module_index, std::uint32_t literal_base, TranslatedModules& result) noexcept;
 
   void Translate(std::span<const std::byte> code);
@@ -107,6 +106,8 @@ class ModuleTranslator {
     std::string_view mnemonic;
   };
 
+  ModuleLinker::ReferenceSite ReferenceAt(Site site) const noexcept;
+
   // One conversion per file operand type, shared by all direct translations.
   static auto ConvertOperand(std::integral auto value, Site) noexcept { return value; }
   auto ConvertOperand(const distribution_bytecode::FunctionRef&, Site) -> code::FunctionId;
@@ -127,13 +128,11 @@ class ModuleTranslator {
   void AddTranslationFrame(diagnostics::Error& error, std::size_t offset) const;
 
   const code::ProgramContext context_;
-  CallLinker& linker_;
+  ModuleLinker& linker_;
   std::string_view name_;
   const bytecode_loader::StringTable& strings_;
   std::uint32_t literal_base_;
   std::size_t module_index_;
-  std::uint32_t globals_base_;
-  std::uint32_t globals_count_;
   TranslatedModules& result_;
 
   std::optional<code::FunctionBuilder> body_;

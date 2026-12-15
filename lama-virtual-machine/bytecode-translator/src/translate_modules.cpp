@@ -8,7 +8,7 @@
 #include "code/program_context.hpp"
 #include "code/storage/literal_pool.hpp"
 #include "diagnostics/error.hpp"
-#include "linking/call_linker.hpp"
+#include "linking/module_linker.hpp"
 #include "translation/module_translator.hpp"
 
 namespace lama::bytecode_translator {
@@ -28,7 +28,7 @@ std::uint32_t CheckLiteralRange(const ModuleTranslationInput& input, std::uint32
 
 TranslatedModules TranslateModules(code::ProgramContext context, std::span<ModuleTranslationInput> modules) {
   TranslatedModules result;
-  detail::CallLinker linker(context.functions, modules, result.updates);
+  detail::ModuleLinker linker(context.functions, modules, result.updates);
   auto literal_base = context.literals.Size();
   for (std::size_t module = 0; module < modules.size(); ++module) {
     const auto& input = modules[module];

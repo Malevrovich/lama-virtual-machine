@@ -1,6 +1,7 @@
 add_library(lama-bytecode-translator STATIC
-    src/linking/call_linker.cpp
-    src/linking/call_linker.hpp
+    src/linking/module_linker.cpp
+    src/linking/module_linker.hpp
+    src/linking/symbol_table.hpp
     src/translate_modules.cpp
     src/translation/module_translator.cpp
     src/translation/module_translator.hpp

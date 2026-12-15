@@ -3,7 +3,7 @@
 #include "bytecode_translator/translate_modules.hpp"
 #include "code/operations/core/control_flow.hpp"
 #include "diagnostics/error.hpp"
-#include "linking/call_linker.hpp"
+#include "linking/module_linker.hpp"
 #include "translation/module_translator.hpp"
 
 namespace lama::bytecode_translator::detail {
@@ -46,13 +46,7 @@ code::DistributionOffset ModuleTranslator::ConvertOperand(distribution_bytecode:
 }
 
 code::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target, Site site) {
-  return linker_.ResolveFunction(module_index_, target,
-                                 {.offset = {site.offset},
-                                  .emitted = body_->Position(),
-                                  .owner = body_->Owner(),
-                                  .entry = {begin_offset_},
-                                  .line = line_,
-                                  .mnemonic = site.mnemonic});
+  return linker_.ResolveFunction(module_index_, target, ReferenceAt(site));
 }
 
 }  // namespace lama::bytecode_translator::detail
