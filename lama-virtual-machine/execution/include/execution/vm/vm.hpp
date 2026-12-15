@@ -2,14 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <optional>
 #include <span>
 #include <tuple>
 #include <vector>
 
 #include "code/functions/function_table.hpp"
-#include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 #include "code/operations/operands.hpp"
 #include "code/operations/operation_registry.hpp"
@@ -17,14 +15,15 @@
 #include "code/storage/capture_plan_pool.hpp"
 #include "code/storage/code_store.hpp"
 #include "code/storage/literal_pool.hpp"
-#include "code/values/native_global.hpp"
-#include "code/values/value.hpp"
 #include "diagnostics/error.hpp"
-#include "execution/runtime/runtime_context.hpp"
 #include "execution/values/global_variables.hpp"
 #include "execution/values/operand_stack.hpp"
 #include "execution/values/value_storage.hpp"
 #include "execution/vm/activation_stack.hpp"
+#include "runtime/native_global.hpp"
+#include "runtime/native_scratch.hpp"
+#include "runtime/runtime_context.hpp"
+#include "runtime/value.hpp"
 
 namespace lama::execution {
 
@@ -58,7 +57,7 @@ class Vm {
   /// @throws lama::diagnostics::Error For invalid capacities or overflow in the storage size.
   /// @throws std::length_error If a container cannot hold the requested number of elements.
   explicit Vm(VmLimits limits, std::span<char*> arguments = {},
-              std::span<const code::NativeGlobal> native_globals = {});
+              std::span<const runtime::NativeGlobal> native_globals = {});
 
   Vm(const Vm&) = delete;
   Vm& operator=(const Vm&) = delete;
@@ -76,7 +75,7 @@ class Vm {
   const code::CapturePlanPool& CapturePlans() const noexcept { return capture_plans_; }
 
   /// @brief Scratch words for a single synchronous Bclosure call. The constructor roots the captures.
-  std::span<Value> ClosureBuffer() noexcept { return closure_buffer_; }
+  std::span<runtime::Value> ClosureBuffer() noexcept { return closure_buffer_; }
 
   /// @brief Returns the program's code and tables with the current allocated global count.
   code::ProgramContext GetContext() & noexcept;
@@ -90,7 +89,7 @@ class Vm {
   const GlobalVariables& Globals() const noexcept { return globals_; }
 
   /// @brief Returns a runtime cell for an ID verified against this VM's global table.
-  const code::NativeGlobal& NativeGlobal(code::NativeGlobalId id) const noexcept { return native_globals_[id.value]; }
+  const runtime::NativeGlobal& NativeGlobal(code::NativeGlobalId id) const noexcept;
 
   ActivationStack& Frames() noexcept { return frames_; }
   const ActivationStack& Frames() const noexcept { return frames_; }
@@ -145,16 +144,16 @@ class Vm {
   /// Extension handlers must use closures from this VM and preserve their function IDs and capture counts.
   void CallClosure(std::uint32_t argument_count);
 
-  std::span<const Value> Values() const noexcept { return values_.Values(); }
+  std::span<const runtime::Value> Values() const noexcept { return values_.Values(); }
   std::span<const Activation> Activations() const noexcept { return frames_.Frames(); }
 
  private:
-  using CompletionHandler = void (*)(void*, const Value&);
+  using CompletionHandler = void (*)(void*, const runtime::Value&);
 
   [[noreturn]] void RunModuleImpl(code::FunctionId entry, void* context, CompletionHandler on_finished);
   void CleanupExecution() noexcept;
 
-  void Invoke(const code::FunctionEntry::Target& target, std::span<Value> slots, std::uint32_t argument_count);
+  void Invoke(const code::FunctionEntry::Target& target, std::span<runtime::Value> slots, std::uint32_t argument_count);
   code::OpId TakeOpcode() noexcept;
   void AddEntryFrame(diagnostics::Error& error, diagnostics::Stage stage, code::FunctionId function,
                      std::optional<code::CodeIndex> entry) const;
@@ -166,19 +165,23 @@ class Vm {
   code::CodeStore code_;
   code::LiteralPool literals_;
   code::CapturePlanPool capture_plans_;
-  std::vector<Value> closure_buffer_;
-  std::span<const code::NativeGlobal> native_globals_;
-  RuntimeContext runtime_;
+  std::vector<runtime::Value> closure_buffer_;
+  std::span<const runtime::NativeGlobal> native_globals_;
+  runtime::RuntimeContext runtime_;
   ValueStorage values_;
   OperandStack operands_;
   GlobalVariables globals_;
   ActivationStack frames_;
-  std::unique_ptr<std::byte[]> native_scratch_;
+  runtime::NativeScratch native_scratch_;
   code::CodeIndex ip_;
   code::FunctionId start_function_;
   void* completion_context_{};
   CompletionHandler on_finished_{};
 };
+
+inline const runtime::NativeGlobal& Vm::NativeGlobal(code::NativeGlobalId id) const noexcept {
+  return native_globals_[id.value];
+}
 
 inline code::ProgramContext Vm::GetContext() & noexcept {
   return {.code = code_,
@@ -195,11 +198,11 @@ inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   Invoke(functions_.GetUnsafe(function).target, slots, argument_count);
 }
 
-inline void Vm::Invoke(const code::FunctionEntry::Target& target, std::span<Value> slots,
+inline void Vm::Invoke(const code::FunctionEntry::Target& target, std::span<runtime::Value> slots,
                        std::uint32_t argument_count) {
-  if (const auto* native = std::get_if<code::NativeAdapter>(&target)) {
-    operands_.ApplyRuntimeToSlots(slots, [this, adapter = *native, argument_count](std::span<Value> inputs) {
-      return adapter(NativeArguments{inputs.first(argument_count), native_scratch_.get()});
+  if (const auto* native = std::get_if<runtime::NativeAdapter>(&target)) {
+    operands_.ApplyRuntimeToSlots(slots, [this, adapter = *native, argument_count](std::span<runtime::Value> inputs) {
+      return adapter(native_scratch_.Arguments(inputs.first(argument_count)));
     });
     return;
   }
@@ -222,9 +225,10 @@ inline T Vm::Take() noexcept {
 
 template <typename Callback>
 [[noreturn]] void Vm::RunModule(code::FunctionId entry, Callback&& on_finished) {
-  auto callback = [&](const Value& result) { on_finished(result); };
-  RunModuleImpl(entry, &callback,
-                [](void* context, const Value& result) { (*static_cast<decltype(callback)*>(context))(result); });
+  auto callback = [&](const runtime::Value& result) { on_finished(result); };
+  RunModuleImpl(entry, &callback, [](void* context, const runtime::Value& result) {
+    (*static_cast<decltype(callback)*>(context))(result);
+  });
 }
 
 }  // namespace lama::execution

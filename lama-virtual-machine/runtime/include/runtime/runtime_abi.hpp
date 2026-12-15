@@ -7,9 +7,9 @@ extern "C" {
 #include <gc.h>
 }
 
-#include "code/values/value.hpp"
+#include "runtime/value.hpp"
 
-static_assert(std::is_same_v<lama::execution::Value, aint>);
+static_assert(std::is_same_v<lama::runtime::Value, aint>);
 static_assert(sizeof(aint) == sizeof(void*));
 
 extern "C" {

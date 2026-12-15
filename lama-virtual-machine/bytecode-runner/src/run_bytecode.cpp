@@ -10,11 +10,11 @@
 
 #include "bytecode_translator/translate_modules.hpp"
 #include "code/program_context.hpp"
-#include "code/values/value.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/values/global_variables.hpp"
 #include "execution/vm/vm.hpp"
 #include "load_modules.hpp"
+#include "runtime/value.hpp"
 #include "stdlib/std_globals.hpp"
 #include "verification/function_publication.hpp"
 
@@ -79,7 +79,7 @@ std::vector<std::optional<code::FunctionId>> PrepareEntries(execution::Vm& vm, s
 
 void RunModuleOnce(execution::Vm& vm, code::FunctionId entry) {
   try {
-    vm.RunModule(entry, [](const execution::Value&) { throw ModuleFinished{}; });
+    vm.RunModule(entry, [](const runtime::Value&) { throw ModuleFinished{}; });
   } catch (const ModuleFinished&) {
   }
 }

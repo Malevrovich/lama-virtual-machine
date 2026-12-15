@@ -2,15 +2,15 @@
 
 #include <cstdint>
 
-#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
+#include "runtime/runtime_abi.hpp"
 
 namespace lama::code::core {
 namespace {
 
-using execution::BoxInteger;
-using execution::Value;
+using runtime::BoxInteger;
+using runtime::Value;
 
 template <auto Predicate>
 void ApplyPattern(execution::Vm& vm, auto... args) {
@@ -20,7 +20,7 @@ void ApplyPattern(execution::Vm& vm, auto... args) {
 
 Value MatchesString(Value value, Value pattern) {
   // ASSERT_STRING checks heap tags but lets tagged integers through.
-  if (!pattern || execution::IsInteger(pattern)) throw diagnostics::Error("expected a string pattern");
+  if (!pattern || runtime::IsInteger(pattern)) throw diagnostics::Error("expected a string pattern");
   return Bstring_patt(reinterpret_cast<void*>(value), reinterpret_cast<void*>(pattern));
 }
 

@@ -16,7 +16,6 @@ add_library(lama-code STATIC
     include/code/functions/function_table.hpp
     include/code/functions/function_update.hpp
     include/code/functions/native_function.hpp
-    include/code/functions/native_scratch.hpp
     include/code/identifiers.hpp
     include/code/instructions/instruction_encoding.hpp
     include/code/instructions/instruction_traversal.hpp
@@ -37,12 +36,7 @@ add_library(lama-code STATIC
     include/code/storage/code_store.hpp
     include/code/storage/instruction_map.hpp
     include/code/storage/literal_pool.hpp
-    include/code/values/native_global.hpp
-    include/code/values/runtime_abi.hpp
-    include/code/values/scoped_root.hpp
-    include/code/values/value.hpp
 )
 target_include_directories(lama-code PUBLIC include PRIVATE src)
-target_include_directories(lama-code SYSTEM PUBLIC "${LAMA_RUNTIME_SOURCE_DIR}")
-target_link_libraries(lama-code PUBLIC lama-binary-io lama-diagnostics)
+target_link_libraries(lama-code PUBLIC lama-binary-io lama-diagnostics lama-runtime-api)
 target_compile_features(lama-code PUBLIC cxx_std_20)

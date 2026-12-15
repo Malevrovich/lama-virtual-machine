@@ -12,7 +12,7 @@ std::uint32_t GlobalVariables::Allocate(std::uint32_t count) {
   const auto first = Size();
   if (count > Capacity() - first) throw diagnostics::Error("global storage exhausted");
   const auto begin = storage_.words_.begin() + storage_.Origin().value + first;
-  std::fill(begin, begin + count, BoxInteger(0));
+  std::fill(begin, begin + count, runtime::BoxInteger(0));
   storage_.SetGlobalsEnd(StackIndex{storage_.Origin().value + first + count});
   return first;
 }

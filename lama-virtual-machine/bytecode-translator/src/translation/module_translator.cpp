@@ -5,10 +5,10 @@
 
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/translate_modules.hpp"
-#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
 #include "linking/module_linker.hpp"
+#include "runtime/runtime_abi.hpp"
 
 namespace lama::bytecode_translator::detail {
 

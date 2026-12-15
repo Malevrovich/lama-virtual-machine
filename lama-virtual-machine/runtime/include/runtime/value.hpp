@@ -6,7 +6,7 @@
 
 #include "diagnostics/error.hpp"
 
-namespace lama::execution {
+namespace lama::runtime {
 
 /// @brief One Lama value word, ABI-compatible with aint in the Linux x86_64 runtime.
 using Value = std::int64_t;
@@ -17,7 +17,7 @@ constexpr bool IsInteger(Value value) noexcept;
 /// @brief Encodes the low 63 bits of the integer with Lama's low-bit tag.
 constexpr Value BoxInteger(Value integer) noexcept;
 
-/// @brief Decodes a word produced by @ref lama::execution::BoxInteger.
+/// @brief Decodes a word produced by @ref lama::runtime::BoxInteger.
 /// @throws lama::diagnostics::Error If the value is not a tagged integer.
 constexpr Value UnboxInteger(Value value);
 
@@ -30,4 +30,4 @@ constexpr Value UnboxInteger(Value value) {
   return UNBOX(value);
 }
 
-}  // namespace lama::execution
+}  // namespace lama::runtime

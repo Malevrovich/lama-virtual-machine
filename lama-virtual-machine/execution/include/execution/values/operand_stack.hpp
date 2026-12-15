@@ -6,9 +6,9 @@
 #include <utility>
 
 #include "code/identifiers.hpp"
-#include "code/values/value.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/values/value_storage.hpp"
+#include "runtime/value.hpp"
 
 namespace lama::execution {
 
@@ -21,16 +21,16 @@ class OperandStack {
   OperandStack(const OperandStack&) = delete;
   OperandStack& operator=(const OperandStack&) = delete;
 
-  void Push(Value value);
+  void Push(runtime::Value value);
 
   /// @brief Reads the top temporary within the current frame.
-  Value Top(StackIndex base) const { return storage_.words_[TopIndex(base)]; }
+  runtime::Value Top(StackIndex base) const { return storage_.words_[TopIndex(base)]; }
 
   /// @brief Pops only within the current frame's temporary range [Pointer(), base).
-  Value Pop(StackIndex base);
+  runtime::Value Pop(StackIndex base);
 
   /// @brief Accesses a verified local or argument offset from the current frame base.
-  Value& FrameSlotUnsafe(StackIndex base, std::uint32_t offset) noexcept;
+  runtime::Value& FrameSlotUnsafe(StackIndex base, std::uint32_t offset) noexcept;
 
   /// @brief Copies the current frame's top temporary onto the stack.
   void Duplicate(StackIndex base);
@@ -51,7 +51,7 @@ class OperandStack {
   template <typename Operation>
   void ApplyTernary(StackIndex base, const Operation& operation);
 
-  /// @brief Adds local slots initialized to @ref lama::execution::BoxInteger (0).
+  /// @brief Adds local slots initialized to @ref lama::runtime::BoxInteger (0).
   void AllocateLocals(std::uint32_t count);
   /// @brief Drops values up to a saved stack position, preserving globals.
   void Restore(StackIndex position);
@@ -74,9 +74,9 @@ class OperandStack {
  private:
   friend class Vm;
 
-  std::span<Value> Arguments(std::size_t count, StackIndex base);
+  std::span<runtime::Value> Arguments(std::size_t count, StackIndex base);
   template <typename Operation>
-  void ApplyRuntimeToSlots(std::span<Value> slots, const Operation& adapter);
+  void ApplyRuntimeToSlots(std::span<runtime::Value> slots, const Operation& adapter);
 
   [[noreturn]] static void ThrowExhausted();
   [[noreturn]] static void ThrowEmpty();
@@ -89,7 +89,7 @@ class OperandStack {
   ValueStorage& storage_;
 };
 
-inline void OperandStack::Push(Value value) {
+inline void OperandStack::Push(runtime::Value value) {
   const auto sp = Pointer().value;
   if (sp == 1) [[unlikely]]
     ThrowExhausted();
@@ -97,14 +97,14 @@ inline void OperandStack::Push(Value value) {
   storage_.SetOperandBegin(StackIndex{sp - 1});
 }
 
-inline Value OperandStack::Pop(StackIndex base) {
+inline runtime::Value OperandStack::Pop(StackIndex base) {
   const auto sp = TopIndex(base);
   const auto value = storage_.words_[sp];
   storage_.SetOperandBegin(StackIndex{sp + 1});
   return value;
 }
 
-inline Value& OperandStack::FrameSlotUnsafe(StackIndex base, std::uint32_t offset) noexcept {
+inline runtime::Value& OperandStack::FrameSlotUnsafe(StackIndex base, std::uint32_t offset) noexcept {
   return storage_.words_[base.value + offset];
 }
 
@@ -159,7 +159,7 @@ inline void OperandStack::Restore(StackIndex position) {
   storage_.SetOperandBegin(position);
 }
 
-inline std::span<Value> OperandStack::Arguments(std::size_t count, StackIndex base) {
+inline std::span<runtime::Value> OperandStack::Arguments(std::size_t count, StackIndex base) {
   const auto sp = Pointer().value;
   const auto available = base.value - sp;
   if (count > available) [[unlikely]]
@@ -173,7 +173,7 @@ void OperandStack::ApplyRuntime(std::size_t count, StackIndex base, const Operat
 }
 
 template <typename Operation>
-void OperandStack::ApplyRuntimeToSlots(std::span<Value> slots, const Operation& adapter) {
+void OperandStack::ApplyRuntimeToSlots(std::span<runtime::Value> slots, const Operation& adapter) {
   const auto sp = Pointer().value;
   if (slots.empty() && sp == 1) [[unlikely]]
     ThrowExhausted();

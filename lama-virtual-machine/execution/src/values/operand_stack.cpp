@@ -22,7 +22,7 @@ void OperandStack::AllocateLocals(std::uint32_t count) {
   const auto sp = Pointer().value;
   if (count > sp - 1) throw diagnostics::Error("value stack exhausted by local slots");
   const auto base = sp - count;
-  std::fill(storage_.words_.begin() + base, storage_.words_.begin() + sp, BoxInteger(0));
+  std::fill(storage_.words_.begin() + base, storage_.words_.begin() + sp, runtime::BoxInteger(0));
   storage_.SetOperandBegin(StackIndex{base});
 }
 

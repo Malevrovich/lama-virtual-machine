@@ -23,13 +23,13 @@ void Jump::Execute(execution::Vm& vm, OpId) noexcept {
 
 void JumpZero::Execute(execution::Vm& vm, OpId) {
   const auto [target] = vm.Take(operands);
-  const auto condition = execution::UnboxInteger(vm.Operands().Pop(vm.Frames().Current().base));
+  const auto condition = runtime::UnboxInteger(vm.Operands().Pop(vm.Frames().Current().base));
   if (condition == 0) vm.SetIp(target);
 }
 
 void JumpNonzero::Execute(execution::Vm& vm, OpId) {
   const auto [target] = vm.Take(operands);
-  const auto condition = execution::UnboxInteger(vm.Operands().Pop(vm.Frames().Current().base));
+  const auto condition = runtime::UnboxInteger(vm.Operands().Pop(vm.Frames().Current().base));
   if (condition != 0) vm.SetIp(target);
 }
 

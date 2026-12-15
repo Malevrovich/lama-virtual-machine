@@ -1,13 +1,13 @@
 #include <span>
 
 #include "code/operations/core/values.hpp"
-#include "code/values/runtime_abi.hpp"
 #include "execution/vm/vm.hpp"
+#include "runtime/runtime_abi.hpp"
 
 namespace lama::code::core {
 namespace {
 
-using execution::Value;
+using runtime::Value;
 
 void PushString(execution::Vm& vm, const char* literal) {
   vm.Operands().ApplyRuntime(0, vm.Frames().Current().base, [literal](std::span<Value>) {

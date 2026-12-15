@@ -4,7 +4,7 @@ extern "C" {
 #include <gc.h>
 }
 
-namespace lama::execution {
+namespace lama::runtime {
 
 /// @brief Registers a local Lama object pointer so a moving GC updates the variable itself.
 /// The runtime must be initialized and the variable must outlive the guard.
@@ -21,4 +21,4 @@ class [[nodiscard]] ScopedRoot {
   void*& object_;
 };
 
-}  // namespace lama::execution
+}  // namespace lama::runtime

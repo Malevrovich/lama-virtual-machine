@@ -12,8 +12,6 @@ add_library(lama-execution STATIC
     src/values/operand_stack.cpp
     src/values/global_variables.cpp
     src/values/value_storage.cpp
-    src/runtime/runtime_context.cpp
-    include/execution/runtime/runtime_context.hpp
     include/execution/values/value_storage.hpp
     include/execution/values/operand_stack.hpp
     include/execution/values/global_variables.hpp
@@ -22,6 +20,5 @@ add_library(lama-execution STATIC
 )
 target_include_directories(lama-execution PUBLIC include)
 target_include_directories(lama-execution PRIVATE src)
-target_include_directories(lama-execution SYSTEM PRIVATE "${LAMA_RUNTIME_SOURCE_DIR}")
-target_link_libraries(lama-execution PUBLIC lama-code)
+target_link_libraries(lama-execution PUBLIC lama-code lama-runtime-api)
 target_compile_features(lama-execution PUBLIC cxx_std_20)

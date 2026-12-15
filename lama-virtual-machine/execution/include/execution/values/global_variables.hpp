@@ -12,18 +12,18 @@ class GlobalVariables {
  public:
   explicit GlobalVariables(ValueStorage& storage) noexcept : storage_(storage) {}
 
-  /// @brief Allocates slots initialized to @ref lama::execution::BoxInteger (0), returning the first origin-relative
+  /// @brief Allocates slots initialized to @ref lama::runtime::BoxInteger (0), returning the first origin-relative
   /// slot.
   /// @throws lama::diagnostics::Error If the fixed global capacity is exhausted.
   std::uint32_t Allocate(std::uint32_t count);
 
   /// @brief Accesses an allocated slot; references remain valid as more globals are allocated.
   /// @throws lama::diagnostics::Error If the slot has not been allocated.
-  Value& At(std::uint32_t slot) { return storage_.words_[Index(slot)]; }
-  const Value& At(std::uint32_t slot) const { return storage_.words_[Index(slot)]; }
+  runtime::Value& At(std::uint32_t slot) { return storage_.words_[Index(slot)]; }
+  const runtime::Value& At(std::uint32_t slot) const { return storage_.words_[Index(slot)]; }
 
   /// @brief Accesses a slot verified to be allocated in this program.
-  Value& AtUnsafe(std::uint32_t slot) noexcept;
+  runtime::Value& AtUnsafe(std::uint32_t slot) noexcept;
 
   std::uint32_t Size() const noexcept;
 
@@ -37,7 +37,7 @@ class GlobalVariables {
   ValueStorage& storage_;
 };
 
-inline Value& GlobalVariables::AtUnsafe(std::uint32_t slot) noexcept {
+inline runtime::Value& GlobalVariables::AtUnsafe(std::uint32_t slot) noexcept {
   return storage_.words_[storage_.Origin().value + slot];
 }
 

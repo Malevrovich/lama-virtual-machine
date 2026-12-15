@@ -9,14 +9,13 @@
 #include <utility>
 
 #include "code/functions/function_body.hpp"
-#include "code/functions/native_scratch.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/storage/instruction_map.hpp"
 #include "diagnostics/error.hpp"
 
 namespace lama::execution {
 
-Vm::Vm(VmLimits limits, std::span<char*> arguments, std::span<const code::NativeGlobal> native_globals)
+Vm::Vm(VmLimits limits, std::span<char*> arguments, std::span<const runtime::NativeGlobal> native_globals)
     : functions_(limits.function_capacity),
       code_(operations_, limits.code_capacity),
       literals_(limits.literal_capacity),
@@ -27,7 +26,7 @@ Vm::Vm(VmLimits limits, std::span<char*> arguments, std::span<const code::Native
       operands_(values_),
       globals_(values_),
       frames_(limits.activation_stack_capacity, operands_),
-      native_scratch_(detail::NativeScratch::Allocate(limits.value_stack_capacity)) {
+      native_scratch_(limits.value_stack_capacity) {
   code::detail::BindCoreHandlers(operations_);
 }
 
@@ -64,8 +63,8 @@ ModuleEntry Vm::CheckModuleEntry(code::FunctionId function, bool require_main_ar
     // lamac keeps native main's argc and argv in BEGIN 2. Lama reads the actual arguments
     // from sysargs, so both verified frame slots hold boxed zeros.
     if (module.has_arguments) {
-      operands_.Push(BoxInteger(0));
-      operands_.Push(BoxInteger(0));
+      operands_.Push(runtime::BoxInteger(0));
+      operands_.Push(runtime::BoxInteger(0));
     }
     frames_.EnterRoot(*entry, code::CodeStore::kEofEntry);
   } catch (diagnostics::Error& error) {

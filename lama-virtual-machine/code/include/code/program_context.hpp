@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <span>
 
-#include "code/values/native_global.hpp"
+#include "runtime/native_global.hpp"
 
 namespace lama::code {
 
@@ -21,7 +21,7 @@ struct ProgramContext {
   CapturePlanPool& capture_plans;
   std::uint32_t allocated_global_count;
   std::uint32_t closure_buffer_capacity;
-  std::span<const NativeGlobal> native_globals;
+  std::span<const runtime::NativeGlobal> native_globals;
 
   /// @brief Returns the operation registry used by this code store.
   const OperationRegistry& Operations() const noexcept;

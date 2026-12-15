@@ -2,33 +2,33 @@
 
 #include <string_view>
 
-#include "code/functions/native_function.hpp"
+#include "runtime/native_arguments.hpp"
 
 namespace lama::stdlib::adapters {
 
-execution::Value Write(execution::NativeArguments arguments);
-execution::Value Read(execution::NativeArguments arguments);
-execution::Value Length(execution::NativeArguments arguments);
+runtime::Value Write(runtime::NativeArguments arguments);
+runtime::Value Read(runtime::NativeArguments arguments);
+runtime::Value Length(runtime::NativeArguments arguments);
 
-execution::Value Hash(execution::NativeArguments arguments);
-execution::Value KindOf(execution::NativeArguments arguments);
+runtime::Value Hash(runtime::NativeArguments arguments);
+runtime::Value KindOf(runtime::NativeArguments arguments);
 
-execution::Value Random(execution::NativeArguments arguments);
+runtime::Value Random(runtime::NativeArguments arguments);
 
-char* StringPointer(execution::Value value, std::string_view operation, std::string_view expected = "a string");
-void* Concat(execution::Value* values);
-execution::Value Cons(execution::NativeArguments arguments);
+char* StringPointer(runtime::Value value, std::string_view operation, std::string_view expected = "a string");
+void* Concat(runtime::Value* values);
+runtime::Value Cons(runtime::NativeArguments arguments);
 
-execution::Value First(execution::NativeArguments arguments);
-execution::Value Second(execution::NativeArguments arguments);
+runtime::Value First(runtime::NativeArguments arguments);
+runtime::Value Second(runtime::NativeArguments arguments);
 
-void* Substring(execution::Value* values);
-execution::Value MatchSubString(execution::NativeArguments arguments);
-execution::Value Regexp(execution::NativeArguments arguments) noexcept;
-execution::Value RegexpMatch(execution::NativeArguments arguments) noexcept;
+void* Substring(runtime::Value* values);
+runtime::Value MatchSubString(runtime::NativeArguments arguments);
+runtime::Value Regexp(runtime::NativeArguments arguments) noexcept;
+runtime::Value RegexpMatch(runtime::NativeArguments arguments) noexcept;
 
-execution::Value Printf(execution::NativeArguments arguments);
-execution::Value Sprintf(execution::NativeArguments arguments);
-execution::Value Failure(execution::NativeArguments arguments);
+runtime::Value Printf(runtime::NativeArguments arguments);
+runtime::Value Sprintf(runtime::NativeArguments arguments);
+runtime::Value Failure(runtime::NativeArguments arguments);
 
 }  // namespace lama::stdlib::adapters

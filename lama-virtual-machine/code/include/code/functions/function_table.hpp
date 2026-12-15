@@ -25,7 +25,7 @@ struct BytecodeFunction {
 };
 
 struct FunctionEntry {
-  using Target = std::variant<BytecodeFunction, NativeAdapter>;
+  using Target = std::variant<BytecodeFunction, runtime::NativeAdapter>;
 
   std::optional<FunctionSignature> signature;
   Target target;

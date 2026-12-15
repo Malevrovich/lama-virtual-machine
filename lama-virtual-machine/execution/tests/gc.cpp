@@ -1,7 +1,7 @@
 #include <utility>
 
-#include "code/values/scoped_root.hpp"
-#include "execution/runtime/runtime_context.hpp"
+#include "runtime/runtime_context.hpp"
+#include "runtime/scoped_root.hpp"
 #include "support.hpp"
 
 namespace lama::execution::test {
@@ -19,7 +19,7 @@ Value CollectWithRoots(NativeArguments arguments) {
   const auto old_argument = arguments[0];
   const auto old_temporary = roots[1];
   void* object = reinterpret_cast<void*>(old_argument);
-  ScopedRoot root{object};
+  runtime::ScopedRoot root{object};
   gc_alloc(0);
   EXPECT_NE(arguments[0], old_argument);
   EXPECT_EQ(reinterpret_cast<Value>(object), arguments[0]);
@@ -59,14 +59,14 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
 }
 
 TEST(ScopedRootTest, UnwindsInReverseOrderOnException) {
-  RuntimeContext runtime;
+  runtime::RuntimeContext runtime;
   ValueStorage storage(0, 0, runtime);
   runtime.Initialize(storage.LiveRoots());
   void* first = nullptr;
   void* second = nullptr;
-  ScopedRoot outer{first};
+  runtime::ScopedRoot outer{first};
   const auto fail = [&] {
-    ScopedRoot inner{second};
+    runtime::ScopedRoot inner{second};
     throw diagnostics::Error("adapter failed");
   };
   EXPECT_THROW(fail(), diagnostics::Error);

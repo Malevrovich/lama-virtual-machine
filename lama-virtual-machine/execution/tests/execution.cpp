@@ -1,8 +1,8 @@
 #include <cstdint>
 #include <limits>
 
-#include "code/values/scoped_root.hpp"
 #include "diagnostics/error.hpp"
+#include "runtime/scoped_root.hpp"
 #include "stdlib/std_functions.hpp"
 #include "support.hpp"
 
@@ -65,7 +65,7 @@ TEST_F(ExecutionSmoke, ScopedRootKeepsTheOnlyReferenceAliveAcrossLamaGc) {
   const auto collect = [](NativeArguments arguments) {
     const auto original = arguments[0];
     void* object = reinterpret_cast<void*>(original);
-    ScopedRoot root{object};
+    runtime::ScopedRoot root{object};
     arguments[0] = BoxInteger(0);
     gc_alloc(0);
     const auto moved = reinterpret_cast<Value>(object);

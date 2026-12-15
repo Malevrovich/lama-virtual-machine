@@ -2,11 +2,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "code/values/runtime_abi.hpp"
+#include "runtime/runtime_abi.hpp"
 
 namespace {
 
-using lama::execution::Value;
+using lama::runtime::Value;
 
 alignas(Value) char strings[2][16];
 alignas(Value) char moved_strings[2][16];

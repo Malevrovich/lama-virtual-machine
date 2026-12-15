@@ -4,21 +4,21 @@
 #include <cstddef>
 #include <span>
 
-#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
+#include "runtime/runtime_abi.hpp"
 
 namespace lama::code::core {
 namespace {
 
-using execution::IsInteger;
-using execution::Value;
+using runtime::IsInteger;
+using runtime::Value;
 
 template <auto Constructor>
 Value BuildFromStack(std::span<Value> slots) noexcept {
   // The downward-growing stack holds the last argument first. Lama reads in increasing address order.
   std::ranges::reverse(slots);
-  return reinterpret_cast<Value>(Constructor(slots.data(), execution::BoxInteger(slots.size())));
+  return reinterpret_cast<Value>(Constructor(slots.data(), runtime::BoxInteger(slots.size())));
 }
 
 Value LoadElement(Value object, Value index) noexcept {
@@ -31,7 +31,7 @@ Value StoreElement(Value object, Value index, Value value) {
 
   auto* data = reinterpret_cast<void*>(object);
   const auto kind = LkindOf(data);
-  if (kind == CLOSURE_TAG && index == execution::BoxInteger(0))
+  if (kind == CLOSURE_TAG && index == runtime::BoxInteger(0))
     throw diagnostics::Error("cannot overwrite closure field 0");
   if (kind == STRING_TAG && !IsInteger(value)) throw diagnostics::Error("expected an integer for a string element");
   return reinterpret_cast<Value>(Bsta(data, index, reinterpret_cast<void*>(value)));
@@ -41,7 +41,7 @@ Value StoreElement(Value object, Value index, Value value) {
 
 void Const::Execute(execution::Vm& vm, OpId) {
   const auto [value] = vm.Take(operands);
-  vm.Operands().Push(execution::BoxInteger(value));
+  vm.Operands().Push(runtime::BoxInteger(value));
 }
 
 void BuildArray::Execute(execution::Vm& vm, OpId) {

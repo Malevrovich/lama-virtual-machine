@@ -12,5 +12,4 @@ add_library(lama-stdlib STATIC
     src/std_globals.cpp
 )
 target_include_directories(lama-stdlib PUBLIC include)
-target_include_directories(lama-stdlib SYSTEM PRIVATE "${LAMA_RUNTIME_SOURCE_DIR}")
-target_link_libraries(lama-stdlib PUBLIC lama-code PRIVATE lama-runtime PkgConfig::LIBFFI)
+target_link_libraries(lama-stdlib PUBLIC lama-code lama-runtime-api PRIVATE lama-runtime PkgConfig::LIBFFI)

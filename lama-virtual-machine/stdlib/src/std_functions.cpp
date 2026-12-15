@@ -8,8 +8,8 @@
 
 #include "adapters.hpp"
 #include "code/functions/function_table.hpp"
-#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
+#include "runtime/runtime_abi.hpp"
 
 namespace lama::stdlib {
 namespace {
@@ -17,29 +17,29 @@ namespace {
 // These runtime functions take an array in source order and register their own roots.
 template <std::size_t Count, void* (*Function)(aint*)>
 constexpr code::NativeFunction ArrayCall() {
-  return {code::Arity::Exact(Count), [](execution::NativeArguments arguments) {
+  return {code::Arity::Exact(Count), [](runtime::NativeArguments arguments) {
             std::array<aint, Count> values;
             for (std::size_t i = 0; i < Count; ++i) values[i] = arguments[i];
-            return reinterpret_cast<execution::Value>(Function(values.data()));
+            return reinterpret_cast<runtime::Value>(Function(values.data()));
           }};
 }
 
 template <aint (*Function)(void*, void*)>
 constexpr code::NativeFunction BinaryCall() {
-  return {code::Arity::Exact(2), [](execution::NativeArguments arguments) {
+  return {code::Arity::Exact(2), [](runtime::NativeArguments arguments) {
             return Function(reinterpret_cast<void*>(arguments[0]), reinterpret_cast<void*>(arguments[1]));
           }};
 }
 
 template <void* (*Constructor)(aint)>
 constexpr code::NativeFunction Allocate() {
-  return {code::Arity::Exact(1), [](execution::NativeArguments arguments) {
+  return {code::Arity::Exact(1), [](runtime::NativeArguments arguments) {
             const auto length = UNBOX(arguments[0]);
             constexpr auto max_length = (std::numeric_limits<aint>::max() - DATA_HEADER_SZ) / MEMBER_SIZE;
             if (length < 0 || static_cast<auint>(length) > max_length) {
               throw diagnostics::Error("invalid allocation length {}", length);
             }
-            return reinterpret_cast<execution::Value>(Constructor(arguments[0]));
+            return reinterpret_cast<runtime::Value>(Constructor(arguments[0]));
           }};
 }
 

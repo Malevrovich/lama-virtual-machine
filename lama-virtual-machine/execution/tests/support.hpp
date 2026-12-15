@@ -13,9 +13,16 @@
 #include "code/functions/function_update.hpp"
 #include "code/operations/core_operations.hpp"
 #include "execution/vm/vm.hpp"
+#include "runtime/native_arguments.hpp"
+#include "runtime/value.hpp"
 #include "verification/function_publication.hpp"
 
 namespace lama::execution::test {
+
+using runtime::BoxInteger;
+using runtime::NativeArguments;
+using runtime::UnboxInteger;
+using runtime::Value;
 
 struct Finished {
   Value result;

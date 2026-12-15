@@ -10,6 +10,7 @@
 #include "code_bytes.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
+#include "runtime/value.hpp"
 #include "stdlib/std_functions.hpp"
 #include "verification/function_publication.hpp"
 
@@ -96,8 +97,8 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
   struct Finished {};
   testing::internal::CaptureStdout();
   EXPECT_THROW(vm.RunModule(functions.front().id,
-                            [](const Value& result) {
-                              EXPECT_EQ(result, BoxInteger(0));
+                            [](const runtime::Value& result) {
+                              EXPECT_EQ(result, runtime::BoxInteger(0));
                               throw Finished{};
                             }),
                Finished);

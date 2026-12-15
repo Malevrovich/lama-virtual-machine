@@ -6,19 +6,20 @@
 #include <span>
 
 #include "code/storage/capture_plan_pool.hpp"
-#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
+#include "runtime/runtime_abi.hpp"
 
 namespace lama::execution {
 
 void Vm::CallClosure(std::uint32_t argument_count) {
   const auto slots = operands_.Arguments(static_cast<std::size_t>(argument_count) + 1, frames_.Current().base);
   auto* closure = reinterpret_cast<void*>(slots.back());
-  if (!closure || Bclosure_tag_patt(closure) != BoxInteger(1)) throw diagnostics::Error("CALLC requires a closure");
+  if (!closure || Bclosure_tag_patt(closure) != runtime::BoxInteger(1))
+    throw diagnostics::Error("CALLC requires a closure");
 
   // Verified CLOSURE targets stay published and STA cannot overwrite field zero.
-  const auto id = UnboxInteger(reinterpret_cast<Value>(Belem(closure, BoxInteger(0))));
+  const auto id = runtime::UnboxInteger(reinterpret_cast<runtime::Value>(Belem(closure, runtime::BoxInteger(0))));
   const auto& function = functions_.GetUnsafe(code::FunctionId{static_cast<std::uint32_t>(id)});
   const auto arity = function.signature->arity;
   if (!arity.Accepts(argument_count)) {
@@ -33,8 +34,8 @@ void Vm::CallClosure(std::uint32_t argument_count) {
 namespace lama::code::core {
 namespace {
 
-using execution::BoxInteger;
-using execution::Value;
+using runtime::BoxInteger;
+using runtime::Value;
 
 // Read the live slot on each access. A runtime allocation can move the instance.
 void* CurrentClosure(const execution::Vm& vm) noexcept {

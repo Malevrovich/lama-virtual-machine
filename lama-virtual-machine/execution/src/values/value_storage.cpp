@@ -3,7 +3,7 @@
 #include <limits>
 
 #include "diagnostics/error.hpp"
-#include "execution/runtime/runtime_context.hpp"
+#include "runtime/runtime_context.hpp"
 
 namespace lama::execution {
 namespace {
@@ -18,9 +18,10 @@ std::size_t ValueWordCount(std::size_t operand_capacity, std::uint32_t global_ca
 
 }  // namespace
 
-ValueStorage::ValueStorage(std::size_t operand_capacity, std::uint32_t global_capacity, RuntimeContext& runtime)
+ValueStorage::ValueStorage(std::size_t operand_capacity, std::uint32_t global_capacity,
+                           runtime::RuntimeContext& runtime)
     : runtime_(runtime),
-      words_(ValueWordCount(operand_capacity, global_capacity), BoxInteger(0)),
+      words_(ValueWordCount(operand_capacity, global_capacity), runtime::BoxInteger(0)),
       origin_{operand_capacity + 1},
       operand_begin_(origin_),
       globals_end_(origin_) {}
