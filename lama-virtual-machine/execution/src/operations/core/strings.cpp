@@ -1,7 +1,6 @@
 #include <span>
 
 #include "code/operations/core/values.hpp"
-#include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
 #include "runtime/runtime_abi.hpp"
 
@@ -9,14 +8,6 @@ namespace lama::code::core {
 namespace {
 
 using execution::Value;
-
-Value StringTag(Value value) noexcept { return Bstring_tag_patt(reinterpret_cast<void*>(value)); }
-
-Value MatchesString(Value value, Value pattern) {
-  // ASSERT_STRING checks heap tags but lets tagged integers through.
-  if (!pattern || execution::IsInteger(pattern)) throw diagnostics::Error("expected a string pattern");
-  return Bstring_patt(reinterpret_cast<void*>(value), reinterpret_cast<void*>(pattern));
-}
 
 void PushString(execution::Vm& vm, const char* literal) {
   vm.Operands().ApplyRuntime(0, vm.Frames().Current().base, [literal](std::span<Value>) {
@@ -36,12 +27,6 @@ void String::Execute(execution::Vm& vm, OpId) {
 void StringSuffix::Execute(execution::Vm& vm, OpId) {
   const auto [id, offset] = vm.Take(operands);
   PushString(vm, vm.Literals().GetUnsafe(id).c_str() + offset);
-}
-
-void IsString::Execute(execution::Vm& vm, OpId) { vm.Operands().ApplyUnary(vm.Frames().Current().base, StringTag); }
-
-void IsStrCmp::Execute(execution::Vm& vm, OpId) {
-  vm.Operands().ApplyBinary(vm.Frames().Current().base, MatchesString);
 }
 
 }  // namespace lama::code::core

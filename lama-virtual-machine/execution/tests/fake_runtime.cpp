@@ -35,11 +35,20 @@ void* Bstring(aint* args) {
 
 // Only string allocation is supported by this moving-GC fixture.
 void* Barray(aint*, aint) { std::abort(); }
+void* Bsexp(aint*, aint) { std::abort(); }
 aint LkindOf(void*) { std::abort(); }
 void* Belem(void*, aint) { std::abort(); }
 void* Bsta(void*, aint, void*) { std::abort(); }
 aint Bstring_tag_patt(void*) { std::abort(); }
 aint Bstring_patt(void*, void*) { std::abort(); }
+aint Btag(void*, aint, aint) { std::abort(); }
+aint Barray_patt(void*, aint) { std::abort(); }
+aint Barray_tag_patt(void*) { std::abort(); }
+aint Bsexp_tag_patt(void*) { std::abort(); }
+aint Bboxed_patt(void*) { std::abort(); }
+aint Bunboxed_patt(void*) { std::abort(); }
+aint Bclosure_tag_patt(void*) { std::abort(); }
+void Bmatch_failure(void*, const char*, aint, aint) { std::abort(); }
 
 /// @brief Moves the test's two strings and rewrites only the published roots.
 void* gc_alloc(std::size_t size) {

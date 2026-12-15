@@ -21,7 +21,9 @@ struct Catalog : impl::OperationCatalog<
 
     struct Jump, struct JumpZero, struct JumpNonzero,
 
-    struct String, struct StringSuffix, struct BuildArray, struct Elem, struct Sta, struct IsString, struct IsStrCmp,
+    struct String, struct StringSuffix, struct BuildArray, struct BuildSexp, struct Elem, struct Sta,
+    struct Tag, struct Array, struct IsString, struct IsStrCmp, struct IsArray, struct IsSexp,
+    struct IsBoxed, struct IsUnboxed, struct IsClosure, struct Fail, struct FailKeep,
 
     impl::Extended,
 

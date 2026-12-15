@@ -14,9 +14,18 @@ static_assert(sizeof(aint) == sizeof(void*));
 extern "C" {
 void* Bstring(aint* args);
 void* Barray(aint* args, aint count);
+void* Bsexp(aint* args, aint count);
 aint LkindOf(void* object);
 void* Belem(void* object, aint index);
 void* Bsta(void* object, aint index, void* value);
 aint Bstring_tag_patt(void* value);
 aint Bstring_patt(void* value, void* pattern);
+aint Btag(void* value, aint tag, aint field_count);
+aint Barray_patt(void* value, aint length);
+aint Barray_tag_patt(void* value);
+aint Bsexp_tag_patt(void* value);
+aint Bboxed_patt(void* value);
+aint Bunboxed_patt(void* value);
+aint Bclosure_tag_patt(void* value);
+void Bmatch_failure(void* value, const char* module, aint line, aint column);
 }

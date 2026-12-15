@@ -1,7 +1,9 @@
 #include "code/operations/core/values.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
@@ -13,14 +15,17 @@ namespace {
 using execution::IsInteger;
 using execution::Value;
 
-Value BuildArrayFromStack(std::span<Value> slots) {
-  // Barray registers one extra root per element and exits on pool overflow.
-  if (slots.size() > MAX_EXTRA_ROOTS_NUMBER) [[unlikely]]
-    throw diagnostics::Error("array length {} exceeds the runtime root limit {}", slots.size(), MAX_EXTRA_ROOTS_NUMBER);
+void CheckRootCount(std::uint32_t count, std::string_view what) {
+  // Both constructors register one extra root per field and exit on pool overflow.
+  if (count > MAX_EXTRA_ROOTS_NUMBER) [[unlikely]]
+    throw diagnostics::Error("{} {} exceeds the runtime root limit {}", what, count, MAX_EXTRA_ROOTS_NUMBER);
+}
 
-  // The downward-growing stack holds the last element first. Barray reads in increasing address order.
+template <auto Constructor>
+Value BuildFromStack(std::span<Value> slots) noexcept {
+  // The downward-growing stack holds the last argument first. Lama reads in increasing address order.
   std::ranges::reverse(slots);
-  return reinterpret_cast<Value>(Barray(slots.data(), execution::BoxInteger(slots.size())));
+  return reinterpret_cast<Value>(Constructor(slots.data(), execution::BoxInteger(slots.size())));
 }
 
 Value LoadElement(Value object, Value index) noexcept {
@@ -46,7 +51,17 @@ void Const::Execute(execution::Vm& vm, OpId) {
 
 void BuildArray::Execute(execution::Vm& vm, OpId) {
   const auto [count] = vm.Take(operands);
-  vm.Operands().ApplyRuntime(count, vm.Frames().Current().base, BuildArrayFromStack);
+  CheckRootCount(count, "array length");
+  vm.Operands().ApplyRuntime(count, vm.Frames().Current().base, BuildFromStack<Barray>);
+}
+
+void BuildSexp::Execute(execution::Vm& vm, OpId) {
+  const auto [tag, count] = vm.Take(operands);
+  CheckRootCount(count, "S-expression field count");
+
+  // The tag is the last argument to Bsexp, but only the fields use extra GC roots.
+  vm.Operands().Push(tag.value);
+  vm.Operands().ApplyRuntime(count + 1, vm.Frames().Current().base, BuildFromStack<Bsexp>);
 }
 
 void Elem::Execute(execution::Vm& vm, OpId) { vm.Operands().ApplyBinary(vm.Frames().Current().base, LoadElement); }

@@ -9,6 +9,7 @@
 #include "binary_io/bytes.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/operation_registry.hpp"
+#include "code/values/value.hpp"
 #include "diagnostics/error.hpp"
 
 namespace lama::code {
@@ -56,6 +57,13 @@ std::span<const OperandKind> FunctionBuilder::CheckOperation(OpId operation, std
   }
 
   return desc.operands;
+}
+
+void FunctionBuilder::CheckTag(SexpTag tag) {
+  // A hand-built tag must be a GC-safe integer that fits de_hash's ten six-bit digits.
+  constexpr auto limit = std::uint64_t{1} << (10 * 6 + 1);
+  const auto word = static_cast<std::uint64_t>(tag.value);
+  if (!execution::IsInteger(tag.value) || word >= limit) throw diagnostics::Error("invalid S-expression tag word");
 }
 
 void FunctionBuilder::AppendInstruction(OpId operation, std::span<const OperandKind> kinds,

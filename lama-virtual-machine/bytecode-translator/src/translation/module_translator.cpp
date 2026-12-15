@@ -3,11 +3,15 @@
 #include <optional>
 #include <utility>
 
+#include <runtime_common.h>
+
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/translate_modules.hpp"
 #include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
 #include "linking/call_linker.hpp"
+
+extern "C" aint LtagHash(const char* name);
 
 namespace lama::bytecode_translator::detail {
 
@@ -81,6 +85,11 @@ void ModuleTranslator::AddTranslationFrame(diagnostics::Error& error, std::size_
         .function = CurrentFunction(),
     };
   });
+}
+
+code::SexpTag ModuleTranslator::ConvertOperand(distribution_bytecode::StringRef tag, Site) const {
+  // SEXP and TAG use a constructor name. STRING resolves its literal separately below.
+  return {LtagHash(strings_.Get(tag.byte_offset))};
 }
 
 void ModuleTranslator::Translate(const file::StringLiteral& operation, std::uint32_t offset) {

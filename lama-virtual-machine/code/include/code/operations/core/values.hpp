@@ -42,6 +42,15 @@ struct BuildArray : impl::CatalogEntry<BuildArray, Catalog> {
   static void Execute(execution::Vm& vm, OpId operation);
 };
 
+/// @brief Consumes only the fields. The constructor tag comes from the instruction.
+struct BuildSexp : impl::CatalogEntry<BuildSexp, Catalog> {
+  static constexpr std::string_view mnemonic = "SEXP";
+  static constexpr Operands<SexpTag, std::uint32_t> operands{};
+  static constexpr StackEffect stack{
+      .required = {.count_operand_index = 1}, .popped = {.count_operand_index = 1}, .pushed = {.fixed_count = 1}};
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
 struct Elem : BinaryOperation<Elem> {
   static constexpr std::string_view mnemonic = "ELEM";
   static void Execute(execution::Vm& vm, OpId operation);
@@ -52,18 +61,6 @@ struct Sta : impl::CatalogEntry<Sta, Catalog> {
   static constexpr std::string_view mnemonic = "STA";
   static constexpr StackEffect stack{
       .required = {.fixed_count = 3}, .popped = {.fixed_count = 3}, .pushed = {.fixed_count = 1}};
-  static void Execute(execution::Vm& vm, OpId operation);
-};
-
-struct IsString : impl::CatalogEntry<IsString, Catalog> {
-  static constexpr std::string_view mnemonic = "PATT_STRING";
-  static constexpr StackEffect stack{
-      .required = {.fixed_count = 1}, .popped = {.fixed_count = 1}, .pushed = {.fixed_count = 1}};
-  static void Execute(execution::Vm& vm, OpId operation);
-};
-
-struct IsStrCmp : BinaryOperation<IsStrCmp> {
-  static constexpr std::string_view mnemonic = "PATT_STR_CMP";
   static void Execute(execution::Vm& vm, OpId operation);
 };
 

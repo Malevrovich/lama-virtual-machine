@@ -16,7 +16,7 @@ namespace lama::code {
 
 /// @brief Formats of individual fields in the packed, native-order instruction stream.
 /// A jump holds a body-relative u32 until placement replaces it with a @ref lama::code::CodeIndex.
-enum class OperandKind { kI8, kI32, kU8, kU32, kFunctionId, kCodeIndex, kLiteralId, kCount };
+enum class OperandKind { kI8, kI32, kU8, kU32, kFunctionId, kCodeIndex, kLiteralId, kSexpTag, kCount };
 
 namespace detail {
 
@@ -37,6 +37,8 @@ constexpr auto VisitOperandType(OperandKind kind, Visitor visit) {
       return visit(CodeIndex{});
     case OperandKind::kLiteralId:
       return visit(LiteralId{});
+    case OperandKind::kSexpTag:
+      return visit(SexpTag{});
     case OperandKind::kCount:
       break;
   }

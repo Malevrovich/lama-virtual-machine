@@ -45,10 +45,20 @@ class ModuleTranslator {
   // Emit the operands in file order after applying conversions.
   static auto DirectTarget(const file::Const&) -> core::Const;
   static auto DirectTarget(const file::Barray&) -> core::BuildArray;
+  static auto DirectTarget(const file::Sexp&) -> core::BuildSexp;
   static auto DirectTarget(const file::Elem&) -> core::Elem;
   static auto DirectTarget(const file::Sta&) -> core::Sta;
+  static auto DirectTarget(const file::pattern::Tag&) -> core::Tag;
+  static auto DirectTarget(const file::pattern::Array&) -> core::Array;
   static auto DirectTarget(const file::pattern::IsString&) -> core::IsString;
   static auto DirectTarget(const file::pattern::IsStrCmp&) -> core::IsStrCmp;
+  static auto DirectTarget(const file::pattern::IsArray&) -> core::IsArray;
+  static auto DirectTarget(const file::pattern::IsSexp&) -> core::IsSexp;
+  static auto DirectTarget(const file::pattern::IsBoxed&) -> core::IsBoxed;
+  static auto DirectTarget(const file::pattern::IsUnboxed&) -> core::IsUnboxed;
+  static auto DirectTarget(const file::pattern::IsClosure&) -> core::IsClosure;
+  static auto DirectTarget(const file::pattern::Fail&) -> core::Fail;
+  static auto DirectTarget(const file::pattern::FailKeep&) -> core::FailKeep;
   static auto DirectTarget(const file::Jump&) -> core::Jump;
   static auto DirectTarget(const file::JumpZero&) -> core::JumpZero;
   static auto DirectTarget(const file::JumpNonzero&) -> core::JumpNonzero;
@@ -98,6 +108,7 @@ class ModuleTranslator {
   static auto ConvertOperand(std::integral auto value, Site) noexcept { return value; }
   auto ConvertOperand(const distribution_bytecode::FunctionRef&, Site) -> code::FunctionId;
   static auto ConvertOperand(distribution_bytecode::CodeOffset, Site) noexcept -> code::DistributionOffset;
+  auto ConvertOperand(distribution_bytecode::StringRef, Site) const -> code::SexpTag;
   auto ConvertOperand(const distribution_bytecode::GlobalRef&, Site) const -> std::uint32_t;
   auto ConvertOperand(distribution_bytecode::LocalSlot, Site) const -> std::uint32_t;
   auto ConvertOperand(distribution_bytecode::ArgumentSlot, Site) const -> std::uint32_t;

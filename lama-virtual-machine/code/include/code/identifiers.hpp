@@ -47,6 +47,12 @@ struct LiteralId {
   auto operator<=>(const LiteralId&) const = default;
 };
 
+/// @brief Constructor name encoded by LtagHash, including the Lama integer tag bit.
+struct SexpTag {
+  std::int64_t value{};
+  auto operator<=>(const SexpTag&) const = default;
+};
+
 /// @brief Byte index from the start of the VM's shared executable code array.
 struct CodeIndex {
   std::uint32_t value{};

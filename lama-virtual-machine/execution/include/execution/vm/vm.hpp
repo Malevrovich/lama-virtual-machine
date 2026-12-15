@@ -75,6 +75,10 @@ class Vm {
   /// @brief Sets IP to an instruction boundary in verified code or to the reserved EOF entry.
   void SetIp(code::CodeIndex position) noexcept { ip_ = position; }
 
+  /// @brief Source of the instruction being handled, or nullptr for synthetic code or no active frame.
+  /// The borrowed position is valid until the next publication of code.
+  const code::SourcePosition* CurrentSource() const noexcept;
+
   /// @brief Publishes current operands, locals and allocated globals before a custom handler calls the runtime.
   /// Requires ownership of the initialized runtime. Native adapters and EOF callbacks publish automatically at entry.
   /// After changing the live range inside borrowed host code, republish before any further possible GC.

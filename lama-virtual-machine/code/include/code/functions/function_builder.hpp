@@ -41,7 +41,7 @@ class FunctionBuilder {
   ///
   /// Catalog instructions check argument types at compile time. A dynamic @ref lama::code::OpId
   /// gets its operand layout from the registry.
-  /// Integer arguments may differ in width or sign if the value fits. IDs require their exact types.
+  /// Integer arguments may differ in width or sign if the value fits. IDs and tags require their exact types.
   /// Pass @ref lama::diagnostics::DistributionOffset for local code targets.
   /// Such bodies require strictly increasing source offsets from one module, including empty positions.
   /// Failure leaves the body unchanged.
@@ -85,6 +85,7 @@ class FunctionBuilder {
 
   std::span<const OperandKind> CheckOperation(OpId operation, std::size_t operand_count) const;
 
+  static void CheckTag(SexpTag tag);
   template <NativeOperand Field, typename Arg>
   static PreparedOperand PrepareOperand(Arg value);
   template <NativeOperand... Fields, typename... Args>
@@ -135,6 +136,7 @@ FunctionBuilder::PreparedOperand FunctionBuilder::PrepareOperand(Arg value) {
   if constexpr (std::same_as<Field, CodeIndex>) {
     return value;
   } else {
+    if constexpr (std::same_as<Field, SexpTag>) CheckTag(value);
     if constexpr (!std::same_as<Field, Arg>) {
       // Unary + promotes bool and character types to types accepted by std::in_range.
       if (!std::in_range<Field>(+value)) throw diagnostics::Error("numeric operand {} is out of range", +value);

@@ -102,6 +102,13 @@ void Vm::FinishModule() {
 
 code::OpId Vm::TakeOpcode() noexcept { return code::detail::DecodeOpcode(code_.Bytes(), ip_.value); }
 
+const code::SourcePosition* Vm::CurrentSource() const noexcept {
+  if (frames_.Empty()) return nullptr;
+  const auto* body = code_.FindFunctionCode(frames_.Current().body_entry_ip);
+  const auto* position = body ? body->GetExecutingInstruction(ip_) : nullptr;
+  return position && position->source ? &*position->source : nullptr;
+}
+
 void Vm::AddEntryFrame(diagnostics::Error& error, diagnostics::Stage stage, code::FunctionId function,
                        std::optional<code::CodeIndex> entry) const {
   diagnostics::Location at;
