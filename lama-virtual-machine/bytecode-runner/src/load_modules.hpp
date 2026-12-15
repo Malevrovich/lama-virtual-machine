@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,7 @@ struct LoadedModule {
 };
 
 /// @brief Loads each file dependency once, before its importers, with the main module last.
-std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path);
+std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path,
+                                      std::span<const std::filesystem::path> include_paths);
 
 }  // namespace lama::bytecode_runner

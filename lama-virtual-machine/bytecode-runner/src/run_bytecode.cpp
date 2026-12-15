@@ -1,6 +1,7 @@
 #include "bytecode_runner/run_bytecode.hpp"
 
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -85,9 +86,9 @@ void RunModuleOnce(execution::Vm& vm, code::FunctionId entry) {
 
 }  // namespace
 
-void RunBytecode(std::span<char*> arguments) {
+void RunBytecode(std::span<char*> arguments, std::span<const std::filesystem::path> include_paths) {
   if (arguments.empty()) throw diagnostics::Error("missing bytecode path");
-  auto modules = LoadModules(arguments.front());
+  auto modules = LoadModules(arguments.front(), include_paths);
   try {
     execution::Vm vm(kDefaultVmLimits, arguments, stdlib::StdGlobals());
     const auto prepared = PrepareModules(vm, modules);

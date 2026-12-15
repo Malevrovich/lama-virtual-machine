@@ -1,6 +1,7 @@
 #include "load_modules.hpp"
 
 #include <cstddef>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 
@@ -20,6 +21,23 @@ LoadedModule LoadModule(const std::filesystem::path& path) {
   return {path.stem().string(), LoadBytecodeModule(path), path};
 }
 
+std::filesystem::path FindImport(const std::filesystem::path& directory, const std::string& name,
+                                 std::span<const std::filesystem::path> include_paths) {
+  const auto filename = name + ".bc";
+  const auto local = directory / filename;
+  const auto present = [](const std::filesystem::path& path) {
+    // Let the loader report an inaccessible file instead of silently trying another module.
+    std::error_code error;
+    return std::filesystem::exists(path, error) || error;
+  };
+  if (include_paths.empty() || present(local)) return local;
+  for (const auto& include : include_paths) {
+    auto candidate = include / filename;
+    if (present(candidate)) return candidate;
+  }
+  return local;
+}
+
 diagnostics::Location ImportSite(const PendingModule& importer) {
   const auto& import = importer.module.bytecode->imports[importer.next_import - 1];
   return {.file = diagnostics::FileLocation{importer.module.path, import.record},
@@ -28,7 +46,8 @@ diagnostics::Location ImportSite(const PendingModule& importer) {
 
 }  // namespace
 
-std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path) {
+std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path,
+                                      std::span<const std::filesystem::path> include_paths) {
   const auto directory = main_path.parent_path();
   const auto main_name = main_path.stem().string();
   std::vector<LoadedModule> modules;
@@ -61,7 +80,7 @@ std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path) {
       if (name.empty() || name == "." || name == ".." || import_name != import_name.filename()) {
         throw diagnostics::Error("invalid import name '{}'", name);
       }
-      const auto path = directory / (name + ".bc");
+      const auto path = FindImport(directory, name, include_paths);
       pending.push_back({LoadModule(path)});
     }
   } catch (diagnostics::Error& error) {
