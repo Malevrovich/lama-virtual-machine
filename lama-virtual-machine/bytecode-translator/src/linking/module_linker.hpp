@@ -17,6 +17,7 @@ namespace lama::code {
 class FunctionTable;
 struct FunctionSignature;
 struct FunctionUpdate;
+struct ProgramContext;
 }  // namespace lama::code
 
 namespace lama::bytecode_translator {
@@ -36,15 +37,15 @@ class ModuleLinker {
     std::string_view mnemonic;
   };
 
-  ModuleLinker(code::FunctionTable& functions, std::span<const ModuleTranslationInput> modules,
+  ModuleLinker(const code::ProgramContext& context, std::span<const ModuleTranslationInput> modules,
                std::vector<code::FunctionUpdate>& updates);
 
   code::FunctionId DefineFunction(std::size_t module, std::uint32_t offset, code::FunctionSignature signature);
   code::FunctionId ResolveFunction(std::size_t module, const distribution_bytecode::FunctionRef& target,
                                    ReferenceSite site);
 
-  std::uint32_t ResolveGlobal(std::size_t module, const distribution_bytecode::GlobalRef& target,
-                              ReferenceSite site) const;
+  GlobalTarget ResolveGlobal(std::size_t module, const distribution_bytecode::GlobalRef& target,
+                             ReferenceSite site) const;
 
   diagnostics::FunctionInfo Describe(std::size_t module, code::FunctionId owner,
                                      diagnostics::DistributionOffset entry) const;

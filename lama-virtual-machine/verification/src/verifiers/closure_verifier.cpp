@@ -49,6 +49,8 @@ void FunctionVerifier::ClosureVerifier::CheckSource(CaptureSource source) const 
       return slots.CheckFrame(source.index);
     case CaptureSource::Kind::kGlobal:
       return slots.CheckGlobal(source.index);
+    case CaptureSource::Kind::kNativeGlobal:
+      return slots.CheckNativeGlobal(NativeGlobalId{source.index});
     case CaptureSource::Kind::kCapture:
       return slots.CheckCapture(source.index);
   }

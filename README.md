@@ -44,6 +44,13 @@ Linux x86_64, Clang 18, C++20, CMake 3.26+.
 инициализирует каждую зависимость один раз в порядке импортов и затем запускает
 основной модуль. `Std` предоставляет ВМ.
 
+После пути к байткоду можно передать аргументы программы. В этом примере
+`sysargs` содержит три строки — `./Main.bc`, `one` и `two words`.
+
+```sh
+./build/clang18/lama-virtual-machine/lama-virtual-machine ./Main.bc one "two words"
+```
+
 ```sh
 make run path/to/Main.lama
 make run-bc path/to/Main.bc

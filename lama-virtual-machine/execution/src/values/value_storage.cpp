@@ -25,9 +25,4 @@ ValueStorage::ValueStorage(std::size_t operand_capacity, std::uint32_t global_ca
       operand_begin_(origin_),
       globals_end_(origin_) {}
 
-void ValueStorage::InitializeRuntime() {
-  runtime_.Initialize();
-  PublishRoots();
-}
-
 }  // namespace lama::execution

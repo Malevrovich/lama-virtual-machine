@@ -8,7 +8,7 @@ struct InstructionView;
 
 namespace detail {
 
-/// @brief Checks slot operands of loads and stores in the current function.
+/// @brief Checks load/store slots and all @ref lama::code::NativeGlobalId operands, including those of extensions.
 struct SlotVerifier {
   SlotBounds slots;
 

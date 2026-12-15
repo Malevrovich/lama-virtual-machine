@@ -28,7 +28,7 @@ std::uint32_t CheckLiteralRange(const ModuleTranslationInput& input, std::uint32
 
 TranslatedModules TranslateModules(code::ProgramContext context, std::span<ModuleTranslationInput> modules) {
   TranslatedModules result;
-  detail::ModuleLinker linker(context.functions, modules, result.updates);
+  detail::ModuleLinker linker(context, modules, result.updates);
   auto literal_base = context.literals.Size();
   for (std::size_t module = 0; module < modules.size(); ++module) {
     const auto& input = modules[module];

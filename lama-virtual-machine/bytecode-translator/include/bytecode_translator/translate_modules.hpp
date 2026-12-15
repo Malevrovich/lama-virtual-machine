@@ -35,7 +35,7 @@ struct TranslatedModules {
 
 /// @brief Translates and links modules into a batch of function updates.
 /// Functions and globals resolve independently from direct imports in file order. The first match wins.
-/// Loads, stores and closure captures refer to the exporting module's slot.
+/// Runtime globals are visible after the direct imports, even without an explicit Std import.
 /// Native adapters from @ref lama::stdlib::StdFunctions are registered once when Std is imported.
 /// Each module with globals must have its own allocated range.
 /// On success, moves all string table entries into the program's literal pool in input order.

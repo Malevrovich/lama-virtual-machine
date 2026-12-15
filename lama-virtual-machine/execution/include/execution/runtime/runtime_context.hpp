@@ -16,21 +16,24 @@ namespace lama::execution {
 /// Only one context may be initialized at a time; it remains owned between module runs.
 class RuntimeContext {
  public:
-  RuntimeContext() = default;
+  /// @brief Borrows the program's argv until the first initialization.
+  explicit RuntimeContext(std::span<char*> arguments = {}) noexcept : arguments_(arguments) {}
   ~RuntimeContext();
 
   RuntimeContext(const RuntimeContext&) = delete;
   RuntimeContext& operator=(const RuntimeContext&) = delete;
 
-  /// @brief Initializes the heap once; throws lama::diagnostics::Error if another context owns it.
-  void Initialize();
+  /// @brief Publishes the live range and initializes the heap and program arguments on the first call.
+  /// The range has the same layout as for @ref lama::execution::RuntimeContext::PublishRoots.
+  /// @throws lama::diagnostics::Error If another context owns the runtime.
+  void Initialize(std::span<Value> roots);
 
   /// @brief Publishes live values; roots.data() must have one reserved word immediately before it.
   /// Requires this context to own the initialized runtime.
   void PublishRoots(std::span<Value> roots) noexcept;
 
  private:
-  bool initialized_{};
+  std::span<char*> arguments_;
 };
 
 inline void RuntimeContext::PublishRoots(std::span<Value> roots) noexcept {

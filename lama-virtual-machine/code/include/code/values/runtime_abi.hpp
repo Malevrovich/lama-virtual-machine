@@ -12,6 +12,9 @@ static_assert(std::is_same_v<lama::execution::Value, aint>);
 static_assert(sizeof(aint) == sizeof(void*));
 
 extern "C" {
+extern void* global_sysargs;
+void set_args(aint argc, char* argv[]);
+
 aint LtagHash(const char* name);
 aint Lwrite(aint value);
 aint Lread();

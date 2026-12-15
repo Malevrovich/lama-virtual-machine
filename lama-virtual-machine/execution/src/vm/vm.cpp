@@ -16,11 +16,13 @@
 
 namespace lama::execution {
 
-Vm::Vm(VmLimits limits)
+Vm::Vm(VmLimits limits, std::span<char*> arguments, std::span<const code::NativeGlobal> native_globals)
     : functions_(limits.function_capacity),
       code_(operations_, limits.code_capacity),
       literals_(limits.literal_capacity),
       closure_buffer_(limits.closure_buffer_capacity),
+      native_globals_(native_globals),
+      runtime_(arguments),
       values_(limits.value_stack_capacity, limits.global_capacity, runtime_),
       operands_(values_),
       globals_(values_),
@@ -56,7 +58,7 @@ ModuleEntry Vm::CheckModuleEntry(code::FunctionId function, bool require_main_ar
     if (on_finished_ != nullptr) throw diagnostics::Error("VM is already running");
     const auto module = CheckModuleEntry(function);
     entry = module.ip;
-    values_.InitializeRuntime();
+    runtime_.Initialize(values_.LiveRoots());
     execution.reset(this);
 
     // lamac keeps native main's argc and argv in BEGIN 2. Lama reads the actual arguments

@@ -60,7 +60,8 @@ TEST_F(ExecutionSmoke, MovingGcUpdatesArgumentsTemporariesLocalsAndGlobals) {
 
 TEST(ScopedRootTest, UnwindsInReverseOrderOnException) {
   RuntimeContext runtime;
-  runtime.Initialize();
+  ValueStorage storage(0, 0, runtime);
+  runtime.Initialize(storage.LiveRoots());
   void* first = nullptr;
   void* second = nullptr;
   ScopedRoot outer{first};

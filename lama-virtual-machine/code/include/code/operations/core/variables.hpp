@@ -26,6 +26,22 @@ struct StoreGlobal : impl::CatalogEntry<StoreGlobal, Catalog> {
   static void Execute(execution::Vm& vm, OpId operation);
 };
 
+/// @brief Reads the current contents of a runtime cell, including updates by the GC.
+struct LoadNativeGlobal : impl::CatalogEntry<LoadNativeGlobal, Catalog> {
+  static constexpr std::string_view mnemonic = "LD_NATIVE_GLOBAL";
+  static constexpr Operands<NativeGlobalId> operands{};
+  static constexpr StackEffect stack = LoadGlobal::stack;
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
+/// @brief Replaces a runtime cell's value and leaves the assigned value on the stack.
+struct StoreNativeGlobal : impl::CatalogEntry<StoreNativeGlobal, Catalog> {
+  static constexpr std::string_view mnemonic = "ST_NATIVE_GLOBAL";
+  static constexpr Operands<NativeGlobalId> operands{};
+  static constexpr StackEffect stack = StoreGlobal::stack;
+  static void Execute(execution::Vm& vm, OpId operation);
+};
+
 /// @brief Pushes a local or argument value by its offset from the frame base.
 struct LoadFrame : impl::CatalogEntry<LoadFrame, Catalog> {
   static constexpr std::string_view mnemonic = "LD_FRAME";

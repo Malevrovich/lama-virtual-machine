@@ -50,6 +50,8 @@ Value ReadSource(execution::Vm& vm, CaptureSource source) noexcept {
   switch (source.kind) {
     case CaptureSource::Kind::kGlobal:
       return vm.Globals().AtUnsafe(source.index);
+    case CaptureSource::Kind::kNativeGlobal:
+      return vm.NativeGlobal(NativeGlobalId{source.index}).Load();
     case CaptureSource::Kind::kFrame:
       return vm.Operands().FrameSlotUnsafe(vm.Frames().Current().base, source.index);
     case CaptureSource::Kind::kCapture:

@@ -37,6 +37,7 @@ add_library(lama-code STATIC
     include/code/storage/code_store.hpp
     include/code/storage/instruction_map.hpp
     include/code/storage/literal_pool.hpp
+    include/code/values/native_global.hpp
     include/code/values/runtime_abi.hpp
     include/code/values/scoped_root.hpp
     include/code/values/value.hpp

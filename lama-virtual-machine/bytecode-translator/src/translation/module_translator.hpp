@@ -78,8 +78,6 @@ class ModuleTranslator {
   static auto DirectTarget(const file::Drop&) -> core::Drop;
   static auto DirectTarget(const file::Dup&) -> core::Dup;
   static auto DirectTarget(const file::Swap&) -> core::Swap;
-  static auto DirectTarget(const file::LoadGlobal&) -> core::LoadGlobal;
-  static auto DirectTarget(const file::StoreGlobal&) -> core::StoreGlobal;
   static auto DirectTarget(const file::LoadLocal&) -> core::LoadFrame;
   static auto DirectTarget(const file::StoreLocal&) -> core::StoreFrame;
   static auto DirectTarget(const file::LoadArgument&) -> core::LoadFrame;
@@ -88,6 +86,8 @@ class ModuleTranslator {
   static auto DirectTarget(const file::StoreCapture&) -> core::StoreCapture;
 
   // Dedicated handlers for operations that do not map directly to one fixed opcode.
+  void Translate(const file::LoadGlobal& operation, std::uint32_t offset);
+  void Translate(const file::StoreGlobal& operation, std::uint32_t offset);
   void Translate(const file::StringLiteral& operation, std::uint32_t offset);
   void Translate(const file::Begin& operation, std::uint32_t offset);
   void Translate(const file::BeginClosure& operation, std::uint32_t offset);
@@ -106,6 +106,9 @@ class ModuleTranslator {
     std::string_view mnemonic;
   };
 
+  template <typename Regular, typename Native>
+  void TranslateGlobal(const distribution_bytecode::GlobalRef& ref, Site site);
+
   ModuleLinker::ReferenceSite ReferenceAt(Site site) const noexcept;
 
   // One conversion per file operand type, shared by all direct translations.
@@ -113,7 +116,7 @@ class ModuleTranslator {
   auto ConvertOperand(const distribution_bytecode::FunctionRef&, Site) -> code::FunctionId;
   static auto ConvertOperand(distribution_bytecode::CodeOffset, Site) noexcept -> code::DistributionOffset;
   auto ConvertOperand(distribution_bytecode::StringRef, Site) const -> code::SexpTag;
-  auto ConvertOperand(const distribution_bytecode::GlobalRef&, Site) const -> std::uint32_t;
+  auto ConvertOperand(const distribution_bytecode::GlobalRef&, Site) const -> GlobalTarget;
   auto ConvertOperand(distribution_bytecode::LocalSlot, Site) const -> std::uint32_t;
   auto ConvertOperand(distribution_bytecode::ArgumentSlot, Site) const -> std::uint32_t;
   static auto ConvertOperand(distribution_bytecode::CaptureSlot slot, Site) noexcept { return slot.index; }

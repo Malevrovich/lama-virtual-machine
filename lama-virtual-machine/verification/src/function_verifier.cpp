@@ -62,7 +62,7 @@ diagnostics::Location FunctionVerifier::GetLocation(const FunctionUpdate& update
 void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
   const auto bytes = body.Bytes();
   const auto& signature = context_.functions.GetSignature(body.Owner());
-  const SlotBounds slots{context_.allocated_global_count};
+  const SlotBounds slots{context_.allocated_global_count, context_.native_globals.size()};
 
   // clang-format off
   VisitInstructions<true>(

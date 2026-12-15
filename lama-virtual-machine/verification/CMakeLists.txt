@@ -19,6 +19,7 @@ add_library(lama-verification STATIC
     src/verifiers/slot_verifier.hpp
     src/verifiers/structure_verifier.cpp
     src/verifiers/structure_verifier.hpp
+    src/verifiers/visit_operands.hpp
     include/verification/function_publication.hpp
     include/verification/function_verifier.hpp
 )

@@ -53,6 +53,12 @@ struct CapturePlanId {
   auto operator<=>(const CapturePlanId&) const = default;
 };
 
+/// @brief Index in the program's immutable table of runtime global cells.
+struct NativeGlobalId {
+  std::uint32_t value{};
+  auto operator<=>(const NativeGlobalId&) const = default;
+};
+
 /// @brief Constructor name encoded by LtagHash, including the Lama integer tag bit.
 struct SexpTag {
   std::int64_t value{};

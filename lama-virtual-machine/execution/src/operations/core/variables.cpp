@@ -14,6 +14,16 @@ void StoreGlobal::Execute(execution::Vm& vm, OpId) {
   vm.Globals().AtUnsafe(slot) = vm.Operands().Top(vm.Frames().Current().base);
 }
 
+void LoadNativeGlobal::Execute(execution::Vm& vm, OpId) {
+  const auto [id] = vm.Take(operands);
+  vm.Operands().Push(vm.NativeGlobal(id).Load());
+}
+
+void StoreNativeGlobal::Execute(execution::Vm& vm, OpId) {
+  const auto [id] = vm.Take(operands);
+  vm.NativeGlobal(id).Store(vm.Operands().Top(vm.Frames().Current().base));
+}
+
 void LoadFrame::Execute(execution::Vm& vm, OpId) {
   const auto [offset] = vm.Take(operands);
   const auto base = vm.Frames().Current().base;

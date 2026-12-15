@@ -16,6 +16,7 @@
 #include "bytecode_translator/translate_modules.hpp"
 #include "code/functions/function_table.hpp"
 #include "code/functions/function_update.hpp"
+#include "code/program_context.hpp"
 #include "diagnostics/error.hpp"
 #include "stdlib/std_functions.hpp"
 
@@ -41,14 +42,18 @@ std::uint32_t AbsoluteSlot(const ModuleTranslationInput& input, distribution_byt
 
 }  // namespace
 
-ModuleLinker::ModuleLinker(code::FunctionTable& functions, std::span<const ModuleTranslationInput> modules,
+ModuleLinker::ModuleLinker(const code::ProgramContext& context, std::span<const ModuleTranslationInput> modules,
                            std::vector<code::FunctionUpdate>& updates)
-    : functions_(functions), modules_(modules), bindings_(modules.size()) {
+    : functions_(context.functions), modules_(modules), bindings_(modules.size()) {
   const auto exports = BuildExports(updates);
   for (std::size_t module = 0; module < modules_.size(); ++module) {
+    auto& visible = bindings_[module].visible;
     for (const auto& imported : modules_[module].module.imports) {
       const auto found = exports.find(imported.name);
-      if (found != exports.end()) bindings_[module].visible.Import(found->second);
+      if (found != exports.end()) visible.Import(found->second);
+    }
+    for (std::size_t i = 0; i < context.native_globals.size(); ++i) {
+      visible.AddGlobal(context.native_globals[i].name, code::NativeGlobalId{static_cast<std::uint32_t>(i)});
     }
   }
 }
@@ -146,8 +151,8 @@ code::FunctionId ModuleLinker::ResolveFunction(std::size_t module, const distrib
   throw;
 }
 
-std::uint32_t ModuleLinker::ResolveGlobal(std::size_t module, const distribution_bytecode::GlobalRef& target,
-                                          ReferenceSite site) const try {
+GlobalTarget ModuleLinker::ResolveGlobal(std::size_t module, const distribution_bytecode::GlobalRef& target,
+                                         ReferenceSite site) const try {
   if (const auto* local = std::get_if<distribution_bytecode::GlobalSlot>(&target)) {
     return AbsoluteSlot(modules_[module], *local, site.mnemonic);
   }

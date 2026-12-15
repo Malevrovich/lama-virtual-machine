@@ -1,7 +1,6 @@
 #include "bytecode_runner/run_bytecode.hpp"
 
 #include <cstddef>
-#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -15,6 +14,7 @@
 #include "execution/values/global_variables.hpp"
 #include "execution/vm/vm.hpp"
 #include "load_modules.hpp"
+#include "stdlib/std_globals.hpp"
 #include "verification/function_publication.hpp"
 
 namespace lama::bytecode_runner {
@@ -85,10 +85,11 @@ void RunModuleOnce(execution::Vm& vm, code::FunctionId entry) {
 
 }  // namespace
 
-void RunBytecode(const std::filesystem::path& path) {
-  auto modules = LoadModules(path);
+void RunBytecode(std::span<char*> arguments) {
+  if (arguments.empty()) throw diagnostics::Error("missing bytecode path");
+  auto modules = LoadModules(arguments.front());
   try {
-    execution::Vm vm(kDefaultVmLimits);
+    execution::Vm vm(kDefaultVmLimits, arguments, stdlib::StdGlobals());
     const auto prepared = PrepareModules(vm, modules);
 
     const auto entries = PrepareEntries(vm, modules, prepared);

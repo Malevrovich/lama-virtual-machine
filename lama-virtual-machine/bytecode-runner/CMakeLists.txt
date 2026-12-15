@@ -7,6 +7,6 @@ add_library(lama-bytecode-runner STATIC
 target_include_directories(lama-bytecode-runner PUBLIC include)
 target_link_libraries(lama-bytecode-runner
     PRIVATE lama-bytecode-loader lama-bytecode-translator lama-code lama-diagnostics
-            lama-execution lama-runtime lama-verification
+            lama-execution lama-stdlib lama-verification
 )
 target_compile_features(lama-bytecode-runner PUBLIC cxx_std_20)

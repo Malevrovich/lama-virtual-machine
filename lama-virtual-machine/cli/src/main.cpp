@@ -1,4 +1,5 @@
 #include <iostream>
+#include <span>
 #include <string_view>
 
 #include "bytecode_runner/run_bytecode.hpp"
@@ -6,16 +7,16 @@
 
 int main(int argc, char** argv) {
   const bool debug = argc > 1 && std::string_view(argv[1]) == "--debug";
-  if (argc != (debug ? 3 : 2)) {
-    std::cerr << "usage: lama-virtual-machine [--debug] <module.bc>\n";
+  const int first = debug ? 2 : 1;
+  if (argc <= first) {
+    std::cerr << "usage: lama-virtual-machine [--debug] <module.bc> [args...]\n";
     return 1;
   }
 
-  const auto* path = argv[argc - 1];
   try {
-    lama::bytecode_runner::RunBytecode(path);
+    lama::bytecode_runner::RunBytecode({argv + first, argv + argc});
     return 0;
   } catch (...) {
-    return lama::diagnostics::ReportFailure(path, debug);
+    return lama::diagnostics::ReportFailure(argv[first], debug);
   }
 }

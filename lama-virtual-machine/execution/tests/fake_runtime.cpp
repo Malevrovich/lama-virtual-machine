@@ -25,6 +25,8 @@ void __init() {
   __gc_stack_top = __gc_stack_bottom = 0;
 }
 
+void set_args(aint, char**) {}
+
 void __shutdown() {
   if (extra_roots.current_free != 0) std::abort();
   __gc_stack_top = __gc_stack_bottom = 0;

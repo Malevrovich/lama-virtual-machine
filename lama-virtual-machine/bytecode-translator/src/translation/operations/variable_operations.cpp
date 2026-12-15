@@ -21,7 +21,26 @@ void CheckSlotIndex(std::uint32_t index, std::uint32_t count, std::string_view k
 
 }  // namespace
 
-std::uint32_t ModuleTranslator::ConvertOperand(const distribution_bytecode::GlobalRef& slot, Site site) const {
+void ModuleTranslator::Translate(const file::LoadGlobal& operation, std::uint32_t offset) {
+  TranslateGlobal<core::LoadGlobal, core::LoadNativeGlobal>(operation.source, {offset, operation.mnemonic});
+}
+
+void ModuleTranslator::Translate(const file::StoreGlobal& operation, std::uint32_t offset) {
+  TranslateGlobal<core::StoreGlobal, core::StoreNativeGlobal>(operation.destination, {offset, operation.mnemonic});
+}
+
+template <typename Regular, typename Native>
+void ModuleTranslator::TranslateGlobal(const distribution_bytecode::GlobalRef& ref, Site site) {
+  auto& body = RequireBody(site.mnemonic);
+  const auto target = ConvertOperand(ref, site);
+  if (const auto* slot = std::get_if<std::uint32_t>(&target)) {
+    body.EmitAt(SourceAt(site.offset), Regular{}, *slot);
+  } else {
+    body.EmitAt(SourceAt(site.offset), Native{}, std::get<code::NativeGlobalId>(target));
+  }
+}
+
+GlobalTarget ModuleTranslator::ConvertOperand(const distribution_bytecode::GlobalRef& slot, Site site) const {
   return linker_.ResolveGlobal(module_index_, slot, ReferenceAt(site));
 }
 
@@ -39,7 +58,9 @@ code::CapturePlanId ModuleTranslator::ConvertOperand(const distribution_bytecode
   using Kind = code::CaptureSource::Kind;
   const auto source = [this, site]<typename Slot>(Slot slot) -> code::CaptureSource {
     if constexpr (std::convertible_to<Slot, distribution_bytecode::GlobalRef>) {
-      return {Kind::kGlobal, ConvertOperand(distribution_bytecode::GlobalRef{slot}, site)};
+      const auto target = ConvertOperand(distribution_bytecode::GlobalRef{slot}, site);
+      if (const auto* index = std::get_if<std::uint32_t>(&target)) return {Kind::kGlobal, *index};
+      return {Kind::kNativeGlobal, std::get<code::NativeGlobalId>(target).value};
     } else if constexpr (std::same_as<Slot, distribution_bytecode::CaptureSlot>) {
       return {Kind::kCapture, ConvertOperand(slot, site)};
     } else {

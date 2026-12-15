@@ -17,6 +17,7 @@
 #include "code/storage/capture_plan_pool.hpp"
 #include "code/storage/code_store.hpp"
 #include "code/storage/literal_pool.hpp"
+#include "code/values/native_global.hpp"
 #include "code/values/value.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/runtime/runtime_context.hpp"
@@ -53,9 +54,11 @@ struct ModuleEntry {
 class Vm {
  public:
   /// @brief Allocates function, code, literal, closure buffer, value and activation storage.
+  /// Program arguments must remain valid until the first module starts. Native globals must outlive the VM.
   /// @throws lama::diagnostics::Error For invalid capacities or overflow in the storage size.
   /// @throws std::length_error If a container cannot hold the requested number of elements.
-  explicit Vm(VmLimits limits);
+  explicit Vm(VmLimits limits, std::span<char*> arguments = {},
+              std::span<const code::NativeGlobal> native_globals = {});
 
   Vm(const Vm&) = delete;
   Vm& operator=(const Vm&) = delete;
@@ -85,6 +88,10 @@ class Vm {
 
   GlobalVariables& Globals() noexcept { return globals_; }
   const GlobalVariables& Globals() const noexcept { return globals_; }
+
+  /// @brief Returns a runtime cell for an ID verified against this VM's global table.
+  const code::NativeGlobal& NativeGlobal(code::NativeGlobalId id) const noexcept { return native_globals_[id.value]; }
+
   ActivationStack& Frames() noexcept { return frames_; }
   const ActivationStack& Frames() const noexcept { return frames_; }
 
@@ -160,6 +167,7 @@ class Vm {
   code::LiteralPool literals_;
   code::CapturePlanPool capture_plans_;
   std::vector<Value> closure_buffer_;
+  std::span<const code::NativeGlobal> native_globals_;
   RuntimeContext runtime_;
   ValueStorage values_;
   OperandStack operands_;
@@ -173,8 +181,13 @@ class Vm {
 };
 
 inline code::ProgramContext Vm::GetContext() & noexcept {
-  return {code_,          functions_,      literals_,
-          capture_plans_, globals_.Size(), static_cast<std::uint32_t>(closure_buffer_.size())};
+  return {.code = code_,
+          .functions = functions_,
+          .literals = literals_,
+          .capture_plans = capture_plans_,
+          .allocated_global_count = globals_.Size(),
+          .closure_buffer_capacity = static_cast<std::uint32_t>(closure_buffer_.size()),
+          .native_globals = native_globals_};
 }
 
 inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {

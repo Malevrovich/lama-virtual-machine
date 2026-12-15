@@ -10,7 +10,7 @@ namespace lama::code {
 
 /// @brief One location read when a closure is built. Frame offsets include locals and arguments.
 struct CaptureSource {
-  enum class Kind { kGlobal, kFrame, kCapture };
+  enum class Kind { kGlobal, kNativeGlobal, kFrame, kCapture };
 
   Kind kind;
   std::uint32_t index;

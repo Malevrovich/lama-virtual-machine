@@ -6,8 +6,8 @@
 #include <vector>
 
 #include "code/identifiers.hpp"
-#include "execution/runtime/runtime_context.hpp"
 #include "code/values/value.hpp"
+#include "execution/runtime/runtime_context.hpp"
 
 namespace lama::execution {
 
@@ -20,12 +20,12 @@ class ValueStorage {
   ValueStorage(const ValueStorage&) = delete;
   ValueStorage& operator=(const ValueStorage&) = delete;
 
-  /// @brief Initializes the associated runtime and publishes the current live range.
-  void InitializeRuntime();
+  /// @brief Live operands and globals, preceded by the reserved word required by the GC.
+  std::span<Value> LiveRoots() noexcept;
 
   /// @brief Publishes the current live range before entering code that may run the synchronous GC.
   /// Requires successful initialization of this storage's runtime. Mutations do not publish automatically.
-  void PublishRoots() noexcept;
+  void PublishRoots() noexcept { runtime_.PublishRoots(LiveRoots()); }
 
   std::span<const Value> Values() const noexcept { return words_; }
   StackIndex Origin() const noexcept { return origin_; }
@@ -47,8 +47,8 @@ class ValueStorage {
   StackIndex globals_end_;
 };
 
-inline void ValueStorage::PublishRoots() noexcept {
-  runtime_.PublishRoots(std::span(words_).subspan(operand_begin_.value, globals_end_.value - operand_begin_.value));
+inline std::span<Value> ValueStorage::LiveRoots() noexcept {
+  return std::span(words_).subspan(operand_begin_.value, globals_end_.value - operand_begin_.value);
 }
 
 }  // namespace lama::execution
