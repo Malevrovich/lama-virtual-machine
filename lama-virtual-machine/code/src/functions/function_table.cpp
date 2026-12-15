@@ -18,29 +18,28 @@ FunctionTable::FunctionTable(std::size_t capacity) {
   functions_.resize(capacity);
 }
 
-FunctionId FunctionTable::Register(std::optional<std::uint32_t> argument_count) {
-  return Add({argument_count, BytecodeFunction{}});
+FunctionId FunctionTable::Register(std::optional<Arity> arity) { return Add({arity, BytecodeFunction{}}); }
+
+void FunctionTable::SetArity(FunctionId function, Arity arity) {
+  const auto current = Get(function).arity;
+  if (current && *current != arity) {
+    throw diagnostics::Error("cannot change arity of FunctionId {} from {} to {}", function.value, current->Describe(),
+                             arity.Describe());
+  }
+  functions_[function.value].arity = arity;
 }
 
-void FunctionTable::SetArgumentCount(FunctionId function, std::uint32_t argument_count) {
-  const auto current = Get(function).argument_count;
-  if (current && *current != argument_count) {
-    throw diagnostics::Error("cannot change argument count of FunctionId {}", function.value);
+Arity FunctionTable::GetArity(FunctionId function) const {
+  const auto arity = Get(function).arity;
+  if (!arity) {
+    throw diagnostics::Error("arity of FunctionId {} is unknown", function.value);
   }
-  functions_[function.value].argument_count = argument_count;
-}
-
-std::uint32_t FunctionTable::GetArgumentCount(FunctionId function) const {
-  const auto argument_count = Get(function).argument_count;
-  if (!argument_count) {
-    throw diagnostics::Error("argument count of FunctionId {} is unknown", function.value);
-  }
-  return *argument_count;
+  return *arity;
 }
 
 FunctionId FunctionTable::RegisterNative(NativeFunction function, std::string diagnostic_name) {
   if (function.adapter == nullptr) throw diagnostics::Error("native function requires an adapter");
-  return Add({function.argument_count, function}, std::move(diagnostic_name));
+  return Add({function.arity, function.adapter}, std::move(diagnostic_name));
 }
 
 void FunctionTable::Publish(FunctionId function, FunctionEntry::Target target) noexcept {

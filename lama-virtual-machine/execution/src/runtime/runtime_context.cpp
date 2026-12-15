@@ -1,7 +1,7 @@
 #include "execution/runtime/runtime_context.hpp"
 
+#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
-#include "runtime/runtime_abi.hpp"
 
 namespace lama::execution {
 namespace {

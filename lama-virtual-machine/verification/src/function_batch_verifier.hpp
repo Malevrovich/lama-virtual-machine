@@ -6,6 +6,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "code/functions/arity.hpp"
 #include "code/identifiers.hpp"
 #include "code/program_context.hpp"
 #include "code/storage/instruction_map.hpp"
@@ -28,7 +29,7 @@ class FunctionVerifier {
   struct CallVerifier;
 
   struct Signature {
-    std::uint32_t argument_count;
+    Arity arity;
     const FunctionBody* pending_body{};
     std::optional<CodeIndex> published_entry;
   };

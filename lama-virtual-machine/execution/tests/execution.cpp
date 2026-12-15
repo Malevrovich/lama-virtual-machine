@@ -3,6 +3,7 @@
 #include <limits>
 #include <span>
 
+#include "code/values/scoped_root.hpp"
 #include "diagnostics/error.hpp"
 #include "stdlib/std_functions.hpp"
 #include "support.hpp"
@@ -27,8 +28,8 @@ void ForwardArguments(Vm& vm, code::OpId) {
 void CountEntry(Vm& vm, code::OpId) { vm.Globals().At(0) = BoxInteger(UnboxInteger(vm.Globals().At(0)) + 1); }
 
 TEST_F(ExecutionSmoke, ExecutesConstantsAndNativeWrite) {
-  const auto root = vm.Functions().Register(0);
-  const auto difference = vm.Functions().RegisterNative({2, Difference});
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  const auto difference = vm.Functions().RegisterNative({code::Arity::Exact(2), Difference});
   const auto write = stdlib::RegisterStdFunction(vm.Functions(), "write");
   auto body = Body(root);
   body.Emit(code::core::Const{}, std::numeric_limits<std::int32_t>::min())
@@ -45,11 +46,49 @@ TEST_F(ExecutionSmoke, ExecutesConstantsAndNativeWrite) {
   EXPECT_EQ(result, BoxInteger(0));
 }
 
+TEST_F(ExecutionSmoke, PrintfConsumesUnusedArgumentsAndReturnsLamaZero) {
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  const auto print = stdlib::RegisterStdFunction(vm.Functions(), "printf");
+  auto body = Body(root);
+  body.Emit(code::core::String{}, vm.Literals().Append("%ld"))
+      .Emit(code::core::Const{}, -42)
+      .Emit(code::core::Const{}, 7)
+      .Emit(code::core::Call{}, print, 3)
+      .Emit(code::core::End{});
+  Publish(std::move(body));
+
+  testing::internal::CaptureStdout();
+  const auto result = RunOnce(vm, root);
+  EXPECT_EQ(testing::internal::GetCapturedStdout(), "-42");
+  EXPECT_EQ(result, BoxInteger(0));
+}
+
+TEST_F(ExecutionSmoke, ScopedRootKeepsTheOnlyReferenceAliveAcrossLamaGc) {
+  const auto collect = [](NativeArguments arguments) {
+    const auto original = arguments[0];
+    void* object = reinterpret_cast<void*>(original);
+    ScopedRoot root{object};
+    arguments[0] = BoxInteger(0);
+    gc_alloc(0);
+    const auto moved = reinterpret_cast<Value>(object);
+    if (moved == original) throw diagnostics::Error("GC left a stale pointer in the local root");
+    return moved;
+  };
+  const auto target = vm.Functions().RegisterNative({code::Arity::Exact(1), collect});
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  auto body = Body(root);
+  body.Emit(code::core::String{}, vm.Literals().Append("alive"))
+      .Emit(code::core::Call{}, target, 1)
+      .Emit(code::core::End{});
+  Publish(std::move(body));
+  EXPECT_STREQ(reinterpret_cast<const char*>(RunOnce(vm, root)), "alive");
+}
+
 TEST_F(ExecutionSmoke, CallsBytecodeWithArgumentsLocalsAndAnOlderTemporary) {
-  const auto root = vm.Functions().Register(0);
-  const auto leaf = vm.Functions().Register(2);
-  const auto difference = vm.Functions().RegisterNative({2, Difference});
-  const auto add = vm.Functions().RegisterNative({2, Add});
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  const auto leaf = vm.Functions().Register(code::Arity::Exact(2));
+  const auto difference = vm.Functions().RegisterNative({code::Arity::Exact(2), Difference});
+  const auto add = vm.Functions().RegisterNative({code::Arity::Exact(2), Add});
   const auto forward = vm.Operations().Register(
       {.mnemonic = "FORWARD_ARGUMENTS", .stack = {.pushed = {.fixed_count = 2}}}, ForwardArguments);
   auto main = Body(root);
@@ -70,7 +109,7 @@ TEST_F(ExecutionSmoke, ExecutesADynamicallyRegisteredExtendedInstruction) {
   const auto operation = vm.Operations().RegisterExtended(
       {.mnemonic = "PUSH_IMMEDIATE", .operands = {code::OperandKind::kI32}, .stack = {.pushed = {.fixed_count = 1}}},
       PushImmediate);
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   auto body = Body(root);
   body.Emit(operation, 123456).Emit(code::core::End{});
   Publish(std::move(body));
@@ -79,7 +118,7 @@ TEST_F(ExecutionSmoke, ExecutesADynamicallyRegisteredExtendedInstruction) {
 }
 
 TEST_F(ExecutionSmoke, RestartsAtEofAndPreservesGlobals) {
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   const auto count = vm.Operations().Register({.mnemonic = "COUNT_ENTRY"}, CountEntry);
   auto body = Body(root, 0, 1);
   body.Emit(count).Emit(code::core::Const{}, 42).Emit(code::core::End{});
@@ -102,8 +141,8 @@ TEST_F(ExecutionSmoke, RestartsAtEofAndPreservesGlobals) {
 }
 
 TEST_F(ExecutionSmoke, PassesHostArgumentsInOrderAcrossRestarts) {
-  const auto root = vm.Functions().Register(2);
-  const auto difference = vm.Functions().RegisterNative({2, Difference});
+  const auto root = vm.Functions().Register(code::Arity::Exact(2));
+  const auto difference = vm.Functions().RegisterNative({code::Arity::Exact(2), Difference});
   const auto forward = vm.Operations().Register(
       {.mnemonic = "FORWARD_ARGUMENTS", .stack = {.pushed = {.fixed_count = 2}}}, ForwardArguments);
   auto body = Body(root, 2, 1);
@@ -125,7 +164,7 @@ TEST_F(ExecutionSmoke, PassesHostArgumentsInOrderAcrossRestarts) {
 }
 
 TEST_F(ExecutionSmoke, RejectsHostArityMismatchBeforeExecution) {
-  const auto root = vm.Functions().Register(1);
+  const auto root = vm.Functions().Register(code::Arity::Exact(1));
   const auto count = vm.Operations().Register({.mnemonic = "COUNT_ENTRY"}, CountEntry);
   auto body = Body(root, 1);
   body.Emit(count).Emit(code::core::Const{}, 42).Emit(code::core::End{});
@@ -150,7 +189,7 @@ TEST_F(ExecutionSmoke, RejectsHostArityMismatchBeforeExecution) {
 }
 
 TEST_F(ExecutionSmoke, RejectsHostArgumentsThatExceedStackCapacity) {
-  const auto root = vm.Functions().Register(kValueStackCapacity + 1);
+  const auto root = vm.Functions().Register(code::Arity::Exact(kValueStackCapacity + 1));
   auto body = Body(root, kValueStackCapacity + 1);
   body.Emit(code::core::Const{}, 42).Emit(code::core::End{});
   Publish(std::move(body));
@@ -162,7 +201,7 @@ TEST_F(ExecutionSmoke, RejectsHostArgumentsThatExceedStackCapacity) {
 }
 
 TEST_F(ExecutionSmoke, ReportsTheOriginalSourceAndCleansUpAfterARuntimeError) {
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   auto body = Body(root);
   body.EmitAt(code::SourcePosition{"broken", diagnostics::DistributionOffset{37}, 9}, code::core::End{});
   Publish(std::move(body));
@@ -181,7 +220,7 @@ TEST_F(ExecutionSmoke, ReportsTheOriginalSourceAndCleansUpAfterARuntimeError) {
 }
 
 TEST_F(ExecutionSmoke, RejectsValueStackExhaustion) {
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   auto body = Body(root);
   for (std::size_t i = 0; i != kValueStackCapacity + 1; ++i) body.Emit(code::core::Const{}, i);
   body.Emit(code::core::End{});
@@ -190,7 +229,7 @@ TEST_F(ExecutionSmoke, RejectsValueStackExhaustion) {
 }
 
 TEST_F(ExecutionSmoke, RejectsActivationStackExhaustion) {
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   auto body = Body(root);
   body.Emit(code::core::Call{}, root, 0).Emit(code::core::End{});
   Publish(std::move(body));

@@ -38,7 +38,7 @@ void PublishFunctions(ProgramContext context, std::span<const FunctionUpdate> up
         throw;
       }
     } else {
-      targets.emplace_back(std::get<NativeFunction>(target));
+      targets.emplace_back(std::get<NativeFunction>(target).adapter);
     }
   }
 

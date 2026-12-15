@@ -12,7 +12,7 @@ class FunctionTable;
 
 namespace lama::stdlib {
 
-/// @brief A public Std name and its VM adapter with fixed arity.
+/// @brief A public Std name and its VM adapter with its arity.
 struct StdFunction {
   std::string_view name;
   code::NativeFunction target;

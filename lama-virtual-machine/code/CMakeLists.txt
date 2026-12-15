@@ -8,11 +8,13 @@ add_library(lama-code STATIC
     src/storage/code_store.cpp
     src/storage/instruction_map.cpp
     src/storage/literal_pool.cpp
+    include/code/functions/arity.hpp
     include/code/functions/function_body.hpp
     include/code/functions/function_builder.hpp
     include/code/functions/function_table.hpp
     include/code/functions/function_update.hpp
     include/code/functions/native_function.hpp
+    include/code/functions/native_scratch.hpp
     include/code/identifiers.hpp
     include/code/instructions/instruction_encoding.hpp
     include/code/instructions/instruction_traversal.hpp
@@ -31,6 +33,8 @@ add_library(lama-code STATIC
     include/code/storage/code_store.hpp
     include/code/storage/instruction_map.hpp
     include/code/storage/literal_pool.hpp
+    include/code/values/runtime_abi.hpp
+    include/code/values/scoped_root.hpp
     include/code/values/value.hpp
 )
 target_include_directories(lama-code PUBLIC include PRIVATE src)

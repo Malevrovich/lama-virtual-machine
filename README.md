@@ -2,6 +2,7 @@
 
 ДЗ2 по курсу «Виртуальные машины». Разработка в VS Code Dev Container:
 Linux x86_64, Clang 18, C++20, CMake 3.26+.
+Для сборки ВМ нужны `pkg-config` и `libffi-dev`. В контейнере они уже установлены.
 
 Откройте папку через `Dev Containers: Reopen in Container`.
 При первом запуске автоматически собирается Lama и настраивается clangd.
@@ -70,7 +71,7 @@ make run-bc path/to/Main.bc
 | --- | --- | --- |
 | `BUILD_DIR=out` | `build` | Выбрать другой каталог сборки |
 | `PRESET=clang18-release` | `clang18` | Собрать в режиме Release |
-| `LAMA_RUNTIME_ARCHIVE=/path/to/runtime.a` | Пусто | Использовать готовый архив с [ABI рантайма Lama](lama-virtual-machine/execution/src/runtime/runtime_abi.hpp) |
+| `LAMA_RUNTIME_ARCHIVE=/path/to/runtime.a` | Пусто | Использовать готовый архив с [ABI рантайма Lama](lama-virtual-machine/code/include/code/values/runtime_abi.hpp) |
 | `LAMA_RUNTIME_SOURCE_DIR=/path/to/runtime` | `Lama/runtime` | Выбрать каталог исходников и заголовков рантайма |
 
 Рантайм либо берётся из готового архива (`LAMA_RUNTIME_ARCHIVE`), либо собирается

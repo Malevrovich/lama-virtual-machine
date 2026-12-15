@@ -1,0 +1,7 @@
+var fmt = "%d = %s\n";
+
+printf ("ready 100%%\n");
+printf ("%.8x\n", 42);
+printf (fmt, 42, "answer");
+printf ("%2$s %1$d\n", -7, "position");
+printf ("|%-3d|%*.*s|%d|%s|%d|\n", 7, 5, 3, "abcdef", -2, "end", 9)

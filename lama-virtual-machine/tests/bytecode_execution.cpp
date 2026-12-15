@@ -362,6 +362,28 @@ TEST_F(InvalidBytecodeTest, NativeCallArityNamesTarget) {
                {}, true);
 }
 
+TEST_F(InvalidBytecodeTest, RejectsPrintfWithoutAFormatBeforeExecution) {
+  const auto call = Offset(Opcode::kCall);
+  WriteInt32(call + 1, -1 - AppendString(file, "printf"));
+  WriteInt32(call + 1 + sizeof(std::int32_t), 0);
+  ExpectVmRejection("NoFormat.bc",
+                    std::format("At NoFormat.bc 0x{:08x}, in NoFormat.__entry_point\n"
+                                "At executable bytecode offset 0x0000000e\n"
+                                "Verification error: CALL to 'Std\\.printf' has the wrong argument count "
+                                "\\(expected at least 1, got 0\\)",
+                                call));
+}
+
+TEST_F(InvalidBytecodeTest, RejectsNonStringPrintfFormat) {
+  const auto call = Offset(Opcode::kCall);
+  WriteInt32(call + 1, -1 - AppendString(file, "printf"));
+  ExpectVmRejection(
+      "BadPrintf.bc",
+      std::format("At BadPrintf.bc 0x{:08x}, during execution of BadPrintf.__entry_point\n"
+                  "At executable bytecode offset 0x0000000e\nRuntime error: printf requires a format string",
+                  call));
+}
+
 TEST_F(InvalidBytecodeTest, ExportedCallArityIncludesNameAndTargetSource) {
   const auto call = Offset(Opcode::kCall);
   file.imports.at(0).name_offset = AppendString(file, "Library");  // Resolve the seed's write through Library.

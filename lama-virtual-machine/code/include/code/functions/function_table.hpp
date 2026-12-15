@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "code/functions/arity.hpp"
 #include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 #include "diagnostics/error.hpp"
@@ -24,9 +25,9 @@ struct BytecodeFunction {
 };
 
 struct FunctionEntry {
-  using Target = std::variant<BytecodeFunction, NativeFunction>;
+  using Target = std::variant<BytecodeFunction, NativeAdapter>;
 
-  std::optional<std::uint32_t> argument_count;
+  std::optional<Arity> arity;
   Target target;
 };
 
@@ -40,15 +41,15 @@ class FunctionTable {
   /// @brief Allocates space for function records.
   explicit FunctionTable(std::size_t capacity);
 
-  /// @brief Reserves an unpublished function ID, optionally supplying its argument count.
-  FunctionId Register(std::optional<std::uint32_t> argument_count);
+  /// @brief Reserves an unpublished function ID, optionally supplying its arity.
+  FunctionId Register(std::optional<Arity> arity);
 
-  /// @brief Supplies the argument count of a reserved ID. An existing count must match.
-  void SetArgumentCount(FunctionId function, std::uint32_t argument_count);
+  /// @brief Supplies the arity of a reserved ID. An existing arity must match.
+  void SetArity(FunctionId function, Arity arity);
 
-  /// @brief Gets the declared argument count of a function.
-  /// @throws lama::diagnostics::Error If the function or its argument count is unknown.
-  std::uint32_t GetArgumentCount(FunctionId function) const;
+  /// @brief Gets the declared arity of a function.
+  /// @throws lama::diagnostics::Error If the function or its arity is unknown.
+  Arity GetArity(FunctionId function) const;
 
   /// @brief Registers a native target; its signature counts Lama value arguments.
   /// @throws lama::diagnostics::Error For a null adapter or a full table.

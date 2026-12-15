@@ -12,9 +12,9 @@ void FunctionVerifier::CallVerifier::Visit(const InstructionView& instruction) c
   const auto [target, argument_count] = core::Call::operands.Read(instruction.operands);
   const auto signature = verifier.FindTarget(target);
   if (!signature) throw diagnostics::Error("unpublished FunctionId {}", target.value);
-  if (argument_count != signature->argument_count) {
+  if (!signature->arity.Accepts(argument_count)) {
     throw diagnostics::Error("CALL to {} has the wrong argument count (expected {}, got {})",
-                             verifier.DescribeTarget(target, *signature), signature->argument_count, argument_count);
+                             verifier.DescribeTarget(target, *signature), signature->arity.Describe(), argument_count);
   }
 }
 

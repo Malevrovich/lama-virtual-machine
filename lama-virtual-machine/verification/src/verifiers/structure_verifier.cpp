@@ -9,8 +9,8 @@
 
 namespace lama::code::detail {
 
-StructureVerifier::StructureVerifier(std::size_t byte_size, std::uint32_t argument_count) noexcept
-    : byte_size_(byte_size), argument_count_(argument_count) {}
+StructureVerifier::StructureVerifier(std::size_t byte_size, Arity arity) noexcept
+    : byte_size_(byte_size), arity_(arity) {}
 
 void StructureVerifier::Visit(const InstructionView& instruction) {
   if (instruction.Site() == FunctionBody::kEntryOffset) {
@@ -18,9 +18,9 @@ void StructureVerifier::Visit(const InstructionView& instruction) {
       throw diagnostics::Error("function must start with BEGIN");
     }
     const auto [argument_count, local_count] = core::Begin::operands.Read(instruction.operands);
-    if (argument_count != argument_count_) {
-      throw diagnostics::Error("BEGIN has the wrong argument count (expected {}, got {})", argument_count_,
-                               argument_count);
+    if (Arity::Exact(argument_count) != arity_) {
+      throw diagnostics::Error("BEGIN declares fixed arity {}, registered arity is {}", argument_count,
+                               arity_.Describe());
     }
   } else if (instruction.operation == core::Begin::id) {
     throw diagnostics::Error("BEGIN is only valid at entry");

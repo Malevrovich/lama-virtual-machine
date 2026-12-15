@@ -80,7 +80,7 @@ inline void ExecutionSmoke::PublishConstant(code::FunctionId function, int value
 }
 
 inline code::FunctionId ExecutionSmoke::Constant(int value) {
-  const auto function = vm.Functions().Register(0);
+  const auto function = vm.Functions().Register(code::Arity::Exact(0));
   PublishConstant(function, value);
   return function;
 }

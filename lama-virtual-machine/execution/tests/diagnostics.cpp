@@ -23,7 +23,7 @@ void PublishInvalidBody(Vm& vm, code::OpId) {
 }
 
 TEST_F(ExecutionSmoke, NestedPublicationKeepsItsOwnCoordinates) {
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   const auto target = Constant(1);
   vm.Functions().SetDiagnosticName(root, "Main.run");
   vm.Functions().SetDiagnosticName(target, "Math.foo");
@@ -60,8 +60,8 @@ void Replace(Vm& vm, code::OpId) {
 }
 
 TEST_F(ExecutionSmoke, FailingActiveVersionSurvivesReplacement) {
-  const auto root = vm.Functions().Register(0);
-  const auto leaf = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  const auto leaf = vm.Functions().Register(code::Arity::Exact(0));
   vm.Functions().SetDiagnosticName(root, "Main.run");
   const auto replace =
       vm.Operations().Register({.mnemonic = "REPLACE", .operands = {code::OperandKind::kFunctionId}}, Replace);

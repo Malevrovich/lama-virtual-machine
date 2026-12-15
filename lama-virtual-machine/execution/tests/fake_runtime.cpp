@@ -2,7 +2,7 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "runtime/runtime_abi.hpp"
+#include "code/values/runtime_abi.hpp"
 
 namespace {
 
@@ -11,6 +11,7 @@ using lama::execution::Value;
 alignas(Value) char strings[2][16];
 alignas(Value) char moved_strings[2][16];
 std::size_t allocated;
+extra_roots_pool extra_roots{};
 
 }  // namespace
 
@@ -24,7 +25,19 @@ void __init() {
   __gc_stack_top = __gc_stack_bottom = 0;
 }
 
-void __shutdown() { __gc_stack_top = __gc_stack_bottom = 0; }
+void __shutdown() {
+  if (extra_roots.current_free != 0) std::abort();
+  __gc_stack_top = __gc_stack_bottom = 0;
+}
+
+void push_extra_root(void** root) {
+  if (extra_roots.current_free == MAX_EXTRA_ROOTS_NUMBER) std::abort();
+  extra_roots.roots[extra_roots.current_free++] = root;
+}
+
+void pop_extra_root(void** root) {
+  if (extra_roots.current_free == 0 || extra_roots.roots[--extra_roots.current_free] != root) std::abort();
+}
 
 void* Bstring(aint* args) {
   const auto* literal = reinterpret_cast<const char*>(args[0]);
@@ -56,9 +69,13 @@ void* gc_alloc(std::size_t size) {
   std::memcpy(moved_strings, strings, sizeof(strings));
   auto* roots = reinterpret_cast<Value*>(__gc_stack_top) + 1;
   auto* end = reinterpret_cast<Value*>(__gc_stack_bottom);
-  for (auto* root = roots; root != end; ++root) {
-    for (std::size_t i = 0; i != allocated; ++i) {
+  for (std::size_t i = 0; i != allocated; ++i) {
+    for (auto* root = roots; root != end; ++root) {
       if (*root == reinterpret_cast<Value>(strings[i])) *root = reinterpret_cast<Value>(moved_strings[i]);
+    }
+    for (int j = 0; j < extra_roots.current_free; ++j) {
+      auto** root = extra_roots.roots[j];
+      if (*root == strings[i]) *root = moved_strings[i];
     }
   }
   std::memset(strings, 0, sizeof(strings));

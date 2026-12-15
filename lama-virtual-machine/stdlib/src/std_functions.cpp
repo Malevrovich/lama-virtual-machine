@@ -2,36 +2,21 @@
 
 #include <algorithm>
 #include <format>
-#include <type_traits>
 
-#include <runtime_common.h>
-
+#include "adapters.hpp"
 #include "code/functions/function_table.hpp"
 #include "diagnostics/error.hpp"
-
-extern "C" aint Lwrite(aint value);
-extern "C" aint Lread();
-extern "C" aint Llength(void* object);
 
 namespace lama::stdlib {
 namespace {
 
-static_assert(std::is_same_v<execution::Value, aint>);
-
-execution::Value Write(execution::NativeArguments arguments) { return Lwrite(arguments[0]); }
-
-execution::Value Read(execution::NativeArguments) { return Lread(); }
-
-execution::Value Length(execution::NativeArguments arguments) {
-  const auto value = arguments[0];
-  if (!value) throw diagnostics::Error("null object");
-  return Llength(reinterpret_cast<void*>(value));
-}
-
 constexpr StdFunction kStdFunctions[] = {
-    {"write", {.argument_count = 1, .adapter = Write}},
-    {"read", {.argument_count = 0, .adapter = Read}},
-    {"length", {.argument_count = 1, .adapter = Length}},
+    {"write", {.arity = code::Arity::Exact(1), .adapter = adapters::Write}},
+    {"read", {.arity = code::Arity::Exact(0), .adapter = adapters::Read}},
+    {"length", {.arity = code::Arity::Exact(1), .adapter = adapters::Length}},
+    {"printf", {.arity = code::Arity::AtLeast(1), .adapter = adapters::Printf}},
+    {"sprintf", {.arity = code::Arity::AtLeast(1), .adapter = adapters::Sprintf}},
+    {"failure", {.arity = code::Arity::AtLeast(1), .adapter = adapters::Failure}},
 };
 
 }  // namespace

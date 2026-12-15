@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <tuple>
@@ -146,6 +147,7 @@ class Vm {
   OperandStack operands_;
   GlobalVariables globals_;
   ActivationStack frames_;
+  std::unique_ptr<std::byte[]> native_scratch_;
   code::CodeIndex ip_;
   code::FunctionId start_function_;
   void* completion_context_{};
@@ -156,9 +158,10 @@ inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functio
 
 inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
   const auto& target = functions_.GetUnsafe(function).target;
-  if (const auto* native = std::get_if<code::NativeFunction>(&target)) {
-    operands_.ApplyRuntime(argument_count, frames_.Current().base,
-                           [native](std::span<Value> slots) { return native->adapter(NativeArguments{slots}); });
+  if (const auto* native = std::get_if<code::NativeAdapter>(&target)) {
+    operands_.ApplyRuntime(argument_count, frames_.Current().base, [this, adapter = *native](std::span<Value> slots) {
+      return adapter(NativeArguments{slots, native_scratch_.get()});
+    });
   } else {
     CallBytecode(*std::get_if<code::BytecodeFunction>(&target), argument_count);
   }

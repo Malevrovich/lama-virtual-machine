@@ -3,15 +3,12 @@
 #include <optional>
 #include <utility>
 
-#include <runtime_common.h>
-
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/translate_modules.hpp"
+#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction_decoder.hpp"
 #include "linking/call_linker.hpp"
-
-extern "C" aint LtagHash(const char* name);
 
 namespace lama::bytecode_translator::detail {
 

@@ -59,11 +59,11 @@ diagnostics::Location FunctionVerifier::GetLocation(const FunctionUpdate& update
 
 void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
   const auto bytes = body.Bytes();
-  const auto argument_count = context_.functions.GetArgumentCount(body.Owner());
+  const auto arity = context_.functions.GetArity(body.Owner());
   // clang-format off
   VisitInstructions<true>(
       bytes, context_.Operations(),
-      StructureVerifier{bytes.size(), argument_count},
+      StructureVerifier{bytes.size(), arity},
       EofVerifier{},
       SlotVerifier{context_.allocated_global_count},
       JumpVerifier{body.Positions()},
@@ -73,7 +73,7 @@ void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
 }
 
 void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
-  const auto argument_count = context_.functions.GetArgumentCount(update.function);
+  const auto arity = context_.functions.GetArity(update.function);
   const auto* body = std::get_if<FunctionBody>(&update.target);
   if (body) {
     if (body->Owner() != update.function) {
@@ -82,9 +82,8 @@ void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
   } else {
     const auto& native = std::get<NativeFunction>(update.target);
     if (native.adapter == nullptr) throw diagnostics::Error("native function requires an adapter");
-    if (native.argument_count != argument_count) {
-      throw diagnostics::Error("native target has the wrong argument count (expected {}, got {})", argument_count,
-                               native.argument_count);
+    if (native.arity != arity) {
+      throw diagnostics::Error("native target changes arity from {} to {}", arity.Describe(), native.arity.Describe());
     }
   }
   if (!pending_.emplace(update.function.value, body).second) throw diagnostics::Error("duplicate update");

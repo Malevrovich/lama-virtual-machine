@@ -22,7 +22,7 @@ Value Difference(NativeArguments arguments) {
 Value Seven(NativeArguments) noexcept { return BoxInteger(7); }
 
 void PublishNativeSeven(Vm& vm, code::OpId) {
-  const code::FunctionUpdate update{vm.Take<code::FunctionId>(), code::NativeFunction{0, Seven}};
+  const code::FunctionUpdate update{vm.Take<code::FunctionId>(), code::NativeFunction{code::Arity::Exact(0), Seven}};
   code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 
@@ -33,12 +33,12 @@ Value SideEffect(NativeArguments) noexcept {
 
 TEST_F(ExecutionSmoke, ReplacesBytecodeWithNativeAndBack) {
   const auto leaf = Constant(42);
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   auto main = Body(root);
   main.Emit(code::core::Call{}, leaf, 0).Emit(code::core::End{});
   Publish(std::move(main));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
-  const code::FunctionUpdate update{leaf, code::NativeFunction{0, Seven}};
+  const code::FunctionUpdate update{leaf, code::NativeFunction{code::Arity::Exact(0), Seven}};
   code::PublishFunctions(vm.GetContext(), {&update, 1});
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(7));
   PublishConstant(leaf, 99);
@@ -46,9 +46,9 @@ TEST_F(ExecutionSmoke, ReplacesBytecodeWithNativeAndBack) {
 }
 
 TEST_F(ExecutionSmoke, FinishesTheActiveBodyAfterPublishingANativeReplacement) {
-  const auto root = vm.Functions().Register(0);
-  const auto leaf = vm.Functions().Register(0);
-  const auto difference = vm.Functions().RegisterNative({2, Difference});
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  const auto leaf = vm.Functions().Register(code::Arity::Exact(0));
+  const auto difference = vm.Functions().RegisterNative({code::Arity::Exact(2), Difference});
   const auto publish = vm.Operations().Register(
       {.mnemonic = "PUBLISH_NATIVE", .operands = {code::OperandKind::kFunctionId}}, PublishNativeSeven);
   auto main = Body(root);
@@ -70,7 +70,7 @@ TEST_F(ExecutionSmoke, KeepsThePreviousTargetOnFailedReplacement) {
   const auto update = PrepareUpdate(std::move(broken));
   const auto initial_size = vm.Code().Size();
   EXPECT_THROW(PublishConstant(root, 42), diagnostics::Error);
-  vm.Functions().SetArgumentCount(root, 0);
+  vm.Functions().SetArity(root, code::Arity::Exact(0));
   EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), diagnostics::Error);
   EXPECT_EQ(vm.Code().Size(), initial_size);
   EXPECT_THROW(vm.Functions().GetEntry(root), diagnostics::Error);
@@ -87,8 +87,33 @@ TEST_F(ExecutionSmoke, KeepsThePreviousTargetOnFailedReplacement) {
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(7));
 }
 
+TEST_F(ExecutionSmoke, PreservesVariadicArityAcrossReplacements) {
+  const auto count = [](NativeArguments arguments) { return BoxInteger(arguments.Size()); };
+  const auto target = vm.Functions().RegisterNative({code::Arity::AtLeast(1), count});
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  auto main = Body(root);
+  main.Emit(code::core::Const{}, 42)
+      .Emit(code::core::Call{}, target, 1)
+      .Emit(code::core::Const{}, 43)
+      .Emit(code::core::Call{}, target, 2)
+      .Emit(code::core::End{});
+  Publish(std::move(main));
+  EXPECT_EQ(RunOnce(vm, root), BoxInteger(2));
+
+  const code::FunctionUpdate fixed{target, code::NativeFunction{code::Arity::Exact(1), Seven}};
+  EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&fixed, 1}), diagnostics::Error);
+  auto body = Body(target, 1);
+  body.Emit(code::core::Const{}, 7).Emit(code::core::End{});
+  EXPECT_THROW(Publish(std::move(body)), diagnostics::Error);
+  EXPECT_EQ(RunOnce(vm, root), BoxInteger(2));
+
+  const code::FunctionUpdate replacement{target, code::NativeFunction{code::Arity::AtLeast(1), Seven}};
+  code::PublishFunctions(vm.GetContext(), {&replacement, 1});
+  EXPECT_EQ(RunOnce(vm, root), BoxInteger(7));
+}
+
 TEST_F(ExecutionSmoke, RejectsAnIncompleteBodyBeforePlacement) {
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   auto body = Body(root);
   body.Emit(code::core::Const{}, 42);
   const auto size = vm.Code().Size();
@@ -97,7 +122,7 @@ TEST_F(ExecutionSmoke, RejectsAnIncompleteBodyBeforePlacement) {
 }
 
 TEST_F(ExecutionSmoke, RejectsExtContinuationAfterTwoGroups) {
-  const auto root = vm.Functions().Register(0);
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   auto body = Body(root);
   const auto opcode_offset = body.Position();
   body.Emit(code::core::End{});
@@ -117,9 +142,9 @@ TEST_F(ExecutionSmoke, RejectsExtContinuationAfterTwoGroups) {
 
 TEST_F(ExecutionSmoke, RejectsABatchWithAnUnknownCall) {
   side_effects = 0;
-  const auto root = vm.Functions().Register(0);
-  const auto leaf = vm.Functions().Register(1);
-  const auto effect = vm.Functions().RegisterNative({0, SideEffect});
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  const auto leaf = vm.Functions().Register(code::Arity::Exact(1));
+  const auto effect = vm.Functions().RegisterNative({code::Arity::Exact(0), SideEffect});
   auto main = Body(root);
   main.Emit(code::core::Call{}, effect, 0).Emit(code::core::Call{}, leaf, 1).Emit(code::core::End{});
   auto callee = Body(leaf, 1);
@@ -142,8 +167,8 @@ TEST_F(ExecutionSmoke, RejectsABatchWithAnUnknownCall) {
 }
 
 TEST_F(ExecutionSmoke, RejectsACallWithMismatchedArity) {
-  const auto native = vm.Functions().RegisterNative({1, Seven});
-  const auto root = vm.Functions().Register(0);
+  const auto native = vm.Functions().RegisterNative({code::Arity::Exact(1), Seven});
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
   const auto bytecode = Constant(1);
   const auto check = [&](code::FunctionId target, unsigned count, const char* reason) {
     auto body = Body(root);

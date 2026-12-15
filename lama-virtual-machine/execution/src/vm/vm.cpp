@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "code/functions/function_body.hpp"
+#include "code/functions/native_scratch.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/storage/instruction_map.hpp"
 #include "diagnostics/error.hpp"
@@ -22,7 +23,8 @@ Vm::Vm(VmLimits limits)
       values_(limits.value_stack_capacity, limits.global_capacity, runtime_),
       operands_(values_),
       globals_(values_),
-      frames_(limits.activation_stack_capacity, operands_) {
+      frames_(limits.activation_stack_capacity, operands_),
+      native_scratch_(detail::NativeScratch::Allocate(limits.value_stack_capacity)) {
   code::detail::BindCoreHandlers(operations_);
 }
 
@@ -31,9 +33,9 @@ code::CodeIndex Vm::CheckModuleEntry(code::FunctionId function, std::optional<st
   try {
     entry = functions_.GetEntry(function);
     if (argument_count) {
-      const auto expected = functions_.GetArgumentCount(function);
-      if (expected != *argument_count) {
-        throw diagnostics::Error("entry function has the wrong argument count (expected {}, got {})", expected,
+      const auto arity = functions_.GetArity(function);
+      if (!arity.Accepts(*argument_count)) {
+        throw diagnostics::Error("entry function has the wrong argument count (expected {}, got {})", arity.Describe(),
                                  *argument_count);
       }
     }

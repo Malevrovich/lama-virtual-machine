@@ -11,7 +11,6 @@ add_library(lama-execution STATIC
     src/values/operand_stack.cpp
     src/values/global_variables.cpp
     src/values/value_storage.cpp
-    src/runtime/runtime_abi.hpp
     src/runtime/runtime_context.cpp
     include/execution/runtime/runtime_context.hpp
     include/execution/values/value_storage.hpp

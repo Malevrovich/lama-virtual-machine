@@ -74,7 +74,7 @@ std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const Loade
     }
 
     // Imported units can have a zero-argument initializer. lamac -b emits the main-entry ABI.
-    const bool no_arguments = i + 1 < modules.size() && vm.Functions().GetArgumentCount(*entry.id) == 0;
+    const bool no_arguments = i + 1 < modules.size() && vm.Functions().GetArity(*entry.id) == code::Arity::Exact(0);
     entry.argument_count = no_arguments ? 0 : argument_count;
     vm.CheckModuleEntry(*entry.id, entry.argument_count);
   }

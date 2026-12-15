@@ -78,7 +78,7 @@ CallLinker::Names CallLinker::RegisterExports(std::size_t module) {
 CallLinker::Names CallLinker::RegisterStd(std::vector<code::FunctionUpdate>& updates) {
   Names names;
   for (const auto& entry : stdlib::StdFunctions()) {
-    const auto id = functions_.Register(entry.target.argument_count);
+    const auto id = functions_.Register(entry.target.arity);
     functions_.SetDiagnosticName(id, std::format("Std.{}", entry.name));
     updates.push_back({id, entry.target});
     names.emplace(entry.name, id);
@@ -106,7 +106,7 @@ CallLinker::Target& CallLinker::ReserveTarget(std::size_t module, std::uint32_t 
 code::FunctionId CallLinker::DefineFunction(std::size_t module, std::uint32_t offset,
                                             std::uint32_t argument_count) try {
   auto& target = ReserveTarget(module, offset);
-  functions_.SetArgumentCount(target.id, argument_count);
+  functions_.SetArity(target.id, code::Arity::Exact(argument_count));
   if (offset == 0 && !target.export_name) {
     functions_.SetDiagnosticName(target.id, std::format("{}.__entry_point", modules_[module].name));
   }
@@ -152,7 +152,7 @@ diagnostics::Location CallLinker::ReferenceLocation(std::size_t module, const Re
 
 void CallLinker::VerifyTargets(std::size_t module) const try {
   for (const auto& [offset, target] : bindings_[module].targets) {
-    if (functions_.Get(target.id).argument_count) continue;
+    if (functions_.Get(target.id).arity) continue;
 
     if (const auto& site = target.first_reference) {
       auto at = ReferenceLocation(module, *site);

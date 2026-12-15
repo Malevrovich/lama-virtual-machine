@@ -14,16 +14,16 @@ namespace lama::code::detail {
 
 std::optional<FunctionVerifier::Signature> FunctionVerifier::FindTarget(FunctionId target) const {
   const auto& entry = context_.functions.Get(target);
-  if (!entry.argument_count) return std::nullopt;
-  const auto argument_count = *entry.argument_count;
+  if (!entry.arity) return std::nullopt;
+  const auto arity = *entry.arity;
   if (const auto found = pending_.find(target.value); found != pending_.end()) {
-    return Signature{argument_count, found->second, std::nullopt};
+    return Signature{arity, found->second, std::nullopt};
   }
   if (const auto* bytecode = std::get_if<BytecodeFunction>(&entry.target)) {
     if (!bytecode->entry_ip) return std::nullopt;
-    return Signature{argument_count, nullptr, bytecode->entry_ip};
+    return Signature{arity, nullptr, bytecode->entry_ip};
   }
-  return Signature{argument_count, nullptr, std::nullopt};
+  return Signature{arity, nullptr, std::nullopt};
 }
 
 std::optional<SourcePosition> FunctionVerifier::EntrySource(const Signature& signature) const {

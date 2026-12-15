@@ -6,12 +6,20 @@ extern "C" {
 #include <gc.h>
 }
 
-#include "execution/runtime/runtime_context.hpp"
+#include "code/values/value.hpp"
 
 static_assert(std::is_same_v<lama::execution::Value, aint>);
 static_assert(sizeof(aint) == sizeof(void*));
 
 extern "C" {
+aint LtagHash(const char* name);
+aint Lwrite(aint value);
+aint Lread();
+aint Llength(void* object);
+void Bprintf(char* format, ...);
+void* Bsprintf(char* format, ...);
+[[noreturn]] void failure(char* format, ...);
+
 void* Bstring(aint* args);
 void* Barray(aint* args, aint count);
 void* Bsexp(aint* args, aint count);
