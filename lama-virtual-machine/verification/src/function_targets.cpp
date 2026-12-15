@@ -5,6 +5,7 @@
 
 #include "code/functions/function_body.hpp"
 #include "code/functions/function_table.hpp"
+#include "code/functions/function_update.hpp"
 #include "code/identifiers.hpp"
 #include "code/storage/code_store.hpp"
 #include "code/storage/instruction_map.hpp"
@@ -15,8 +16,8 @@ namespace lama::code::detail {
 FunctionVerifier::Target FunctionVerifier::RequireTarget(FunctionId target) const {
   const auto& entry = context_.functions.Get(target);
   if (!entry.signature) throw diagnostics::Error("unpublished FunctionId {}", target.value);
-  if (const auto found = pending_.find(target.value); found != pending_.end()) {
-    return {*entry.signature, found->second, std::nullopt};
+  if (const auto* update = FindPending(target)) {
+    return {*entry.signature, std::get_if<FunctionBody>(&update->target), std::nullopt};
   }
   if (const auto* bytecode = std::get_if<BytecodeFunction>(&entry.target)) {
     if (!bytecode->entry_ip) throw diagnostics::Error("unpublished FunctionId {}", target.value);

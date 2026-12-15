@@ -16,6 +16,7 @@ FunctionTable::FunctionTable(std::size_t capacity) {
     throw diagnostics::Error("function table capacity exceeds the u32 function-count range");
   }
   functions_.resize(capacity);
+  update_indices_.resize(capacity);
 }
 
 FunctionId FunctionTable::Register(std::optional<FunctionSignature> signature) {

@@ -27,15 +27,23 @@
 
 namespace lama::execution {
 
-/// @brief Fixed capacities allocated before execution; value_stack_capacity includes locals and arguments.
-/// code_capacity includes the reserved two-byte EOF at the beginning of the code store.
+/// @brief Fixed storage limits for one VM, shared by all loaded modules.
 struct VmLimits {
+  /// @brief Bytes of executable code across all versions, including the two-byte host EOF.
   std::size_t code_capacity;
+  /// @brief Bytecode versions kept for the VM lifetime. Each new body uses one slot. Native targets use none.
+  std::size_t code_version_capacity;
+  /// @brief Live value slots across all calls, including arguments, locals, closures and temporary operands.
   std::size_t value_stack_capacity;
+  /// @brief Simultaneous bytecode frames, including the root. This bounds call depth independently of value slots.
   std::size_t activation_stack_capacity;
+  /// @brief Distinct function IDs, including native functions. Replacing a target reuses its ID.
   std::size_t function_capacity;
+  /// @brief Global variable slots shared by bytecode modules. Native globals occupy separate runtime cells.
   std::uint32_t global_capacity{};
+  /// @brief String table entries across modules, including names and duplicates. Each entry consumes one slot.
   std::uint32_t literal_capacity{};
+  /// @brief Scratch words for one closure, one for its function ID and one per capture. Zero disables creation.
   std::uint32_t closure_buffer_capacity{};
 };
 
@@ -98,7 +106,7 @@ class Vm {
   void SetIp(code::CodeIndex position) noexcept { ip_ = position; }
 
   /// @brief Source of the instruction being handled, or nullptr for synthetic code or no active frame.
-  /// The borrowed position is valid until the next publication of code.
+  /// The borrowed position remains valid for the lifetime of the VM.
   const code::SourcePosition* CurrentSource() const noexcept;
 
   /// @brief Publishes current operands, locals and allocated globals before a custom handler calls the runtime.

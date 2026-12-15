@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <utility>
 
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/operations/core/control_flow.hpp"
@@ -12,18 +13,19 @@
 
 namespace lama::code {
 
-FunctionCode::FunctionCode(const FunctionBody& body, CodeIndex entry)
+FunctionCode::FunctionCode(FunctionBody&& body, CodeIndex entry, std::span<std::byte> destination) noexcept
     : owner_(body.Owner()),
       entry_ip_(entry),
-      byte_size_(static_cast<std::uint32_t>(body.Bytes().size())),
-      instruction_map_(body.Positions()) {}
+      byte_size_(static_cast<std::uint32_t>(destination.size())),
+      instruction_map_(std::move(body).Place(destination, entry)) {}
 
 const InstructionPosition* FunctionCode::GetExecutingInstruction(CodeIndex cursor) const noexcept {
   if (cursor <= entry_ip_ || cursor.value - entry_ip_.value > byte_size_) return nullptr;
   return instruction_map_.Before(BodyOffset{cursor.value - entry_ip_.value});
 }
 
-CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : registry_(registry) {
+CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity, std::size_t version_capacity)
+    : registry_(registry), version_capacity_(version_capacity) {
   if (capacity < detail::OpcodeSize(core::Eof::id)) {
     throw diagnostics::Error("code capacity cannot fit EOF");
   }
@@ -31,19 +33,15 @@ CodeStore::CodeStore(const OperationRegistry& registry, std::size_t capacity) : 
     throw diagnostics::Error("code capacity exceeds the u32 code-index range");
   }
   code_.resize(capacity);
+  entries_.reserve(version_capacity);
   detail::WriteOpcode(code_, size_, core::Eof::id);
 }
 
-CodeIndex CodeStore::Append(const FunctionBody& body) {
-  const auto byte_size = body.Bytes().size();
-  if (byte_size > Capacity() - size_) {
-    throw diagnostics::Error("code store exhausted");
-  }
-
+CodeIndex CodeStore::Append(FunctionBody&& body) noexcept {
   const CodeIndex entry{static_cast<std::uint32_t>(size_)};
-  entries_.push_back(FunctionCode(body, entry));
-  body.CopyTo(std::span(code_).subspan(size_, byte_size), entry);
-  size_ += byte_size;
+  const auto destination = std::span(code_).subspan(size_, body.Bytes().size());
+  entries_.push_back(FunctionCode(std::move(body), entry, destination));
+  size_ += destination.size();
   return entry;
 }
 

@@ -32,7 +32,7 @@ class FunctionCode {
  private:
   friend class CodeStore;
 
-  FunctionCode(const FunctionBody& body, CodeIndex entry);
+  FunctionCode(FunctionBody&& body, CodeIndex entry, std::span<std::byte> destination) noexcept;
 
   FunctionId owner_;
   CodeIndex entry_ip_;
@@ -49,13 +49,16 @@ class CodeStore {
  public:
   static constexpr CodeIndex kEofEntry{0};
 
-  /// @brief Allocates the final byte capacity and writes EOF at @ref lama::code::CodeStore::kEofEntry.
+  /// @brief Reserves storage for code bytes and version records. EOF consumes bytes only.
   /// @throws lama::diagnostics::Error If capacity cannot fit EOF or exceeds the u32 code-index range.
-  CodeStore(const OperationRegistry& registry, std::size_t capacity);
+  CodeStore(const OperationRegistry& registry, std::size_t capacity, std::size_t version_capacity);
+
+  CodeStore(const CodeStore&) = delete;
+  CodeStore& operator=(const CodeStore&) = delete;
 
   /// @brief Looks up placed function code by its exact entry, rejecting interior and unused positions.
   /// @throws lama::diagnostics::Error For an unknown entry.
-  /// The returned reference may be invalidated when new code is placed.
+  /// The returned reference remains valid across publications.
   const FunctionCode& GetFunctionCode(CodeIndex entry) const;
 
   /// @brief Finds the active version even after its function has been republished.
@@ -65,17 +68,23 @@ class CodeStore {
   std::span<const std::byte> Bytes() const noexcept { return {code_.data(), size_}; }
   std::size_t Size() const noexcept { return size_; }
   std::size_t Capacity() const noexcept { return code_.size(); }
+
+  /// @brief Number of placed bodies, including superseded versions.
+  std::size_t VersionCount() const noexcept { return entries_.size(); }
+  std::size_t VersionCapacity() const noexcept { return version_capacity_; }
+
   const OperationRegistry& Operations() const noexcept { return registry_; }
 
  private:
-  friend void PublishFunctions(ProgramContext context, std::span<const FunctionUpdate> updates);
+  friend void PublishFunctions(ProgramContext context, std::span<FunctionUpdate> updates);
 
-  /// @brief Places a verified body and returns its entry index.
-  CodeIndex Append(const FunctionBody& body);
+  /// @brief Places a verified body after the batch has passed both capacity checks.
+  CodeIndex Append(FunctionBody&& body) noexcept;
 
   const OperationRegistry& registry_;
   std::vector<std::byte> code_;
   std::size_t size_{};
+  std::size_t version_capacity_;
   std::vector<FunctionCode> entries_;
 };
 

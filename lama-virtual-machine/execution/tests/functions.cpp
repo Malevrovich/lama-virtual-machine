@@ -22,7 +22,7 @@ Value Difference(NativeArguments arguments) {
 Value Seven(NativeArguments) noexcept { return BoxInteger(7); }
 
 void PublishNativeSeven(Vm& vm, code::OpId) {
-  const code::FunctionUpdate update{vm.Take<code::FunctionId>(), code::NativeFunction{code::Arity::Exact(0), Seven}};
+  code::FunctionUpdate update{vm.Take<code::FunctionId>(), code::NativeFunction{code::Arity::Exact(0), Seven}};
   code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 
@@ -38,7 +38,7 @@ TEST_F(ExecutionSmoke, ReplacesBytecodeWithNativeAndBack) {
   main.Emit(code::core::Call{}, leaf, 0).Emit(code::core::End{});
   Publish(std::move(main));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
-  const code::FunctionUpdate update{leaf, code::NativeFunction{code::Arity::Exact(0), Seven}};
+  code::FunctionUpdate update{leaf, code::NativeFunction{code::Arity::Exact(0), Seven}};
   code::PublishFunctions(vm.GetContext(), {&update, 1});
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(7));
   PublishConstant(leaf, 99);
@@ -67,7 +67,7 @@ TEST_F(ExecutionSmoke, KeepsThePreviousTargetOnFailedReplacement) {
   const auto root = vm.Functions().Register(std::nullopt);
   auto broken = Body(root, 1);
   broken.Emit(code::core::Const{}, 99).Emit(code::core::End{});
-  const auto update = PrepareUpdate(std::move(broken));
+  auto update = PrepareUpdate(std::move(broken));
   const auto initial_size = vm.Code().Size();
   EXPECT_THROW(PublishConstant(root, 42), diagnostics::Error);
   vm.Functions().SetSignature(root, {code::Arity::Exact(0)});
@@ -100,14 +100,14 @@ TEST_F(ExecutionSmoke, PreservesVariadicArityAcrossReplacements) {
   Publish(std::move(main));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(2));
 
-  const code::FunctionUpdate fixed{target, code::NativeFunction{code::Arity::Exact(1), Seven}};
+  code::FunctionUpdate fixed{target, code::NativeFunction{code::Arity::Exact(1), Seven}};
   EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&fixed, 1}), diagnostics::Error);
   auto body = Body(target, 1);
   body.Emit(code::core::Const{}, 7).Emit(code::core::End{});
   EXPECT_THROW(Publish(std::move(body)), diagnostics::Error);
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(2));
 
-  const code::FunctionUpdate replacement{target, code::NativeFunction{code::Arity::AtLeast(1), Seven}};
+  code::FunctionUpdate replacement{target, code::NativeFunction{code::Arity::AtLeast(1), Seven}};
   code::PublishFunctions(vm.GetContext(), {&replacement, 1});
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(7));
 }
@@ -149,7 +149,7 @@ TEST_F(ExecutionSmoke, RejectsABatchWithAnUnknownCall) {
   main.Emit(code::core::Call{}, effect, 0).Emit(code::core::Call{}, leaf, 1).Emit(code::core::End{});
   auto callee = Body(leaf, 1);
   callee.Emit(code::core::Call{}, code::FunctionId{999}, 0).Emit(code::core::End{});
-  const std::array updates{PrepareUpdate(std::move(main)), PrepareUpdate(std::move(callee))};
+  std::array updates{PrepareUpdate(std::move(main)), PrepareUpdate(std::move(callee))};
   const auto code_size = vm.Code().Size();
   try {
     code::PublishFunctions(vm.GetContext(), updates);

@@ -25,11 +25,10 @@
 
 namespace lama::code::detail {
 
-FunctionVerifier::FunctionVerifier(ProgramContext context) : context_(context) {}
+FunctionVerifier::FunctionVerifier(ProgramContext context, std::span<std::uint32_t> update_indices) noexcept
+    : context_(context), update_indices_(update_indices) {}
 
 void FunctionVerifier::Verify(std::span<const FunctionUpdate> updates) {
-  pending_.reserve(updates.size());
-
   const auto for_each_update = [&](auto check) {
     for (const auto& update : updates) {
       try {
@@ -42,7 +41,16 @@ void FunctionVerifier::Verify(std::span<const FunctionUpdate> updates) {
     }
   };
 
-  for_each_update([&](const FunctionUpdate& update) { CheckUpdate(update); });
+  indexed_ = {};
+  for_each_update([&](const FunctionUpdate& update) {
+    CheckUpdate(update);
+    if (FindPending(update.function)) throw diagnostics::Error("duplicate update");
+
+    // Distinct registered IDs bound the prefix length by the u32 function capacity.
+    update_indices_[update.function.value] = static_cast<std::uint32_t>(indexed_.size());
+    indexed_ = updates.first(indexed_.size() + 1);
+  });
+
   for_each_update([&](const FunctionUpdate& update) {
     if (const auto* body = std::get_if<FunctionBody>(&update.target)) CheckInstructions(*body);
   });
@@ -77,7 +85,7 @@ void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
   // clang-format on
 }
 
-void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
+void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) const {
   const auto& signature = context_.functions.GetSignature(update.function);
   const auto* body = std::get_if<FunctionBody>(&update.target);
   if (body) {
@@ -93,7 +101,13 @@ void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
                                native.arity.Describe());
     }
   }
-  if (!pending_.emplace(update.function.value, body).second) throw diagnostics::Error("duplicate update");
+}
+
+const FunctionUpdate* FunctionVerifier::FindPending(FunctionId function) const noexcept {
+  // A previous batch may have left any index here. Only the current prefix can confirm membership.
+  const auto index = update_indices_[function.value];
+  if (index >= indexed_.size() || indexed_[index].function != function) return nullptr;
+  return &indexed_[index];
 }
 
 }  // namespace lama::code::detail
@@ -101,7 +115,7 @@ void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
 namespace lama::code {
 
 void VerifyFunctionUpdates(ProgramContext context, std::span<const FunctionUpdate> updates) {
-  detail::FunctionVerifier(context).Verify(updates);
+  detail::FunctionVerifier(context, context.functions.update_indices_).Verify(updates);
 }
 
 }  // namespace lama::code

@@ -74,12 +74,13 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
                     ModuleTranslationInput{"Library", std::move(library)}};
 
   Vm vm{{.code_capacity = 128,
+         .code_version_capacity = 3,
          .value_stack_capacity = 8,
          .activation_stack_capacity = 3,
          .function_capacity = 3 + stdlib::StdFunctions().size(),
          .literal_capacity = 2}};
   const auto code_size = vm.Code().Size();
-  const auto translated = TranslateModules(vm.GetContext(), inputs);
+  auto translated = TranslateModules(vm.GetContext(), inputs);
   const auto& entries = translated.entries;
   ASSERT_EQ(entries.size(), inputs.size());
   EXPECT_EQ(vm.Functions().Size(), 3 + stdlib::StdFunctions().size());
@@ -123,7 +124,11 @@ TEST(BytecodeTranslatorSmoke, RejectsArgumentIndexThatWouldAddressALocalSlot) {
   bytes.Op(Opcode::kEof);
   BytecodeModule module{.code = {bytes.View().begin(), bytes.View().end()}};
   std::array inputs{ModuleTranslationInput{"BadArgument", std::move(module)}};
-  Vm vm{{.code_capacity = 32, .value_stack_capacity = 8, .activation_stack_capacity = 1, .function_capacity = 1}};
+  Vm vm{{.code_capacity = 32,
+         .code_version_capacity = 1,
+         .value_stack_capacity = 8,
+         .activation_stack_capacity = 1,
+         .function_capacity = 1}};
 
   try {
     TranslateModules(vm.GetContext(), inputs);

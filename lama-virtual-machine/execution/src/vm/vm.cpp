@@ -17,7 +17,7 @@ namespace lama::execution {
 
 Vm::Vm(VmLimits limits, std::span<char*> arguments, std::span<const runtime::NativeGlobal> native_globals)
     : functions_(limits.function_capacity),
-      code_(operations_, limits.code_capacity),
+      code_(operations_, limits.code_capacity, limits.code_version_capacity),
       literals_(limits.literal_capacity),
       closure_buffer_(limits.closure_buffer_capacity),
       native_globals_(native_globals),

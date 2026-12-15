@@ -85,11 +85,13 @@ class FunctionTable {
   std::size_t Capacity() const noexcept { return functions_.size(); }
 
  private:
-  friend void PublishFunctions(ProgramContext context, std::span<const FunctionUpdate> updates);
+  friend void VerifyFunctionUpdates(ProgramContext context, std::span<const FunctionUpdate> updates);
+  friend void PublishFunctions(ProgramContext context, std::span<FunctionUpdate> updates);
 
   void Publish(FunctionId function, FunctionEntry::Target target) noexcept;
   FunctionId Add(FunctionEntry entry, std::string diagnostic_name = {});
   std::vector<FunctionEntry> functions_;
+  std::vector<std::uint32_t> update_indices_;
   std::unordered_map<std::uint32_t, std::string> diagnostic_names_;
   std::size_t size_{};
 };

@@ -18,7 +18,7 @@ void PublishInvalidBody(Vm& vm, code::OpId) {
       .Emit(code::core::Const{}, 1)
       .EmitAt(Source("Inline", 84, 42), code::core::StoreFrame{}, 7)
       .Emit(code::core::End{});
-  const code::FunctionUpdate update{id, std::move(body).Finalize()};
+  code::FunctionUpdate update{id, std::move(body).Finalize()};
   code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 
@@ -55,7 +55,7 @@ void Replace(Vm& vm, code::OpId) {
   const auto id = vm.Take<code::FunctionId>();
   code::FunctionBuilder body(vm.Operations(), id);
   body.EmitAt(Source("New", 0, 1), code::core::Begin{}, 0, 0).Emit(code::core::Const{}, 42).Emit(code::core::End{});
-  const code::FunctionUpdate update{id, std::move(body).Finalize()};
+  code::FunctionUpdate update{id, std::move(body).Finalize()};
   code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 

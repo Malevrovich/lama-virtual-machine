@@ -50,6 +50,7 @@ class ExecutionSmoke : public testing::Test {
   void ExpectError(code::FunctionId function, std::string_view message);
 
   Vm vm{{.code_capacity = 1024,
+         .code_version_capacity = 8,
          .value_stack_capacity = kValueStackCapacity,
          .activation_stack_capacity = 4,
          .function_capacity = 8,
@@ -76,7 +77,7 @@ inline code::FunctionUpdate ExecutionSmoke::PrepareUpdate(code::FunctionBuilder&
 }
 
 inline void ExecutionSmoke::Publish(code::FunctionBuilder&& body) {
-  const auto update = PrepareUpdate(std::move(body));
+  auto update = PrepareUpdate(std::move(body));
   code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 

@@ -24,12 +24,12 @@ class FunctionBody {
 
  private:
   friend class FunctionBuilder;
-  friend class CodeStore;
+  friend class FunctionCode;
 
   FunctionBody(FunctionId owner, std::vector<std::byte> bytes, InstructionMap instruction_map,
                std::vector<std::uint32_t> relocation_offsets) noexcept;
 
-  void CopyTo(std::span<std::byte> destination, CodeIndex entry) const noexcept;
+  InstructionMap Place(std::span<std::byte> destination, CodeIndex entry) && noexcept;
 
   FunctionId owner_;
   std::vector<std::byte> bytes_;

@@ -23,6 +23,7 @@ using bytecode_translator::ModuleTranslationInput;
 
 constexpr execution::VmLimits kDefaultVmLimits{
     .code_capacity = 64 * 1024,
+    .code_version_capacity = 4 * 1024,
     .value_stack_capacity = 128 * 1024,
     .activation_stack_capacity = 32 * 1024,
     .function_capacity = 4 * 1024,
