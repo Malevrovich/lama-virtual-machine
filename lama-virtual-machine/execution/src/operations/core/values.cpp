@@ -1,9 +1,8 @@
 #include "code/operations/core/values.hpp"
 
 #include <algorithm>
-#include <cstdint>
+#include <cstddef>
 #include <span>
-#include <string_view>
 
 #include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
@@ -14,12 +13,6 @@ namespace {
 
 using execution::IsInteger;
 using execution::Value;
-
-void CheckRootCount(std::uint32_t count, std::string_view what) {
-  // Both constructors register one extra root per field and exit on pool overflow.
-  if (count > MAX_EXTRA_ROOTS_NUMBER) [[unlikely]]
-    throw diagnostics::Error("{} {} exceeds the runtime root limit {}", what, count, MAX_EXTRA_ROOTS_NUMBER);
-}
 
 template <auto Constructor>
 Value BuildFromStack(std::span<Value> slots) noexcept {
@@ -53,17 +46,15 @@ void Const::Execute(execution::Vm& vm, OpId) {
 
 void BuildArray::Execute(execution::Vm& vm, OpId) {
   const auto [count] = vm.Take(operands);
-  CheckRootCount(count, "array length");
   vm.Operands().ApplyRuntime(count, vm.Frames().Current().base, BuildFromStack<Barray>);
 }
 
 void BuildSexp::Execute(execution::Vm& vm, OpId) {
   const auto [tag, count] = vm.Take(operands);
-  CheckRootCount(count, "S-expression field count");
 
-  // The tag is the last argument to Bsexp, but only the fields use extra GC roots.
+  // The tag is the last argument to Bsexp.
   vm.Operands().Push(tag.value);
-  vm.Operands().ApplyRuntime(count + 1, vm.Frames().Current().base, BuildFromStack<Bsexp>);
+  vm.Operands().ApplyRuntime(static_cast<std::size_t>(count) + 1, vm.Frames().Current().base, BuildFromStack<Bsexp>);
 }
 
 void Elem::Execute(execution::Vm& vm, OpId) { vm.Operands().ApplyBinary(vm.Frames().Current().base, LoadElement); }

@@ -69,7 +69,7 @@ class OperandStack {
   /// If it grows the allocated global range, roots must be republished before another possible GC.
   /// If the adapter throws, the stack boundary is unchanged; writes to argument slots are retained.
   template <typename Operation>
-  void ApplyRuntime(std::uint32_t count, StackIndex base, const Operation& adapter);
+  void ApplyRuntime(std::size_t count, StackIndex base, const Operation& adapter);
 
   StackIndex Pointer() const noexcept { return storage_.OperandBegin(); }
   StackIndex Origin() const noexcept { return storage_.Origin(); }
@@ -171,7 +171,7 @@ inline std::span<Value> OperandStack::Arguments(std::size_t count, StackIndex ba
 }
 
 template <typename Operation>
-void OperandStack::ApplyRuntime(std::uint32_t count, StackIndex base, const Operation& adapter) {
+void OperandStack::ApplyRuntime(std::size_t count, StackIndex base, const Operation& adapter) {
   ApplyRuntimeToSlots(Arguments(count, base), adapter);
 }
 
