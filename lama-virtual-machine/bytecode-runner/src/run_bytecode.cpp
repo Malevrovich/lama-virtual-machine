@@ -1,6 +1,7 @@
 #include "bytecode_runner/run_bytecode.hpp"
 
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -32,11 +33,6 @@ constexpr execution::VmLimits kDefaultVmLimits{
     .closure_buffer_capacity = 1024,
 };
 
-struct ModuleEntry {
-  std::optional<code::FunctionId> id;
-  std::size_t argument_count{};
-};
-
 struct ModuleFinished {};
 
 std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<LoadedModule> loaded) {
@@ -60,47 +56,43 @@ std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<Load
   return std::move(translated.functions);
 }
 
-std::vector<ModuleEntry> PrepareEntries(execution::Vm& vm, std::span<const LoadedModule> modules,
-                                        std::span<const TranslatedFunction> functions, std::size_t argument_count) {
-  std::vector<ModuleEntry> entries(modules.size());
+std::vector<std::optional<code::FunctionId>> PrepareEntries(execution::Vm& vm, std::span<const LoadedModule> modules,
+                                                            std::span<const TranslatedFunction> functions) {
+  std::vector<std::optional<code::FunctionId>> entries(modules.size());
   for (const auto& function : functions) {
-    if (function.byte_offset == 0) entries[function.module_index].id = function.id;
+    if (function.byte_offset == 0) entries[function.module_index] = function.id;
   }
   for (std::size_t i = 0; i < modules.size(); ++i) {
-    auto& entry = entries[i];
-    if (!entry.id) {
+    const auto entry = entries[i];
+    if (!entry) {
       diagnostics::Error error("no function starts at code offset 0");
       error.AddFrame(diagnostics::Stage::kVerification, {.source = diagnostics::SourcePosition{modules[i].name}});
       throw error;
     }
 
-    // Imported units can have a zero-argument initializer. lamac -b emits the main-entry ABI.
-    const bool no_arguments =
-        i + 1 < modules.size() && vm.Functions().GetSignature(*entry.id).arity == code::Arity::Exact(0);
-    entry.argument_count = no_arguments ? 0 : argument_count;
-    vm.CheckModuleEntry(*entry.id, entry.argument_count);
+    const bool is_main = i + 1 == modules.size();
+    vm.CheckModuleEntry(*entry, is_main);
   }
   return entries;
 }
 
-void RunModuleOnce(execution::Vm& vm, code::FunctionId entry, std::span<const execution::Value> arguments) {
+void RunModuleOnce(execution::Vm& vm, code::FunctionId entry) {
   try {
-    vm.RunModule(entry, arguments, [](const execution::Value&) { throw ModuleFinished{}; });
+    vm.RunModule(entry, [](const execution::Value&) { throw ModuleFinished{}; });
   } catch (const ModuleFinished&) {
   }
 }
 
 }  // namespace
 
-void RunBytecode(const std::filesystem::path& path, std::span<const execution::Value> arguments) {
+void RunBytecode(const std::filesystem::path& path) {
   auto modules = LoadModules(path);
   try {
     execution::Vm vm(kDefaultVmLimits);
     const auto prepared = PrepareModules(vm, modules);
-    const auto entries = PrepareEntries(vm, modules, prepared, arguments.size());
-    for (const auto& entry : entries) {
-      RunModuleOnce(vm, *entry.id, arguments.first(entry.argument_count));
-    }
+
+    const auto entries = PrepareEntries(vm, modules, prepared);
+    for (const auto entry : entries) RunModuleOnce(vm, *entry);
   } catch (diagnostics::Error& error) {
     for (const auto& module : modules) error.AttachModulePath(module.name, module.path);
     throw;

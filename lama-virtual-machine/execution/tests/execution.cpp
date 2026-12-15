@@ -1,7 +1,5 @@
-#include <array>
 #include <cstdint>
 #include <limits>
-#include <span>
 
 #include "code/values/scoped_root.hpp"
 #include "diagnostics/error.hpp"
@@ -154,7 +152,7 @@ TEST_F(ExecutionSmoke, RestartsAtEofAndPreservesGlobals) {
   Publish(std::move(body));
   int callbacks = 0;
   try {
-    vm.RunModule(root, {}, [&](const Value& result) {
+    vm.RunModule(root, [&](const Value& result) {
       EXPECT_TRUE(vm.Frames().Empty());
       EXPECT_EQ(result, BoxInteger(42));
       if (++callbacks == 3) throw diagnostics::Error("host");
@@ -167,66 +165,6 @@ TEST_F(ExecutionSmoke, RestartsAtEofAndPreservesGlobals) {
   EXPECT_EQ(callbacks, 3);
   EXPECT_EQ(vm.Globals().At(0), BoxInteger(3));
   EXPECT_EQ(RunOnce(vm, root), BoxInteger(42));
-}
-
-TEST_F(ExecutionSmoke, PassesHostArgumentsInOrderAcrossRestarts) {
-  const auto root = vm.Functions().Register(code::Arity::Exact(2));
-  const auto difference = vm.Functions().RegisterNative({code::Arity::Exact(2), Difference});
-  const auto forward = vm.Operations().Register(
-      {.mnemonic = "FORWARD_ARGUMENTS", .stack = {.pushed = {.fixed_count = 2}}}, ForwardArguments);
-  auto body = Body(root, 2, 1);
-  body.Emit(forward).Emit(code::core::Call{}, difference, 2).Emit(code::core::End{});
-  Publish(std::move(body));
-
-  const std::array arguments{BoxInteger(50), BoxInteger(8)};
-  int callbacks = 0;
-  try {
-    vm.RunModule(root, arguments, [&](const Value& result) {
-      EXPECT_TRUE(vm.Frames().Empty());
-      EXPECT_EQ(result, BoxInteger(42));
-      EXPECT_EQ(vm.Operands().Pointer().value + arguments.size() + 1, vm.Operands().Origin().value);
-      if (++callbacks == 2) throw Finished{result};
-    });
-  } catch (const Finished&) {
-  }
-  EXPECT_EQ(callbacks, 2);
-}
-
-TEST_F(ExecutionSmoke, RejectsHostArityMismatchBeforeExecution) {
-  const auto root = vm.Functions().Register(code::Arity::Exact(1));
-  const auto count = vm.Operations().Register({.mnemonic = "COUNT_ENTRY"}, CountEntry);
-  auto body = Body(root, 1);
-  body.Emit(count).Emit(code::core::Const{}, 42).Emit(code::core::End{});
-  Publish(std::move(body));
-
-  const std::array arguments{BoxInteger(10), BoxInteger(20)};
-  try {
-    RunOnce(vm, root);
-    FAIL();
-  } catch (const diagnostics::Error& error) {
-    ASSERT_EQ(error.Frames().size(), 2);
-    EXPECT_EQ(error.Frames()[0].stage, diagnostics::Stage::kVerification);
-    EXPECT_EQ(error.Frames()[0].location.executable, code::FunctionBody::kEntryOffset);
-    EXPECT_EQ(error.Frames()[1].stage, diagnostics::Stage::kExecution);
-    ASSERT_TRUE(error.Frames()[1].location.function);
-    EXPECT_EQ(error.Frames()[1].location.function->id, root.value);
-  }
-  EXPECT_THROW(RunOnce(vm, root, arguments), diagnostics::Error);
-  EXPECT_EQ(vm.Globals().At(0), BoxInteger(0));
-  EXPECT_EQ(RunOnce(vm, root, std::span(arguments).first<1>()), BoxInteger(42));
-  EXPECT_EQ(vm.Globals().At(0), BoxInteger(1));
-}
-
-TEST_F(ExecutionSmoke, RejectsHostArgumentsThatExceedStackCapacity) {
-  const auto root = vm.Functions().Register(code::Arity::Exact(kValueStackCapacity + 1));
-  auto body = Body(root, kValueStackCapacity + 1);
-  body.Emit(code::core::Const{}, 42).Emit(code::core::End{});
-  Publish(std::move(body));
-
-  std::array<Value, kValueStackCapacity + 1> arguments;
-  arguments.fill(BoxInteger(0));
-  EXPECT_THROW(RunOnce(vm, root, arguments), diagnostics::Error);
-  EXPECT_EQ(RunOnce(vm, Constant(42)), BoxInteger(42));
 }
 
 TEST_F(ExecutionSmoke, ReportsTheOriginalSourceAndCleansUpAfterARuntimeError) {

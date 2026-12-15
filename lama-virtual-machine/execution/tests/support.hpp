@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -22,9 +21,9 @@ struct Finished {
   Value result;
 };
 
-inline Value RunOnce(Vm& vm, code::FunctionId function, std::span<const Value> arguments = {}) {
+inline Value RunOnce(Vm& vm, code::FunctionId function) {
   try {
-    vm.RunModule(function, arguments, [](const Value& result) { throw Finished{result}; });
+    vm.RunModule(function, [](const Value& result) { throw Finished{result}; });
   } catch (const Finished& finished) {
     return finished.result;
   }

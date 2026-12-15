@@ -94,9 +94,8 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
             (code::SourcePosition{"Library", diagnostics::DistributionOffset{helper_offset + 14}, 1}));
 
   struct Finished {};
-  const std::array arguments{BoxInteger(0), BoxInteger(0)};
   testing::internal::CaptureStdout();
-  EXPECT_THROW(vm.RunModule(functions.front().id, arguments,
+  EXPECT_THROW(vm.RunModule(functions.front().id,
                             [](const Value& result) {
                               EXPECT_EQ(result, BoxInteger(0));
                               throw Finished{};

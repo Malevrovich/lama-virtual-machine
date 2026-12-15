@@ -39,6 +39,12 @@ struct VmLimits {
   std::uint32_t closure_buffer_capacity{};
 };
 
+/// @brief A checked module entry and whether its root frame needs the two main argument slots.
+struct ModuleEntry {
+  code::CodeIndex ip;
+  bool has_arguments;
+};
+
 /// @brief Iterative executor of the internal byte stream, independent of the distribution format.
 ///
 /// Values grow toward lower addresses from @ref lama::execution::OperandStack::Origin; globals follow that origin.
@@ -94,17 +100,13 @@ class Vm {
   /// After changing the live range inside borrowed host code, republish before any further possible GC.
   void PublishRoots() noexcept { values_.PublishRoots(); }
 
-  /// @brief Returns a published bytecode entry, checking the argument count for a fresh host call.
-  /// Restarting the same function reuses its arguments and its immutable signature.
-  code::CodeIndex CheckModuleEntry(code::FunctionId function, std::optional<std::size_t> argument_count) const;
+  /// @brief Checks a published bytecode entry. Only the main module requires the two-argument form.
+  ModuleEntry CheckModuleEntry(code::FunctionId function, bool require_main_arity = false) const;
 
   /// @brief Executes a published module indefinitely, invoking on_finished at EOF after each root return.
   ///
-  /// Provide arguments in source order. Their count must match the entry's BEGIN.
-  /// Any closures reachable from host values must originate in this VM and retain their function ID
-  /// and capture count. The VM resolves their IDs directly in its own function table.
-  /// The VM copies them into the root frame using the CALL layout. The argument slots remain GC roots
-  /// through the callback and are reused on restart.
+  /// The entry declares zero or two arguments. The VM initializes both argument slots to Lama zero
+  /// for a two-argument entry and reuses them across EOF restarts.
   /// The callback receives a live const reference to the result slot, which remains a GC root during the call.
   /// It may capture host state and invoke GC, but must not mutate the VM's operand stack or frames.
   /// If it allocates more global slots, call @ref lama::execution::Vm::PublishRoots before invoking the runtime again.
@@ -114,7 +116,7 @@ class Vm {
   /// @throws lama::diagnostics::Error For an invalid entry or signature, recursive entry, another runtime owner,
   /// insufficient stack space or a handler failure.
   template <typename Callback>
-  [[noreturn]] void RunModule(code::FunctionId entry, std::span<const Value> arguments, Callback&& on_finished);
+  [[noreturn]] void RunModule(code::FunctionId entry, Callback&& on_finished);
 
   /// @brief Invokes the completion callback and restarts the module if it returns; called only by EOF.
   void FinishModule();
@@ -133,7 +135,7 @@ class Vm {
   void Call(code::FunctionId function, std::uint32_t argument_count);
 
   /// @brief Resolves the closure below the arguments, checks its arity and consumes both.
-  /// Extension handlers must preserve the closure invariants of @ref lama::execution::Vm::RunModule.
+  /// Extension handlers must use closures from this VM and preserve their function IDs and capture counts.
   void CallClosure(std::uint32_t argument_count);
 
   std::span<const Value> Values() const noexcept { return values_.Values(); }
@@ -142,8 +144,7 @@ class Vm {
  private:
   using CompletionHandler = void (*)(void*, const Value&);
 
-  [[noreturn]] void RunModuleImpl(code::FunctionId entry, std::span<const Value> arguments, void* context,
-                                  CompletionHandler on_finished);
+  [[noreturn]] void RunModuleImpl(code::FunctionId entry, void* context, CompletionHandler on_finished);
   void CleanupExecution() noexcept;
 
   void Invoke(const code::FunctionEntry::Target& target, std::span<Value> slots, std::uint32_t argument_count);
@@ -207,9 +208,9 @@ inline T Vm::Take() noexcept {
 }
 
 template <typename Callback>
-[[noreturn]] void Vm::RunModule(code::FunctionId entry, std::span<const Value> arguments, Callback&& on_finished) {
+[[noreturn]] void Vm::RunModule(code::FunctionId entry, Callback&& on_finished) {
   auto callback = [&](const Value& result) { on_finished(result); };
-  RunModuleImpl(entry, arguments, &callback,
+  RunModuleImpl(entry, &callback,
                 [](void* context, const Value& result) { (*static_cast<decltype(callback)*>(context))(result); });
 }
 

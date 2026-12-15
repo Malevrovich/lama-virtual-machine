@@ -1,9 +1,7 @@
-#include <array>
 #include <iostream>
 #include <string_view>
 
 #include "bytecode_runner/run_bytecode.hpp"
-#include "code/values/value.hpp"
 #include "diagnostics/cli.hpp"
 
 int main(int argc, char** argv) {
@@ -15,8 +13,7 @@ int main(int argc, char** argv) {
 
   const auto* path = argv[argc - 1];
   try {
-    constexpr std::array arguments{lama::execution::BoxInteger(0), lama::execution::BoxInteger(0)};
-    lama::bytecode_runner::RunBytecode(path, arguments);
+    lama::bytecode_runner::RunBytecode(path);
     return 0;
   } catch (...) {
     return lama::diagnostics::ReportFailure(path, debug);

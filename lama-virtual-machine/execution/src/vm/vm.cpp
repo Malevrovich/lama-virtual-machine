@@ -29,35 +29,42 @@ Vm::Vm(VmLimits limits)
   code::detail::BindCoreHandlers(operations_);
 }
 
-code::CodeIndex Vm::CheckModuleEntry(code::FunctionId function, std::optional<std::size_t> argument_count) const {
+ModuleEntry Vm::CheckModuleEntry(code::FunctionId function, bool require_main_arity) const {
   std::optional<code::CodeIndex> entry;
   try {
     entry = functions_.GetEntry(function);
     const auto& signature = functions_.GetSignature(function);
     if (!signature.AllowsDirectCall()) throw diagnostics::Error("module entry requires a closure");
-    if (argument_count && !signature.arity.Accepts(*argument_count)) {
+    const bool has_arguments = require_main_arity || signature.arity != code::Arity::Exact(0);
+    const auto argument_count = has_arguments ? 2 : 0;
+    if (!signature.arity.Accepts(argument_count)) {
       throw diagnostics::Error("entry function has the wrong argument count (expected {}, got {})",
-                               signature.arity.Describe(), *argument_count);
+                               signature.arity.Describe(), argument_count);
     }
-    return *entry;
+    return {*entry, has_arguments};
   } catch (diagnostics::Error& error) {
     AddEntryFrame(error, diagnostics::Stage::kVerification, function, entry);
     throw;
   }
 }
 
-[[noreturn]] void Vm::RunModuleImpl(code::FunctionId function, std::span<const Value> arguments, void* context,
-                                    CompletionHandler on_finished) {
+[[noreturn]] void Vm::RunModuleImpl(code::FunctionId function, void* context, CompletionHandler on_finished) {
   auto cleanup = std::mem_fn(&Vm::CleanupExecution);
   std::unique_ptr<Vm, decltype(cleanup)> execution(nullptr, cleanup);
   std::optional<code::CodeIndex> entry;
   try {
     if (on_finished_ != nullptr) throw diagnostics::Error("VM is already running");
-    entry = CheckModuleEntry(function, arguments.size());
+    const auto module = CheckModuleEntry(function);
+    entry = module.ip;
     values_.InitializeRuntime();
     execution.reset(this);
 
-    operands_.PushArguments(arguments);
+    // lamac keeps native main's argc and argv in BEGIN 2. Lama reads the actual arguments
+    // from sysargs, so both verified frame slots hold boxed zeros.
+    if (module.has_arguments) {
+      operands_.Push(BoxInteger(0));
+      operands_.Push(BoxInteger(0));
+    }
     frames_.EnterRoot(*entry, code::CodeStore::kEofEntry);
   } catch (diagnostics::Error& error) {
     AddEntryFrame(error, diagnostics::Stage::kExecution, function, entry);
@@ -97,7 +104,7 @@ void Vm::FinishModule() {
   PublishRoots();
   on_finished_(completion_context_, values_.Values()[operands_.Pointer().value]);
   operands_.Pop(operands_.Origin());
-  const auto entry = CheckModuleEntry(start_function_, std::nullopt);
+  const auto entry = CheckModuleEntry(start_function_).ip;
   frames_.EnterRoot(entry, code::CodeStore::kEofEntry);
   ip_ = entry;
 }

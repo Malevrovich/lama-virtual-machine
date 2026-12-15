@@ -23,9 +23,6 @@ class OperandStack {
 
   void Push(Value value);
 
-  /// @brief Pushes host arguments in source order using the ordinary call layout.
-  void PushArguments(std::span<const Value> arguments);
-
   /// @brief Reads the top temporary within the current frame.
   Value Top(StackIndex base) const { return storage_.words_[TopIndex(base)]; }
 

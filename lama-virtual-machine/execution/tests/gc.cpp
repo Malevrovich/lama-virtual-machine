@@ -1,4 +1,3 @@
-#include <array>
 #include <utility>
 
 #include "code/values/scoped_root.hpp"
@@ -70,41 +69,6 @@ TEST(ScopedRootTest, UnwindsInReverseOrderOnException) {
     throw diagnostics::Error("adapter failed");
   };
   EXPECT_THROW(fail(), diagnostics::Error);
-}
-
-TEST_F(ExecutionSmoke, MovingGcUpdatesHostArgumentsDuringEofCallback) {
-  const auto producer = vm.Functions().Register(code::Arity::Exact(0));
-  auto producer_body = Body(producer);
-  producer_body.Emit(code::core::String{}, vm.Literals().Append("r")).Emit(code::core::End{});
-  Publish(std::move(producer_body));
-  const std::array arguments{RunOnce(vm, producer)};
-
-  const auto load_argument = vm.Operations().Register(
-      {.mnemonic = "LOAD_ROOT_ARGUMENT", .stack = {.pushed = {.fixed_count = 1}}},
-      [](Vm& vm, code::OpId) { vm.Operands().Push(vm.Values()[vm.Frames().Current().base.value]); });
-  const auto root = vm.Functions().Register(code::Arity::Exact(1));
-  auto body = Body(root, 1);
-  body.Emit(load_argument).Emit(code::core::End{});
-  Publish(std::move(body));
-
-  int callbacks = 0;
-  Value moved{};
-  try {
-    vm.RunModule(root, arguments, [&](const Value& result) {
-      if (++callbacks == 1) {
-        EXPECT_EQ(result, arguments.front());
-        gc_alloc(0);
-        EXPECT_NE(result, arguments.front());
-        moved = result;
-        return;
-      }
-      EXPECT_EQ(result, moved);
-      EXPECT_STREQ(reinterpret_cast<const char*>(result), "r");
-      throw Finished{result};
-    });
-  } catch (const Finished&) {
-  }
-  EXPECT_EQ(callbacks, 2);
 }
 
 }  // namespace
