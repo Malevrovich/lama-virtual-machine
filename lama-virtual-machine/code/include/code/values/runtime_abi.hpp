@@ -1,5 +1,6 @@
 #pragma once
 
+#include <regex.h>
 #include <type_traits>
 
 extern "C" {
@@ -19,10 +20,29 @@ aint LtagHash(const char* name);
 aint Lwrite(aint value);
 aint Lread();
 aint Llength(void* object);
+void* Lstring(aint* args);
+void* Lstringcat(aint* args);
+void* Lsubstring(aint* args);
+aint LmatchSubString(char* subject, char* pattern, aint position);
+regex_t* Lregexp(char* pattern);
+aint LregexpMatch(regex_t* pattern, char* subject, aint position);
 void Bprintf(char* format, ...);
 void* Bsprintf(char* format, ...);
 [[noreturn]] void failure(char* format, ...);
 
+void* LmakeArray(aint length);
+aint Lcompare(void* left, void* right);
+aint LflatCompare(void* left, void* right);
+aint LcompareTags(void* left, void* right);
+aint Lhash(void* value);
+void* LmakeString(aint length);
+aint Lrandom(aint bound);
+void* Lclone(aint* args);
+aint Ls__Infix_43(void* left, void* right);
+void* Ls__Infix_58(void** args);
+void* Li__Infix_4343(aint* args);
+void* Lfst(void* pair);
+void* Lsnd(void* pair);
 void* Bstring(aint* args);
 void* Bclosure(aint* args, aint count);
 void* Barray(aint* args, aint count);

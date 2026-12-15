@@ -7,6 +7,7 @@ add_library(lama-stdlib STATIC
     src/adapters.cpp
     src/adapters.hpp
     src/formatted.cpp
+    src/matching.cpp
     src/std_functions.cpp
     src/std_globals.cpp
 )
