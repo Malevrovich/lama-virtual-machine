@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <utility>
@@ -7,6 +8,7 @@
 
 #include "bytecode_loader/bytecode_module.hpp"
 #include "bytecode_translator/translate_modules.hpp"
+#include "code/functions/function_body.hpp"
 #include "code_bytes.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/vm/vm.hpp"
@@ -78,14 +80,19 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
          .literal_capacity = 2}};
   const auto code_size = vm.Code().Size();
   const auto translated = TranslateModules(vm.GetContext(), inputs);
-  const auto& functions = translated.functions;
-  ASSERT_EQ(functions.size(), 3u);
-  EXPECT_EQ(vm.Functions().Size(), functions.size() + stdlib::StdFunctions().size());
+  const auto& entries = translated.entries;
+  ASSERT_EQ(entries.size(), inputs.size());
+  EXPECT_EQ(vm.Functions().Size(), 3 + stdlib::StdFunctions().size());
   EXPECT_EQ(vm.Code().Size(), code_size);
-  EXPECT_THROW(vm.Functions().GetEntry(functions.front().id), diagnostics::Error);
+  EXPECT_THROW(vm.Functions().GetEntry(entries[0]), diagnostics::Error);
   code::PublishFunctions(vm.GetContext(), translated.updates);
 
-  const auto helper = vm.Functions().GetEntry(functions.back().id);
+  const auto private_function = std::ranges::find_if(translated.updates, [&](const auto& update) {
+    return std::holds_alternative<code::FunctionBody>(update.target) && update.function != entries[0] &&
+           update.function != entries[1];
+  });
+  ASSERT_NE(private_function, translated.updates.end());
+  const auto helper = vm.Functions().GetEntry(private_function->function);
   const auto& body = vm.Code().GetFunctionCode(helper);
   // The execution cursor is after BEGIN (9) and CONST (5), the file offset after BEGIN (9) and LINE (5).
   const auto* position = body.GetExecutingInstruction(code::CodeIndex{helper.value + 14});
@@ -96,7 +103,7 @@ TEST(BytecodeTranslatorSmoke, RunsLinkedModule) {
 
   struct Finished {};
   testing::internal::CaptureStdout();
-  EXPECT_THROW(vm.RunModule(functions.front().id,
+  EXPECT_THROW(vm.RunModule(entries[0],
                             [](const runtime::Value& result) {
                               EXPECT_EQ(result, runtime::BoxInteger(0));
                               throw Finished{};

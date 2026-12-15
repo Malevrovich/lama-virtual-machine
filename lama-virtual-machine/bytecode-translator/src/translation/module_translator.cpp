@@ -14,14 +14,14 @@ namespace lama::bytecode_translator::detail {
 
 ModuleTranslator::ModuleTranslator(code::ProgramContext context, ModuleLinker& linker,
                                    const ModuleTranslationInput& input, std::size_t module_index,
-                                   std::uint32_t literal_base, TranslatedModules& result) noexcept
+                                   std::uint32_t literal_base, std::vector<code::FunctionUpdate>& updates) noexcept
     : context_(context),
       linker_(linker),
       name_(input.name),
       strings_(input.module.strings),
       literal_base_(literal_base),
       module_index_(module_index),
-      result_(result) {}
+      updates_(updates) {}
 
 ModuleLinker::ReferenceSite ModuleTranslator::ReferenceAt(Site site) const noexcept {
   return {.offset = {site.offset},

@@ -1,24 +1,27 @@
 #include "load_modules.hpp"
 
 #include <cstddef>
+#include <string>
 #include <system_error>
 #include <unordered_map>
 #include <utility>
 
+#include "bytecode_loader/bytecode_module.hpp"
 #include "diagnostics/error.hpp"
 
 namespace lama::bytecode_runner {
 namespace {
 
 struct PendingModule {
-  LoadedModule module;
+  bytecode_translator::ModuleTranslationInput input;
+  std::filesystem::path path;
   std::size_t next_import{};
 };
 
 enum class LoadState { kPending, kLoaded };
 
-LoadedModule LoadModule(const std::filesystem::path& path) {
-  return {path.stem().string(), LoadBytecodeModule(path), path};
+PendingModule LoadModule(const std::filesystem::path& path) {
+  return {{path.stem().string(), LoadBytecodeModule(path)}, path};
 }
 
 std::filesystem::path FindImport(const std::filesystem::path& directory, const std::string& name,
@@ -39,34 +42,34 @@ std::filesystem::path FindImport(const std::filesystem::path& directory, const s
 }
 
 diagnostics::Location ImportSite(const PendingModule& importer) {
-  const auto& import = importer.module.bytecode->imports[importer.next_import - 1];
-  return {.file = diagnostics::FileLocation{importer.module.path, import.record},
-          .source = diagnostics::SourcePosition{importer.module.name}};
+  const auto& import = importer.input.module.imports[importer.next_import - 1];
+  return {.file = diagnostics::FileLocation{importer.path, import.record},
+          .source = diagnostics::SourcePosition{importer.input.name}};
 }
 
 }  // namespace
 
-std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path,
-                                      std::span<const std::filesystem::path> include_paths) {
+LoadedModules LoadModules(const std::filesystem::path& main_path,
+                          std::span<const std::filesystem::path> include_paths) {
   const auto directory = main_path.parent_path();
-  const auto main_name = main_path.stem().string();
-  std::vector<LoadedModule> modules;
+  LoadedModules modules;
   std::vector<PendingModule> pending;
-  pending.push_back({LoadModule(main_path)});
-  std::unordered_map<std::string, LoadState> states{{main_name, LoadState::kPending}};
+  pending.push_back(LoadModule(main_path));
+  std::unordered_map<std::string, LoadState> states{{pending.back().input.name, LoadState::kPending}};
 
   // Finish each module after visiting its imports in file order.
   try {
     while (!pending.empty()) {
-      auto& [importer, next_import] = pending.back();
-      if (next_import == importer.bytecode->imports.size()) {
+      auto& [importer, source_path, next_import] = pending.back();
+      if (next_import == importer.module.imports.size()) {
         states.at(importer.name) = LoadState::kLoaded;
-        modules.push_back(std::move(importer));
+        modules.inputs.push_back(std::move(importer));
+        modules.paths.push_back(std::move(source_path));
         pending.pop_back();
         continue;
       }
 
-      const auto& name = importer.bytecode->imports[next_import++].name;
+      const auto& name = importer.module.imports[next_import++].name;
       if (name == "Std") continue;
       const auto [state, inserted] = states.try_emplace(name, LoadState::kPending);
       if (!inserted) {
@@ -81,7 +84,7 @@ std::vector<LoadedModule> LoadModules(const std::filesystem::path& main_path,
         throw diagnostics::Error("invalid import name '{}'", name);
       }
       const auto path = FindImport(directory, name, include_paths);
-      pending.push_back({LoadModule(path)});
+      pending.push_back(LoadModule(path));
     }
   } catch (diagnostics::Error& error) {
     auto stage = error.Frames().empty() ? diagnostics::Stage::kLinking : diagnostics::Stage::kImport;

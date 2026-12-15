@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 #include <boost/pfr/core.hpp>
 
@@ -15,6 +16,7 @@
 #include "bytecode_loader/string_table.hpp"
 #include "code/functions/function_builder.hpp"
 #include "code/functions/function_signature.hpp"
+#include "code/functions/function_update.hpp"
 #include "code/operations/core_operations.hpp"
 #include "code/program_context.hpp"
 #include "diagnostics/error.hpp"
@@ -23,7 +25,6 @@
 
 namespace lama::bytecode_translator {
 struct ModuleTranslationInput;
-struct TranslatedModules;
 }  // namespace lama::bytecode_translator
 
 namespace lama::bytecode_translator::detail {
@@ -34,7 +35,8 @@ namespace core = code::core;
 class ModuleTranslator {
  public:
   ModuleTranslator(code::ProgramContext context, ModuleLinker& linker, const ModuleTranslationInput& input,
-                   std::size_t module_index, std::uint32_t literal_base, TranslatedModules& result) noexcept;
+                   std::size_t module_index, std::uint32_t literal_base,
+                   std::vector<code::FunctionUpdate>& updates) noexcept;
 
   void Translate(std::span<const std::byte> code);
 
@@ -136,7 +138,7 @@ class ModuleTranslator {
   const bytecode_loader::StringTable& strings_;
   std::uint32_t literal_base_;
   std::size_t module_index_;
-  TranslatedModules& result_;
+  std::vector<code::FunctionUpdate>& updates_;
 
   std::optional<code::FunctionBuilder> body_;
   std::uint32_t begin_offset_{};

@@ -94,7 +94,7 @@ SymbolTable ModuleLinker::RegisterExports(std::size_t module) {
       }
       names.AddFunction(symbol.name, target.id);
     } catch (diagnostics::Error& error) {
-      diagnostics::Location location{.source = diagnostics::SourcePosition{std::string(input.name)}};
+      diagnostics::Location location{.source = diagnostics::SourcePosition{input.name}};
       if (offset) location.source->instruction = diagnostics::DistributionOffset{offset->byte_offset};
       if (symbol.record) location.file = diagnostics::FileLocation{{}, symbol.record};
       error.AddFrame(diagnostics::Stage::kLinking, std::move(location));
@@ -174,12 +174,24 @@ std::string_view ModuleLinker::ExternalName(std::size_t module, distribution_byt
 
 diagnostics::FunctionInfo ModuleLinker::Describe(std::size_t module, code::FunctionId owner,
                                                  diagnostics::DistributionOffset entry) const {
-  return functions_.Describe(owner, diagnostics::SourcePosition{std::string(modules_[module].name), entry});
+  return functions_.Describe(owner, diagnostics::SourcePosition{modules_[module].name, entry});
 }
 
 diagnostics::Location ModuleLinker::ReferenceLocation(std::size_t module, const ReferenceSite& site) const {
-  return {.source = diagnostics::SourcePosition{std::string(modules_[module].name), site.offset, site.line},
+  return {.source = diagnostics::SourcePosition{modules_[module].name, site.offset, site.line},
           .function = Describe(module, site.owner, site.entry)};
+}
+
+code::FunctionId ModuleLinker::FinishModule(std::size_t module) const {
+  VerifyTargets(module);
+  const auto& targets = bindings_[module].targets;
+  const auto entry = targets.find(0);
+  if (entry == targets.end()) {
+    diagnostics::Error error("no function starts at code offset 0");
+    error.AddFrame(diagnostics::Stage::kVerification, {.source = diagnostics::SourcePosition{modules_[module].name}});
+    throw error;
+  }
+  return entry->second.id;
 }
 
 void ModuleLinker::VerifyTargets(std::size_t module) const try {

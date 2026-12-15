@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
 #include <utility>
 
 #include "code/program_context.hpp"
@@ -18,7 +17,7 @@ std::uint32_t CheckLiteralRange(const ModuleTranslationInput& input, std::uint32
   const auto count = input.module.strings.Size();
   if (count > available) {
     diagnostics::Error error("literal pool exhausted (need {} slots, {} available)", count, available);
-    error.AddFrame(diagnostics::Stage::kTranslation, {.source = diagnostics::SourcePosition{std::string(input.name)}});
+    error.AddFrame(diagnostics::Stage::kTranslation, {.source = diagnostics::SourcePosition{input.name}});
     throw error;
   }
   return static_cast<std::uint32_t>(count);
@@ -28,13 +27,14 @@ std::uint32_t CheckLiteralRange(const ModuleTranslationInput& input, std::uint32
 
 TranslatedModules TranslateModules(code::ProgramContext context, std::span<ModuleTranslationInput> modules) {
   TranslatedModules result;
+  result.entries.reserve(modules.size());
   detail::ModuleLinker linker(context, modules, result.updates);
   auto literal_base = context.literals.Size();
   for (std::size_t module = 0; module < modules.size(); ++module) {
     const auto& input = modules[module];
     const auto count = CheckLiteralRange(input, context.literals.Capacity() - literal_base);
-    detail::ModuleTranslator(context, linker, input, module, literal_base, result).Translate(input.module.code);
-    linker.VerifyTargets(module);
+    detail::ModuleTranslator(context, linker, input, module, literal_base, result.updates).Translate(input.module.code);
+    result.entries.push_back(linker.FinishModule(module));
     literal_base += count;
   }
 

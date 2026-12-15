@@ -49,7 +49,9 @@ class ModuleLinker {
 
   diagnostics::FunctionInfo Describe(std::size_t module, code::FunctionId owner,
                                      diagnostics::DistributionOffset entry) const;
-  void VerifyTargets(std::size_t module) const;
+
+  /// @brief Checks outstanding references and returns the function defined at offset zero.
+  code::FunctionId FinishModule(std::size_t module) const;
 
  private:
   using Exports = std::map<std::string_view, SymbolTable>;
@@ -73,6 +75,7 @@ class ModuleLinker {
   std::string_view ExternalName(std::size_t module, distribution_bytecode::ExternalSymbol symbol,
                                 ReferenceSite site) const;
 
+  void VerifyTargets(std::size_t module) const;
   Target& ReserveTarget(std::size_t module, std::uint32_t offset);
 
   code::FunctionTable& functions_;

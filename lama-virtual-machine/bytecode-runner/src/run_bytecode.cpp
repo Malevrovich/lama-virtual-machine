@@ -2,14 +2,12 @@
 
 #include <cstddef>
 #include <filesystem>
-#include <optional>
 #include <span>
-#include <string>
 #include <utility>
 #include <vector>
 
 #include "bytecode_translator/translate_modules.hpp"
-#include "code/program_context.hpp"
+#include "code/identifiers.hpp"
 #include "diagnostics/error.hpp"
 #include "execution/values/global_variables.hpp"
 #include "execution/vm/vm.hpp"
@@ -22,12 +20,11 @@ namespace lama::bytecode_runner {
 namespace {
 
 using bytecode_translator::ModuleTranslationInput;
-using bytecode_translator::TranslatedFunction;
 
 constexpr execution::VmLimits kDefaultVmLimits{
     .code_capacity = 64 * 1024,
-    .value_stack_capacity = 64 * 1024,
-    .activation_stack_capacity = 4 * 1024,
+    .value_stack_capacity = 128 * 1024,
+    .activation_stack_capacity = 32 * 1024,
     .function_capacity = 4 * 1024,
     .global_capacity = 256,
     .literal_capacity = 4 * 1024,
@@ -36,45 +33,26 @@ constexpr execution::VmLimits kDefaultVmLimits{
 
 struct ModuleFinished {};
 
-std::vector<TranslatedFunction> PrepareModules(execution::Vm& vm, std::span<LoadedModule> loaded) {
-  auto& globals = vm.Globals();
-  std::vector<ModuleTranslationInput> modules;
-  modules.reserve(loaded.size());
-  for (auto& module : loaded) {
+std::vector<code::FunctionId> PrepareModules(execution::Vm& vm, std::vector<ModuleTranslationInput> modules) {
+  for (auto& input : modules) {
     try {
-      auto& bytecode = module.bytecode.value();
-      const auto base = globals.Allocate(bytecode.globals_count);
-      modules.emplace_back(module.name, std::move(bytecode), base);
-      module.bytecode.reset();
+      input.globals_base = vm.Globals().Allocate(input.module.globals_count);
     } catch (diagnostics::Error& error) {
-      error.AddFrame(diagnostics::Stage::kLoading, {.source = diagnostics::SourcePosition{module.name}});
+      error.AddFrame(diagnostics::Stage::kLoading, {.source = diagnostics::SourcePosition{input.name}});
       throw;
     }
   }
+
   const auto context = vm.GetContext();
   auto translated = bytecode_translator::TranslateModules(context, modules);
   code::PublishFunctions(context, translated.updates);
-  return std::move(translated.functions);
-}
 
-std::vector<std::optional<code::FunctionId>> PrepareEntries(execution::Vm& vm, std::span<const LoadedModule> modules,
-                                                            std::span<const TranslatedFunction> functions) {
-  std::vector<std::optional<code::FunctionId>> entries(modules.size());
-  for (const auto& function : functions) {
-    if (function.byte_offset == 0) entries[function.module_index] = function.id;
+  // Check every entry before an initializer can produce side effects.
+  const auto& entries = translated.entries;
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    vm.CheckModuleEntry(entries[i], i + 1 == entries.size());
   }
-  for (std::size_t i = 0; i < modules.size(); ++i) {
-    const auto entry = entries[i];
-    if (!entry) {
-      diagnostics::Error error("no function starts at code offset 0");
-      error.AddFrame(diagnostics::Stage::kVerification, {.source = diagnostics::SourcePosition{modules[i].name}});
-      throw error;
-    }
-
-    const bool is_main = i + 1 == modules.size();
-    vm.CheckModuleEntry(*entry, is_main);
-  }
-  return entries;
+  return std::move(translated.entries);
 }
 
 void RunModuleOnce(execution::Vm& vm, code::FunctionId entry) {
@@ -91,12 +69,10 @@ void RunBytecode(std::span<char*> arguments, std::span<const std::filesystem::pa
   auto modules = LoadModules(arguments.front(), include_paths);
   try {
     execution::Vm vm(kDefaultVmLimits, arguments, stdlib::StdGlobals());
-    const auto prepared = PrepareModules(vm, modules);
-
-    const auto entries = PrepareEntries(vm, modules, prepared);
-    for (const auto entry : entries) RunModuleOnce(vm, *entry);
+    const auto entries = PrepareModules(vm, std::move(modules.inputs));
+    for (const auto entry : entries) RunModuleOnce(vm, entry);
   } catch (diagnostics::Error& error) {
-    for (const auto& module : modules) error.AttachModulePath(module.name, module.path);
+    for (const auto& path : modules.paths) error.AttachModulePath(path.stem().string(), path);
     throw;
   }
 }

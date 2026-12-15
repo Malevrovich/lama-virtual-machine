@@ -1,6 +1,5 @@
 #include <utility>
 
-#include "bytecode_translator/translate_modules.hpp"
 #include "code/operations/core/control_flow.hpp"
 #include "diagnostics/error.hpp"
 #include "linking/module_linker.hpp"
@@ -35,8 +34,7 @@ void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offse
 
   body_->SetEntryLine(first_body_line_);
   const auto id = body_->Owner();
-  result_.updates.push_back({id, std::move(*body_).Finalize()});
-  result_.functions.push_back({module_index_, begin_offset_, id});
+  updates_.push_back({id, std::move(*body_).Finalize()});
   body_.reset();
   line_.reset();
 }

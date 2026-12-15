@@ -1,9 +1,8 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
-#include <string_view>
+#include <string>
 #include <vector>
 
 #include "bytecode_loader/bytecode_module.hpp"
@@ -13,23 +12,17 @@
 
 namespace lama::bytecode_translator {
 
-/// @brief Owns the loaded bytecode and borrows its import name for translation.
+/// @brief Owns a module and its import name for translation.
 struct ModuleTranslationInput {
-  std::string_view name;
+  std::string name;
   BytecodeModule module;
   std::uint32_t globals_base{};
 };
 
-/// @brief Identifies a translated function by the input module index and its BEGIN offset.
-struct TranslatedFunction {
-  std::size_t module_index;
-  std::uint32_t byte_offset;
-  code::FunctionId id;
-};
-
 struct TranslatedModules {
-  /// @brief Bytecode functions in file order within each module.
-  std::vector<TranslatedFunction> functions;
+  /// @brief One function at code offset zero per input module, in input order.
+  std::vector<code::FunctionId> entries;
+  /// @brief All bytecode and native targets to publish together before running any entry.
   std::vector<code::FunctionUpdate> updates;
 };
 
