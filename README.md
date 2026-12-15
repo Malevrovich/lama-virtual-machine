@@ -37,8 +37,9 @@
 а у `-s` ещё и перевод в стековые инструкции.
 
 Замер выполнен на Apple M3 Pro в Colima с Rosetta (Linux x86_64).
-Использованы Clang 18.1.3 (`-O3`), OCaml 4.14.4, наша ВМ `0da9339` и Lama
-`1b70e2f`. Обе ВМ используют один архив рантайма с правкой `munmap` из `256929d`.
+Использованы Clang 18.1.3 (`-O3`), OCaml 4.14.4, наша ВМ `0da9339`
+и компилятор Lama `1b70e2f`. Обе ВМ собраны с одним архивом рантайма
+Lama `256929d`, в котором исправлен размер освобождаемой области памяти.
 
 <details>
 <summary><strong>Как запустить ВМ и повторить замер</strong></summary>
@@ -62,12 +63,9 @@ make run-bc corpus/examples/11-recursion/Recursion.bc
 
 **Повторить сравнение**
 
-В закреплённой версии Lama сборщик мусора передаёт в `munmap` размер кучи
-в словах. Команды ниже переводят размер в байты во временной копии и собирают
-обе ВМ с одним `runtime.a`. Подмодуль остаётся без изменений.
-
-По умолчанию скрипт печатает медианы для короткого теста. Для полного
-укажите `n=10000` и `runs=1`. На этой машине он занимает больше десяти минут.
+Скрипт собирает обе ВМ во временном каталоге с одним `runtime.a` и печатает
+медианы для короткого теста. Для полного укажите `n=10000` и `runs=1`.
+На этой машине он занимает больше десяти минут.
 
 ```bash
 (
@@ -77,11 +75,9 @@ make run-bc corpus/examples/11-recursion/Recursion.bc
   d=$(mktemp -d)
   trap 'rm -rf -- "$d"' EXIT
 
-  cp -R Lama/{runtime,virtual_machine} "$d"
-  sed -Ei '/munmap\(/s/, ((old_)?heap\.size)\)/, WORDS_TO_BYTES(\1))/' "$d/runtime/gc.c"
-  make -BC "$d/virtual_machine" CC=clang-18
+  make -C Lama/virtual_machine CC=clang-18 BUILD_DIR="$d/cvm" TARGET="$d/lamavm"
   cmake -S lama-virtual-machine --preset clang18-release -B "$d/build" \
-    -DBUILD_TESTING=OFF -DLAMA_RUNTIME_ARCHIVE="$d/virtual_machine/.vm-build/runtime/runtime.a"
+    -DBUILD_TESTING=OFF -DLAMA_RUNTIME_ARCHIVE="$d/cvm/runtime/runtime.a"
   cmake --build "$d/build"
 
   sed "s/generate (10000)/generate ($n)/" Lama/performance/Sort.lama > "$d/Sort.lama"
@@ -94,7 +90,7 @@ from subprocess import DEVNULL, run
 from timeit import repeat
 
 for cmd in ("lamac -i Sort.lama", "lamac -s Sort.lama",
-            "./build/lama-virtual-machine Sort.bc", "./virtual_machine/lama.exe Sort.bc"):
+            "./build/lama-virtual-machine Sort.bc", "./lamavm Sort.bc"):
     args = cmd.split()
     times = repeat(lambda: run(args, stdin=DEVNULL, check=True),
                    number=1, repeat=int(sys.argv[1]))
@@ -274,7 +270,7 @@ Ninja, `pkg-config` и `libffi-dev`. Формат `.bc` описан в [спе�
   Заголовки по-прежнему берутся из `LAMA_RUNTIME_SOURCE_DIR`.
 - За размеры стеков и хранилищ отвечает [`kDefaultVmLimits`](lama-virtual-machine/bytecode-runner/src/run_bytecode.cpp).
 
-[Sort.lama]: https://github.com/Malevrovich/Lama/blob/1b70e2f757204e1fb63567cdedd9e2628b4a1b90/performance/Sort.lama
-[runtime]: https://github.com/Malevrovich/Lama/tree/1b70e2f757204e1fb63567cdedd9e2628b4a1b90/runtime
-[spec]: https://github.com/Malevrovich/Lama/blob/1b70e2f757204e1fb63567cdedd9e2628b4a1b90/virtual_machine/SPEC.md
-[SM.ml]: https://github.com/Malevrovich/Lama/blob/1b70e2f757204e1fb63567cdedd9e2628b4a1b90/src/SM.ml
+[Sort.lama]: https://github.com/Malevrovich/Lama/blob/256929d308cea21fc76905767723a32fd8adf5c8/performance/Sort.lama
+[runtime]: https://github.com/Malevrovich/Lama/tree/256929d308cea21fc76905767723a32fd8adf5c8/runtime
+[spec]: https://github.com/Malevrovich/Lama/blob/256929d308cea21fc76905767723a32fd8adf5c8/virtual_machine/SPEC.md
+[SM.ml]: https://github.com/Malevrovich/Lama/blob/256929d308cea21fc76905767723a32fd8adf5c8/src/SM.ml
