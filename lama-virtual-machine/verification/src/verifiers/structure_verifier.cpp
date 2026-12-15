@@ -4,7 +4,6 @@
 #include <cstdint>
 
 #include "code/functions/function_body.hpp"
-#include "code/instructions/instruction_encoding.hpp"
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/operations/core/control_flow.hpp"
 
@@ -18,7 +17,7 @@ void StructureVerifier::Visit(const InstructionView& instruction) {
     if (instruction.operation != core::Begin::id) {
       throw diagnostics::Error("function must start with BEGIN");
     }
-    const auto argument_count = ReadU32(instruction.operands, 0);
+    const auto [argument_count, local_count] = core::Begin::operands.Read(instruction.operands);
     if (argument_count != argument_count_) {
       throw diagnostics::Error("BEGIN has the wrong argument count (expected {}, got {})", argument_count_,
                                argument_count);

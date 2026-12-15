@@ -18,27 +18,24 @@ void CheckSlotIndex(std::uint32_t index, std::uint32_t count, std::string_view k
 
 }  // namespace
 
-std::uint32_t ModuleTranslator::ConvertOperand(const distribution_bytecode::GlobalRef& slot, std::uint32_t,
-                                               std::string_view mnemonic) const {
+std::uint32_t ModuleTranslator::ConvertOperand(const distribution_bytecode::GlobalRef& slot, Site site) const {
   const auto* local = std::get_if<distribution_bytecode::GlobalSlot>(&slot);
-  if (!local) throw diagnostics::Error("{} of an external global is unsupported", mnemonic);
+  if (!local) throw diagnostics::Error("{} of an external global is unsupported", site.mnemonic);
 
-  CheckSlotIndex(local->index, globals_count_, "global", mnemonic);
+  CheckSlotIndex(local->index, globals_count_, "global", site.mnemonic);
   if (local->index > std::numeric_limits<std::uint32_t>::max() - globals_base_) {
-    throw diagnostics::Error("{} global slot exceeds the u32 range", mnemonic);
+    throw diagnostics::Error("{} global slot exceeds the u32 range", site.mnemonic);
   }
   return globals_base_ + local->index;
 }
 
-std::uint32_t ModuleTranslator::ConvertOperand(distribution_bytecode::LocalSlot slot, std::uint32_t,
-                                               std::string_view mnemonic) const {
-  CheckSlotIndex(slot.index, local_count_, "local", mnemonic);
+std::uint32_t ModuleTranslator::ConvertOperand(distribution_bytecode::LocalSlot slot, Site site) const {
+  CheckSlotIndex(slot.index, local_count_, "local", site.mnemonic);
   return local_count_ - 1 - slot.index;
 }
 
-std::uint32_t ModuleTranslator::ConvertOperand(distribution_bytecode::ArgumentSlot slot, std::uint32_t,
-                                               std::string_view mnemonic) const {
-  CheckSlotIndex(slot.index, argument_count_, "argument", mnemonic);
+std::uint32_t ModuleTranslator::ConvertOperand(distribution_bytecode::ArgumentSlot slot, Site site) const {
+  CheckSlotIndex(slot.index, argument_count_, "argument", site.mnemonic);
   return local_count_ + (argument_count_ - 1 - slot.index);
 }
 

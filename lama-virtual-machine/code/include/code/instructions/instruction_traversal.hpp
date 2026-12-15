@@ -7,6 +7,7 @@
 
 #include "code/identifiers.hpp"
 #include "code/instructions/instruction_encoding.hpp"
+#include "code/operations/operands.hpp"
 #include "code/operations/operation.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "code/storage/code_store.hpp"

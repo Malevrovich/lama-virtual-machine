@@ -6,6 +6,7 @@
 #include <type_traits>
 
 #include "code/identifiers.hpp"
+#include "code/operations/operands.hpp"
 
 namespace lama::code::impl {
 
@@ -35,6 +36,7 @@ struct OperationCatalog {
 template <typename Operation, typename Catalog>
 struct CatalogEntry {
   static constexpr OpId id{Catalog::template Index<Operation>()};
+  static constexpr Operands<> operands{};
 
   /// @brief Converts an instruction tag to its registered operation ID without storing per-instance state.
   constexpr operator OpId() const noexcept { return id; }

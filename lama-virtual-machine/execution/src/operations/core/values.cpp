@@ -39,10 +39,14 @@ Value StoreElement(Value object, Value index, Value value) {
 
 }  // namespace
 
-void Const::Execute(execution::Vm& vm, OpId) { vm.Operands().Push(execution::BoxInteger(vm.TakeI32())); }
+void Const::Execute(execution::Vm& vm, OpId) {
+  const auto [value] = vm.Take(operands);
+  vm.Operands().Push(execution::BoxInteger(value));
+}
 
 void BuildArray::Execute(execution::Vm& vm, OpId) {
-  vm.Operands().ApplyRuntime(vm.TakeU32(), vm.Frames().Current().base, BuildArrayFromStack);
+  const auto [count] = vm.Take(operands);
+  vm.Operands().ApplyRuntime(count, vm.Frames().Current().base, BuildArrayFromStack);
 }
 
 void Elem::Execute(execution::Vm& vm, OpId) { vm.Operands().ApplyBinary(vm.Frames().Current().base, LoadElement); }

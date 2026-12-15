@@ -22,7 +22,7 @@ Value Difference(NativeArguments arguments) {
 Value Seven(NativeArguments) noexcept { return BoxInteger(7); }
 
 void PublishNativeSeven(Vm& vm, code::OpId) {
-  const code::FunctionUpdate update{code::FunctionId{vm.TakeU32()}, code::NativeFunction{0, Seven}};
+  const code::FunctionUpdate update{vm.Take<code::FunctionId>(), code::NativeFunction{0, Seven}};
   code::PublishFunctions(vm.GetContext(), {&update, 1});
 }
 

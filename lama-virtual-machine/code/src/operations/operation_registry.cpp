@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "code/operations/core_operations.hpp"
+#include "code/operations/operands.hpp"
 #include "diagnostics/error.hpp"
 #include "operations/operation_validation.hpp"
 
@@ -21,6 +22,9 @@ void ValidateRegistration(const OperationDesc& desc, OperationHandler handler) {
   if (desc.mnemonic.empty()) throw diagnostics::Error("operation mnemonic must not be empty");
   if (handler == nullptr) throw diagnostics::Error("operation {}: null handler", desc.mnemonic);
 
+  // Every field must have a known width before the registry commits an ID.
+  for (const auto kind : desc.operands) (void)detail::OperandSize(kind);
+
   ValidateStackCount(desc, desc.stack.required);
   ValidateStackCount(desc, desc.stack.popped);
   ValidateStackCount(desc, desc.stack.pushed);
@@ -30,15 +34,15 @@ void ValidateRegistration(const OperationDesc& desc, OperationHandler handler) {
 
 OperationRegistry::OperationRegistry() : handlers_(kMaxOpId + 1), descriptions_(kMaxOpId + 1) {
   core::Catalog::ForEach([this]<typename Operation>(Operation) {
-    static_assert(!Operation::mnemonic.empty() &&
-                      detail::IsValidStackCount(Operation::operands, Operation::stack.required) &&
-                      detail::IsValidStackCount(Operation::operands, Operation::stack.popped) &&
-                      detail::IsValidStackCount(Operation::operands, Operation::stack.pushed),
+    constexpr auto operands = Operation::operands.kinds;
+    static_assert(!Operation::mnemonic.empty() && detail::IsValidStackCount(operands, Operation::stack.required) &&
+                      detail::IsValidStackCount(operands, Operation::stack.popped) &&
+                      detail::IsValidStackCount(operands, Operation::stack.pushed),
                   "invalid core operation");
     auto& next = Operation::id.Value() < kFirstExtendedOpId ? next_short_ : next_extended_;
     RegisterAt(next,
                {.mnemonic = std::string(Operation::mnemonic),
-                .operands = {Operation::operands.begin(), Operation::operands.end()},
+                .operands = {operands.begin(), operands.end()},
                 .stack = Operation::stack},
                nullptr);
   });

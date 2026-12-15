@@ -5,27 +5,27 @@
 namespace lama::code::core {
 
 void LoadGlobal::Execute(execution::Vm& vm, OpId) {
-  const auto slot = vm.TakeU32();
+  const auto [slot] = vm.Take(operands);
   vm.Operands().Push(vm.Globals().AtUnsafe(slot));
 }
 
 void StoreGlobal::Execute(execution::Vm& vm, OpId) {
-  const auto slot = vm.TakeU32();
+  const auto [slot] = vm.Take(operands);
   vm.Globals().AtUnsafe(slot) = vm.Operands().Top(vm.Frames().Current().base);
 }
 
 void LoadFrame::Execute(execution::Vm& vm, OpId) {
-  const auto offset = vm.TakeU32();
+  const auto [offset] = vm.Take(operands);
   const auto base = vm.Frames().Current().base;
-  auto& operands = vm.Operands();
-  operands.Push(operands.FrameSlotUnsafe(base, offset));
+  auto& stack = vm.Operands();
+  stack.Push(stack.FrameSlotUnsafe(base, offset));
 }
 
 void StoreFrame::Execute(execution::Vm& vm, OpId) {
-  const auto offset = vm.TakeU32();
+  const auto [offset] = vm.Take(operands);
   const auto base = vm.Frames().Current().base;
-  auto& operands = vm.Operands();
-  operands.FrameSlotUnsafe(base, offset) = operands.Top(base);
+  auto& stack = vm.Operands();
+  stack.FrameSlotUnsafe(base, offset) = stack.Top(base);
 }
 
 }  // namespace lama::code::core

@@ -6,7 +6,6 @@
 
 #include "binary_io/bytes.hpp"
 #include "code/identifiers.hpp"
-#include "code/operations/operation.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "diagnostics/error.hpp"
 
@@ -17,33 +16,24 @@ std::size_t OpcodeSize(OpId operation) noexcept {
   return operation.Value() < 255 + 128 ? 2 : 3;
 }
 
-std::size_t OperandSize(OperandKind kind) noexcept {
-  return kind == OperandKind::kI8 || kind == OperandKind::kU8 ? 1 : 4;
-}
-
-void WriteUnsigned(std::span<std::byte> code, std::size_t& cursor, std::uint32_t value, std::size_t width) {
-  if (width == 1) {
-    binary_io::WriteNative(code.subspan(cursor), static_cast<std::uint8_t>(value));
-  } else {
-    binary_io::WriteNative(code.subspan(cursor), value);
-  }
-  cursor += width;
-}
-
 std::uint32_t ReadU32(std::span<const std::byte> code, std::size_t offset) {
   return binary_io::ReadNative<std::uint32_t>(code.subspan(offset));
 }
 
 void WriteOpcode(std::span<std::byte> code, std::size_t& cursor, OpId operation) {
+  const auto write_byte = [&](std::uint32_t byte) {
+    binary_io::WriteNative(code.subspan(cursor), static_cast<std::uint8_t>(byte));
+    ++cursor;
+  };
   const auto size = OpcodeSize(operation);
   if (size == 1) {
-    WriteUnsigned(code, cursor, operation.Value(), 1);
+    write_byte(operation.Value());
     return;
   }
-  WriteUnsigned(code, cursor, 0xff, 1);
+  write_byte(0xff);
   const auto extension = operation.Value() - 255;
-  WriteUnsigned(code, cursor, (extension & 0x7f) | (size == 3 ? 0x80 : 0), 1);
-  if (size == 3) WriteUnsigned(code, cursor, extension >> 7, 1);
+  write_byte((extension & 0x7f) | (size == 3 ? 0x80 : 0));
+  if (size == 3) write_byte(extension >> 7);
 }
 
 OpId ReadOpcode(std::span<const std::byte> code, std::size_t& cursor, const OperationRegistry& registry) {

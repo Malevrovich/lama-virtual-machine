@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -88,18 +89,18 @@ class ModuleTranslator {
   template <typename Target, distribution_bytecode::InstructionOperation Op>
   void EmitFields(const Op& operation, std::uint32_t offset);
 
-  template <typename Operand>
-  static const Operand& ConvertOperand(const Operand& operand, std::uint32_t, std::string_view) noexcept;
-  static code::DistributionOffset ConvertOperand(distribution_bytecode::CodeOffset target, std::uint32_t,
-                                                 std::string_view) noexcept;
-  code::FunctionId ConvertOperand(const distribution_bytecode::FunctionRef& target, std::uint32_t offset,
-                                  std::string_view mnemonic);
-  std::uint32_t ConvertOperand(const distribution_bytecode::GlobalRef& slot, std::uint32_t offset,
-                               std::string_view mnemonic) const;
-  std::uint32_t ConvertOperand(distribution_bytecode::LocalSlot slot, std::uint32_t offset,
-                               std::string_view mnemonic) const;
-  std::uint32_t ConvertOperand(distribution_bytecode::ArgumentSlot slot, std::uint32_t offset,
-                               std::string_view mnemonic) const;
+  struct Site {
+    std::uint32_t offset;
+    std::string_view mnemonic;
+  };
+
+  // One conversion per file operand type, shared by all direct translations.
+  static auto ConvertOperand(std::integral auto value, Site) noexcept { return value; }
+  auto ConvertOperand(const distribution_bytecode::FunctionRef&, Site) -> code::FunctionId;
+  static auto ConvertOperand(distribution_bytecode::CodeOffset, Site) noexcept -> code::DistributionOffset;
+  auto ConvertOperand(const distribution_bytecode::GlobalRef&, Site) const -> std::uint32_t;
+  auto ConvertOperand(distribution_bytecode::LocalSlot, Site) const -> std::uint32_t;
+  auto ConvertOperand(distribution_bytecode::ArgumentSlot, Site) const -> std::uint32_t;
 
   code::FunctionBuilder& RequireBody(std::string_view mnemonic);
   code::SourcePosition SourceAt(std::size_t offset) const;
@@ -130,16 +131,16 @@ class ModuleTranslator {
 template <typename Target, distribution_bytecode::InstructionOperation Op>
 void ModuleTranslator::EmitFields(const Op& operation, std::uint32_t offset) {
   auto& body = RequireBody(Op::mnemonic);
-  std::apply(
-      [&](const auto&... fields) {
-        body.EmitAt(SourceAt(offset), Target{}, ConvertOperand(fields, offset, Op::mnemonic)...);
-      },
-      boost::pfr::structure_tie(operation));
-}
+  const Site site{offset, Op::mnemonic};
+  const auto convert = [&](const auto&... fields) {
+    // Resolve references and report errors in file order.
+    return std::tuple{ConvertOperand(fields, site)...};
+  };
+  auto inputs = std::apply(convert, boost::pfr::structure_tie(operation));
+  static_assert(std::same_as<decltype(inputs), typename decltype(Target::operands)::Inputs>,
+                "converted file operands must match the executable instruction");
 
-template <typename Operand>
-const Operand& ModuleTranslator::ConvertOperand(const Operand& operand, std::uint32_t, std::string_view) noexcept {
-  return operand;
+  std::apply([&](auto... values) { body.EmitAt(SourceAt(offset), Target{}, values...); }, inputs);
 }
 
 }  // namespace lama::bytecode_translator::detail

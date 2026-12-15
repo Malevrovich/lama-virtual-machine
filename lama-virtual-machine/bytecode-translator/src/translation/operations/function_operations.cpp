@@ -30,20 +30,18 @@ void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offse
   line_.reset();
 }
 
-code::DistributionOffset ModuleTranslator::ConvertOperand(distribution_bytecode::CodeOffset target, std::uint32_t,
-                                                          std::string_view) noexcept {
+code::DistributionOffset ModuleTranslator::ConvertOperand(distribution_bytecode::CodeOffset target, Site) noexcept {
   return {target.byte_offset};
 }
 
-code::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target,
-                                                  std::uint32_t offset, std::string_view mnemonic) {
+code::FunctionId ModuleTranslator::ConvertOperand(const distribution_bytecode::FunctionRef& target, Site site) {
   return linker_.ResolveFunction(module_index_, target,
-                                 {.offset = {offset},
+                                 {.offset = {site.offset},
                                   .emitted = body_->Position(),
                                   .owner = body_->Owner(),
                                   .entry = {begin_offset_},
                                   .line = line_,
-                                  .mnemonic = mnemonic});
+                                  .mnemonic = site.mnemonic});
 }
 
 }  // namespace lama::bytecode_translator::detail

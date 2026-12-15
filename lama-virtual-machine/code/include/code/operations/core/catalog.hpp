@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 
 #include "code/operations/impl/operation_catalog.hpp"
@@ -32,7 +31,6 @@ struct Catalog : impl::OperationCatalog<
 
 template <typename Operation>
 struct BinaryOperation : impl::CatalogEntry<Operation, Catalog> {
-  static constexpr std::array<OperandKind, 0> operands{};
   static constexpr StackEffect stack{
       .required = {.fixed_count = 2}, .popped = {.fixed_count = 2}, .pushed = {.fixed_count = 1}};
 };

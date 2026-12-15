@@ -2,9 +2,11 @@
 
 #include <cstddef>
 
+#include "binary_io/bytes.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/instructions/instruction_traversal.hpp"
 #include "code/operations/core/values.hpp"
+#include "code/operations/operands.hpp"
 #include "code/storage/literal_pool.hpp"
 #include "diagnostics/error.hpp"
 
@@ -17,7 +19,7 @@ void LiteralVerifier::Visit(const InstructionView& instruction) const {
     offset += OperandSize(kind);
     if (kind != OperandKind::kLiteralId) continue;
 
-    const LiteralId id{ReadU32(instruction.operands, operand)};
+    const auto id = binary_io::ReadNative<LiteralId>(instruction.operands.subspan(operand));
     const auto& literal = literals.Get(id);
     if (instruction.operation != core::StringSuffix::id) continue;
 

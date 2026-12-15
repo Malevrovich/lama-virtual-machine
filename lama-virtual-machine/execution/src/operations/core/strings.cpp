@@ -29,13 +29,12 @@ void PushString(execution::Vm& vm, const char* literal) {
 }  // namespace
 
 void String::Execute(execution::Vm& vm, OpId) {
-  const LiteralId id{vm.TakeU32()};
+  const auto [id] = vm.Take(operands);
   PushString(vm, vm.Literals().GetUnsafe(id).c_str());
 }
 
 void StringSuffix::Execute(execution::Vm& vm, OpId) {
-  const LiteralId id{vm.TakeU32()};
-  const auto offset = vm.TakeU32();
+  const auto [id, offset] = vm.Take(operands);
   PushString(vm, vm.Literals().GetUnsafe(id).c_str() + offset);
 }
 

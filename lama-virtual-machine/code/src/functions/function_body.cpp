@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "binary_io/bytes.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 
 namespace lama::code {
@@ -18,9 +19,8 @@ void FunctionBody::CopyTo(std::span<std::byte> destination, CodeIndex entry) con
   std::copy(bytes_.begin(), bytes_.end(), destination.begin());
 
   for (const auto offset : relocation_offsets_) {
-    auto cursor = static_cast<std::size_t>(offset);
-    const auto target = entry.value + detail::ReadU32(bytes_, offset);
-    detail::WriteUnsigned(destination, cursor, target, 4);
+    const CodeIndex target{entry.value + detail::ReadU32(bytes_, offset)};
+    binary_io::WriteNative(destination.subspan(offset), target);
   }
 }
 

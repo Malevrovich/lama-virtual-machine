@@ -4,11 +4,12 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <tuple>
 
-#include "binary_io/bytes.hpp"
 #include "code/functions/function_table.hpp"
 #include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
+#include "code/operations/operands.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "code/program_context.hpp"
 #include "code/storage/code_store.hpp"
@@ -102,11 +103,13 @@ class Vm {
   /// @brief Invokes the completion callback and restarts the module if it returns; called only by EOF.
   void FinishModule();
 
-  /// @brief Reads a native internal operand and advances IP without rechecking verified code.
-  std::uint8_t TakeU8() noexcept { return TakeNative<std::uint8_t>(); }
-  std::int8_t TakeI8() noexcept { return TakeNative<std::int8_t>(); }
-  std::int32_t TakeI32() noexcept { return TakeNative<std::int32_t>(); }
-  std::uint32_t TakeU32() noexcept { return TakeNative<std::uint32_t>(); }
+  /// @brief Reads the declared fields of the current verified instruction and advances IP.
+  template <code::NativeOperand... Fields>
+  auto Take(code::Operands<Fields...> operands) noexcept;
+
+  /// @brief Reads one native field in an extension handler with a runtime-defined layout.
+  template <code::NativeOperand T>
+  T Take() noexcept;
 
   /// @brief Calls the current bytecode or native target; bytecode calls add an activation and return through END.
   /// Requires a published target and matching arity. @ref lama::code::PublishFunctions checks core CALLs.
@@ -122,9 +125,6 @@ class Vm {
   [[noreturn]] void RunModuleImpl(code::FunctionId entry, std::span<const Value> arguments, void* context,
                                   CompletionHandler on_finished);
   void CleanupExecution() noexcept;
-
-  template <typename T>
-  T TakeNative() noexcept;
 
   void CallBytecode(const code::BytecodeFunction& function, std::uint32_t argument_count);
   code::OpId TakeOpcode() noexcept;
@@ -166,11 +166,16 @@ inline void Vm::CallBytecode(const code::BytecodeFunction& function, std::uint32
   ip_ = entry;
 }
 
-template <typename T>
-inline T Vm::TakeNative() noexcept {
-  const auto value = binary_io::ReadNativeUnsafe<T>(code_.Bytes().data() + ip_.value);
-  ip_.value += sizeof(T);
-  return value;
+template <code::NativeOperand... Fields>
+inline auto Vm::Take(code::Operands<Fields...> operands) noexcept {
+  const auto fields = operands.ReadUnsafe(code_.Bytes().data() + ip_.value);
+  ip_.value += operands.byte_size;
+  return fields;
+}
+
+template <code::NativeOperand T>
+inline T Vm::Take() noexcept {
+  return std::get<0>(Take(code::Operands<T>{}));
 }
 
 template <typename Callback>

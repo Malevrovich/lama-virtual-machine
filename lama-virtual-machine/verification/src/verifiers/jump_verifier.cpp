@@ -5,7 +5,7 @@
 #include "code/functions/function_body.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/instructions/instruction_traversal.hpp"
-#include "code/operations/operation.hpp"
+#include "code/operations/operands.hpp"
 #include "code/storage/instruction_map.hpp"
 #include "diagnostics/error.hpp"
 

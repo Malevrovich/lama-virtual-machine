@@ -7,15 +7,28 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "binary_io/bytes.hpp"
 #include "code/functions/function_body.hpp"
 #include "code/identifiers.hpp"
-#include "code/operations/operation.hpp"
+#include "code/operations/core/catalog.hpp"
+#include "code/operations/operands.hpp"
+#include "diagnostics/error.hpp"
 
 namespace lama::code {
 
 class OperationRegistry;
+
+namespace detail {
+
+template <typename Operation, typename... Args>
+concept Emittable =
+    std::same_as<Operation, OpId> || (std::derived_from<Operation, impl::CatalogEntry<Operation, core::Catalog>> &&
+                                      Operation::operands.template Accepts<Args...>());
+
+}  // namespace detail
 
 /// @brief Builds instruction bytes and their source mapping for one function.
 ///
@@ -26,15 +39,19 @@ class FunctionBuilder {
 
   /// @brief Immediately encodes an instruction, checking operand count, types and ranges.
   ///
-  /// Catalog tags such as @ref lama::code::core::Begin convert to @ref lama::code::OpId.
+  /// Catalog instructions check argument types at compile time. A dynamic @ref lama::code::OpId
+  /// gets its operand layout from the registry.
+  /// Integer arguments may differ in width or sign if the value fits. IDs require their exact types.
   /// Pass @ref lama::diagnostics::DistributionOffset for local code targets.
   /// Such bodies require strictly increasing source offsets from one module, including empty positions.
   /// Failure leaves the body unchanged.
-  template <typename... Args>
-  FunctionBuilder& Emit(OpId operation, Args... operands);
+  template <typename Operation, typename... Args>
+    requires detail::Emittable<Operation, Args...>
+  FunctionBuilder& Emit(Operation operation, Args... operands);
 
-  template <typename... Args>
-  FunctionBuilder& EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands);
+  template <typename Operation, typename... Args>
+    requires detail::Emittable<Operation, Args...>
+  FunctionBuilder& EmitAt(std::optional<SourcePosition> source, Operation operation, Args... operands);
 
   /// @brief Associates a source instruction that emits no bytes with the next emitted instruction.
   void EmitEmptyAt(SourcePosition source);
@@ -57,10 +74,8 @@ class FunctionBuilder {
   std::span<const std::byte> Bytes() const noexcept { return bytes_; }
 
  private:
-  struct EncodedOperand {
-    std::uint32_t value{};
-    std::optional<DistributionOffset> target;
-  };
+  using OperandBytes = std::array<std::byte, 8>;
+  using PreparedOperand = std::variant<OperandBytes, DistributionOffset>;
 
   struct Relocation {
     BodyOffset instruction;
@@ -68,17 +83,15 @@ class FunctionBuilder {
     DistributionOffset target;
   };
 
-  const OperationDesc& CheckOperation(OpId operation, std::size_t operand_count) const;
+  std::span<const OperandKind> CheckOperation(OpId operation, std::size_t operand_count) const;
 
-  static EncodedOperand EncodeSigned(OperandKind kind, std::int64_t value);
-  static EncodedOperand EncodeUnsigned(OperandKind kind, std::uint64_t value);
-  template <std::integral T>
-  EncodedOperand EncodeOperand(OperandKind kind, T value) const;
-  static EncodedOperand EncodeOperand(OperandKind kind, FunctionId function);
-  static EncodedOperand EncodeOperand(OperandKind kind, LiteralId literal);
-  static EncodedOperand EncodeOperand(OperandKind kind, DistributionOffset target);
+  template <NativeOperand Field, typename Arg>
+  static PreparedOperand PrepareOperand(Arg value);
+  template <NativeOperand... Fields, typename... Args>
+  static auto PrepareOperands(Operands<Fields...>, Args... values);
+  static PreparedOperand PrepareDynamicOperand(OperandKind kind, auto value);
 
-  void AppendInstruction(OpId operation, const OperationDesc& desc, std::span<const EncodedOperand> operands,
+  void AppendInstruction(OpId operation, std::span<const OperandKind> kinds, std::span<const PreparedOperand> operands,
                          std::optional<SourcePosition> source);
 
   std::vector<std::uint32_t> ResolveTargets() const;
@@ -91,27 +104,55 @@ class FunctionBuilder {
   std::vector<Relocation> relocations_;
 };
 
-template <typename... Args>
-FunctionBuilder& FunctionBuilder::Emit(OpId operation, Args... operands) {
+template <typename Operation, typename... Args>
+  requires detail::Emittable<Operation, Args...>
+FunctionBuilder& FunctionBuilder::Emit(Operation operation, Args... operands) {
   return EmitAt(std::nullopt, operation, operands...);
 }
 
-template <typename... Args>
-FunctionBuilder& FunctionBuilder::EmitAt(std::optional<SourcePosition> source, OpId operation, Args... operands) {
-  const auto& desc = CheckOperation(operation, sizeof...(Args));
-  [[maybe_unused]] std::size_t index = 0;
-  const std::array<EncodedOperand, sizeof...(Args)> encoded{EncodeOperand(desc.operands[index++], operands)...};
-  AppendInstruction(operation, desc, encoded, std::move(source));
+template <typename Operation, typename... Args>
+  requires detail::Emittable<Operation, Args...>
+FunctionBuilder& FunctionBuilder::EmitAt(std::optional<SourcePosition> source, Operation operation, Args... operands) {
+  if constexpr (std::same_as<Operation, OpId>) {
+    const auto kinds = CheckOperation(operation, sizeof...(Args));
+    [[maybe_unused]] std::size_t index = 0;
+    const std::array<PreparedOperand, sizeof...(Args)> prepared{PrepareDynamicOperand(kinds[index++], operands)...};
+    AppendInstruction(operation, kinds, prepared, std::move(source));
+  } else {
+    const auto prepared = PrepareOperands(Operation::operands, operands...);
+    AppendInstruction(Operation::id, Operation::operands.kinds, prepared, std::move(source));
+  }
   return *this;
 }
 
-template <std::integral T>
-FunctionBuilder::EncodedOperand FunctionBuilder::EncodeOperand(OperandKind kind, T value) const {
-  if constexpr (std::signed_integral<T>) {
-    return EncodeSigned(kind, value);
+template <NativeOperand... Fields, typename... Args>
+auto FunctionBuilder::PrepareOperands(Operands<Fields...>, Args... values) {
+  return std::array<PreparedOperand, sizeof...(Fields)>{PrepareOperand<Fields>(values)...};
+}
+
+template <NativeOperand Field, typename Arg>
+FunctionBuilder::PreparedOperand FunctionBuilder::PrepareOperand(Arg value) {
+  if constexpr (std::same_as<Field, CodeIndex>) {
+    return value;
   } else {
-    return EncodeUnsigned(kind, value);
+    if constexpr (!std::same_as<Field, Arg>) {
+      // Unary + promotes bool and character types to types accepted by std::in_range.
+      if (!std::in_range<Field>(+value)) throw diagnostics::Error("numeric operand {} is out of range", +value);
+    }
+    static_assert(sizeof(Field) <= OperandBytes{}.size());
+    OperandBytes bytes{};
+    binary_io::WriteNative(bytes, static_cast<Field>(value));
+    return bytes;
   }
+}
+
+inline FunctionBuilder::PreparedOperand FunctionBuilder::PrepareDynamicOperand(OperandKind kind, auto value) {
+  return detail::VisitOperandType(kind, [&]<typename Field>(Field) -> PreparedOperand {
+    if constexpr (detail::OperandFor<Field, decltype(value)>)
+      return PrepareOperand<Field>(value);
+    else
+      throw diagnostics::Error("incompatible operand type");
+  });
 }
 
 }  // namespace lama::code

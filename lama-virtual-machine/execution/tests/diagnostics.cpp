@@ -12,7 +12,7 @@ code::SourcePosition Source(std::string module, std::size_t offset, std::uint32_
 }
 
 void PublishInvalidBody(Vm& vm, code::OpId) {
-  const code::FunctionId id{vm.TakeU32()};
+  const auto id = vm.Take<code::FunctionId>();
   code::FunctionBuilder body(vm.Operations(), id);
   body.EmitAt(Source("Math", 43, 40), code::core::Begin{}, 0, 2)
       .Emit(code::core::Const{}, 1)
@@ -52,7 +52,7 @@ TEST_F(ExecutionSmoke, NestedPublicationKeepsItsOwnCoordinates) {
 }
 
 void Replace(Vm& vm, code::OpId) {
-  const code::FunctionId id{vm.TakeU32()};
+  const auto id = vm.Take<code::FunctionId>();
   code::FunctionBuilder body(vm.Operations(), id);
   body.EmitAt(Source("New", 0, 1), code::core::Begin{}, 0, 0).Emit(code::core::Const{}, 42).Emit(code::core::End{});
   const code::FunctionUpdate update{id, std::move(body).Finalize()};

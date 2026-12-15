@@ -12,10 +12,11 @@ namespace lama::code::detail {
 
 void SlotVerifier::Visit(const InstructionView& instruction) {
   switch (instruction.operation.Value()) {
-    case core::Begin::id.Value():
-      frame_slot_count = static_cast<std::uint64_t>(ReadU32(instruction.operands, 0)) +
-                         ReadU32(instruction.operands, sizeof(std::uint32_t));
+    case core::Begin::id.Value(): {
+      const auto [arguments, locals] = core::Begin::operands.Read(instruction.operands);
+      frame_slot_count = static_cast<std::uint64_t>(arguments) + locals;
       return;
+    }
     case core::LoadFrame::id.Value():
     case core::StoreFrame::id.Value(): {
       const auto slot = ReadU32(instruction.operands, 0);

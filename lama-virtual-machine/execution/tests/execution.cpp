@@ -16,7 +16,7 @@ Value Difference(NativeArguments arguments) {
   return BoxInteger(UnboxInteger(arguments[0]) - UnboxInteger(arguments[1]));
 }
 
-void PushImmediate(Vm& vm, code::OpId) { vm.Operands().Push(BoxInteger(vm.TakeI32())); }
+void PushImmediate(Vm& vm, code::OpId) { vm.Operands().Push(BoxInteger(vm.Take<std::int32_t>())); }
 
 void ForwardArguments(Vm& vm, code::OpId) {
   const auto base = vm.Frames().Current().base.value;
