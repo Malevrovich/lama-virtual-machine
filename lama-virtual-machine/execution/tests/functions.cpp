@@ -70,7 +70,7 @@ TEST_F(ExecutionSmoke, KeepsThePreviousTargetOnFailedReplacement) {
   const auto update = PrepareUpdate(std::move(broken));
   const auto initial_size = vm.Code().Size();
   EXPECT_THROW(PublishConstant(root, 42), diagnostics::Error);
-  vm.Functions().SetArity(root, code::Arity::Exact(0));
+  vm.Functions().SetSignature(root, {code::Arity::Exact(0)});
   EXPECT_THROW(code::PublishFunctions(vm.GetContext(), {&update, 1}), diagnostics::Error);
   EXPECT_EQ(vm.Code().Size(), initial_size);
   EXPECT_THROW(vm.Functions().GetEntry(root), diagnostics::Error);

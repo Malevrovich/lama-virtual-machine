@@ -12,6 +12,7 @@ namespace lama::execution {
 
 /// @brief One active bytecode version and the boundaries needed to resume its caller.
 /// Temporaries occupy [sp, base). Frame slots lie in [base, restore_sp) for ordinary calls.
+/// For CALLC the closure occupies restore_sp - 1, just above the arguments.
 /// The root retains its arguments in [restore_sp, origin) across the return to EOF.
 struct Activation {
   code::CodeIndex body_entry_ip;
@@ -31,8 +32,6 @@ class ActivationStack {
 
   /// @brief Enters the host's root with its arguments already on the operand stack.
   void EnterRoot(code::CodeIndex entry, code::CodeIndex return_ip);
-  /// @brief Saves the caller's continuation and retains arguments as the callee's slots.
-  void Enter(code::CodeIndex entry, std::uint32_t argument_count, code::CodeIndex return_ip);
   /// @brief Initializes local slots and fixes the current frame's temporary-stack base.
   void AllocateLocals(std::uint32_t count);
   /// @brief Returns exactly one temporary value, restoring the caller's operands and continuation.
@@ -46,6 +45,11 @@ class ActivationStack {
   std::span<const Activation> Frames() const noexcept { return {frames_.data(), size_}; }
 
  private:
+  friend class Vm;
+
+  /// @brief Saves the caller's continuation for a checked range of temporary operands.
+  /// The range includes the closure after the arguments for an indirect call.
+  void Enter(code::CodeIndex entry, std::size_t consumed, code::CodeIndex return_ip);
   void CheckCapacity() const;
   [[noreturn]] static void ThrowExhausted();
 
@@ -59,12 +63,11 @@ inline void ActivationStack::CheckCapacity() const {
     ThrowExhausted();
 }
 
-inline void ActivationStack::Enter(code::CodeIndex entry, std::uint32_t argument_count, code::CodeIndex return_ip) {
-  operands_.RequireArguments(argument_count, Current().base);
+inline void ActivationStack::Enter(code::CodeIndex entry, std::size_t consumed, code::CodeIndex return_ip) {
   CheckCapacity();
   const auto sp = operands_.Pointer();
   frames_[size_++] = {
-      .body_entry_ip = entry, .return_ip = return_ip, .base = sp, .restore_sp = StackIndex{sp.value + argument_count}};
+      .body_entry_ip = entry, .return_ip = return_ip, .base = sp, .restore_sp = StackIndex{sp.value + consumed}};
 }
 
 inline void ActivationStack::Reset() noexcept {

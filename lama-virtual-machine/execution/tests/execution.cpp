@@ -84,6 +84,35 @@ TEST_F(ExecutionSmoke, ScopedRootKeepsTheOnlyReferenceAliveAcrossLamaGc) {
   EXPECT_STREQ(reinterpret_cast<const char*>(RunOnce(vm, root)), "alive");
 }
 
+TEST_F(ExecutionSmoke, ReadsCapturedStringAfterGc) {
+  const auto collect = [](NativeArguments) {
+    gc_alloc(0);
+    return BoxInteger(0);
+  };
+  const auto gc = vm.Functions().RegisterNative({code::Arity::Exact(0), collect});
+  const auto read = vm.Functions().Register(code::FunctionSignature{code::Arity::Exact(0), code::ClosureEntry{1}});
+  code::FunctionBuilder body(vm.Operations(), read);
+  body.Emit(code::core::BeginClosure{}, 0, 0, 1)
+      .Emit(code::core::Call{}, gc, 0)
+      .Emit(code::core::Drop{})
+      .Emit(code::core::LoadCapture{}, 0)
+      .Emit(code::core::End{});
+  Publish(std::move(body));
+
+  const auto root = vm.Functions().Register(code::Arity::Exact(0));
+  const auto plan = vm.CapturePlans().Append({{code::CaptureSource::Kind::kGlobal, 0}});
+  auto main = Body(root);
+  main.Emit(code::core::String{}, vm.Literals().Append("alive"))
+      .Emit(code::core::StoreGlobal{}, 0)
+      .Emit(code::core::Drop{})
+      .Emit(code::core::Closure{}, read, plan)
+      .Emit(code::core::StoreGlobal{}, 0)  // Only the closure now references the string.
+      .Emit(code::core::CallClosure{}, 0)
+      .Emit(code::core::End{});
+  Publish(std::move(main));
+  EXPECT_STREQ(reinterpret_cast<const char*>(RunOnce(vm, root)), "alive");
+}
+
 TEST_F(ExecutionSmoke, CallsBytecodeWithArgumentsLocalsAndAnOlderTemporary) {
   const auto root = vm.Functions().Register(code::Arity::Exact(0));
   const auto leaf = vm.Functions().Register(code::Arity::Exact(2));

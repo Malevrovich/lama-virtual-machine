@@ -15,9 +15,11 @@
 #include "diagnostics/error.hpp"
 #include "function_batch_verifier.hpp"
 #include "verifiers/call_verifier.hpp"
+#include "verifiers/closure_verifier.hpp"
 #include "verifiers/eof_verifier.hpp"
 #include "verifiers/jump_verifier.hpp"
 #include "verifiers/literal_verifier.hpp"
+#include "verifiers/slot_bounds.hpp"
 #include "verifiers/slot_verifier.hpp"
 #include "verifiers/structure_verifier.hpp"
 
@@ -59,21 +61,24 @@ diagnostics::Location FunctionVerifier::GetLocation(const FunctionUpdate& update
 
 void FunctionVerifier::CheckInstructions(const FunctionBody& body) const {
   const auto bytes = body.Bytes();
-  const auto arity = context_.functions.GetArity(body.Owner());
+  const auto& signature = context_.functions.GetSignature(body.Owner());
+  const SlotBounds slots{context_.allocated_global_count};
+
   // clang-format off
   VisitInstructions<true>(
       bytes, context_.Operations(),
-      StructureVerifier{bytes.size(), arity},
+      StructureVerifier{bytes.size(), signature},
       EofVerifier{},
-      SlotVerifier{context_.allocated_global_count},
+      SlotVerifier{slots},
       JumpVerifier{body.Positions()},
       LiteralVerifier{context_.literals},
-      CallVerifier{*this});
+      CallVerifier{*this},
+      ClosureVerifier{*this, slots});
   // clang-format on
 }
 
 void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
-  const auto arity = context_.functions.GetArity(update.function);
+  const auto& signature = context_.functions.GetSignature(update.function);
   const auto* body = std::get_if<FunctionBody>(&update.target);
   if (body) {
     if (body->Owner() != update.function) {
@@ -82,8 +87,10 @@ void FunctionVerifier::CheckUpdate(const FunctionUpdate& update) {
   } else {
     const auto& native = std::get<NativeFunction>(update.target);
     if (native.adapter == nullptr) throw diagnostics::Error("native function requires an adapter");
-    if (native.arity != arity) {
-      throw diagnostics::Error("native target changes arity from {} to {}", arity.Describe(), native.arity.Describe());
+    if (!signature.AllowsDirectCall()) throw diagnostics::Error("native target cannot replace a closure entry");
+    if (native.arity != signature.arity) {
+      throw diagnostics::Error("native target changes arity from {} to {}", signature.arity.Describe(),
+                               native.arity.Describe());
     }
   }
   if (!pending_.emplace(update.function.value, body).second) throw diagnostics::Error("duplicate update");

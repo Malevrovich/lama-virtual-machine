@@ -1,0 +1,4 @@
+var p = printf, len = length;
+p ("zero\n");
+p ("one %d\n", 7);
+p ("%s %d\n", "two", len ([1, 2, 3]))

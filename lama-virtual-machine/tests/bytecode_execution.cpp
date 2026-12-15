@@ -333,6 +333,22 @@ TEST_F(InvalidBytecodeTest, WrongArityIsReportedBeforeExecution) {
   expect_wrong_arity("WrongArity", "WrongArity:41");
 }
 
+TEST_F(InvalidBytecodeTest, CannotOverwriteTheClosureFunctionId) {
+  CodeBytes code;
+  code.Op(Opcode::kBegin, {2, 0});
+  code.Op(Opcode::kClosure, {0, 0});
+  code.Op(Opcode::kConst, {0});
+  code.Op(Opcode::kConst, {42});
+  code.Op(Opcode::kSta);
+  code.Op(Opcode::kEnd);
+  code.Op(Opcode::kEof);
+  file = MakeModule(code);
+
+  ExpectVmRejection("Locked.bc",
+                    "At Locked.bc 0x0000001c, during execution of Locked.__entry_point\n"
+                    "At executable bytecode offset 0x0000001c\nRuntime error: cannot overwrite closure field 0");
+}
+
 TEST_F(InvalidBytecodeTest, EntryArityReportsEntrySource) {
   SaveFile("Library.bc");
   AddImport(file, "Library");

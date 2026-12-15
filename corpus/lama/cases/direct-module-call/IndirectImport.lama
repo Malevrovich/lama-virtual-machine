@@ -1,0 +1,4 @@
+import Answers;
+
+var f = answer;
+write (f ())

@@ -8,15 +8,26 @@
 
 namespace lama::bytecode_translator::detail {
 
-void ModuleTranslator::Translate(const file::Begin& operation, std::uint32_t offset) {
+void ModuleTranslator::BeginFunction(std::uint32_t offset, std::uint32_t arguments, std::uint32_t locals,
+                                     code::EntryKind entry) {
   if (body_) throw diagnostics::Error("BEGIN inside a function");
 
-  body_.emplace(operations_, linker_.DefineFunction(module_index_, offset, operation.argument_count));
+  body_.emplace(context_.Operations(),
+                linker_.DefineFunction(module_index_, offset, {code::Arity::Exact(arguments), entry}));
   begin_offset_ = offset;
-  argument_count_ = operation.argument_count;
-  local_count_ = operation.local_count;
+  argument_count_ = arguments;
+  local_count_ = locals;
   first_body_line_.reset();
+}
+
+void ModuleTranslator::Translate(const file::Begin& operation, std::uint32_t offset) {
+  BeginFunction(offset, operation.argument_count, operation.local_count, code::PlainEntry{});
   EmitFields<core::Begin>(operation, offset);
+}
+
+void ModuleTranslator::Translate(const file::BeginClosure& operation, std::uint32_t offset) {
+  BeginFunction(offset, operation.argument_count, operation.local_count, code::ClosureEntry{operation.capture_count});
+  EmitFields<core::BeginClosure>(operation, offset);
 }
 
 void ModuleTranslator::Translate(const file::End& operation, std::uint32_t offset) {

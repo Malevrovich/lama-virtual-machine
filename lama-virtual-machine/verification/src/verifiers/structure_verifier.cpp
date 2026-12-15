@@ -5,26 +5,37 @@
 
 #include "code/functions/function_body.hpp"
 #include "code/instructions/instruction_traversal.hpp"
+#include "code/operations/core/closures.hpp"
 #include "code/operations/core/control_flow.hpp"
 
 namespace lama::code::detail {
 
-StructureVerifier::StructureVerifier(std::size_t byte_size, Arity arity) noexcept
-    : byte_size_(byte_size), arity_(arity) {}
+StructureVerifier::StructureVerifier(std::size_t byte_size, FunctionSignature signature) noexcept
+    : byte_size_(byte_size), signature_(signature) {}
+
+void StructureVerifier::CheckSignature(std::uint32_t arguments, EntryKind entry) const {
+  if (Arity::Exact(arguments) != signature_.arity) {
+    throw diagnostics::Error("BEGIN declares fixed arity {}, registered arity is {}", arguments,
+                             signature_.arity.Describe());
+  }
+  if (entry != signature_.entry) throw diagnostics::Error("function prologue changes entry kind or capture count");
+}
 
 void StructureVerifier::Visit(const InstructionView& instruction) {
   if (instruction.Site() == FunctionBody::kEntryOffset) {
-    if (instruction.operation != core::Begin::id) {
-      throw diagnostics::Error("function must start with BEGIN");
+    if (instruction.operation == core::Begin::id) {
+      const auto [arguments, locals] = core::Begin::operands.Read(instruction.operands);
+      CheckSignature(arguments, PlainEntry{});
+    } else if (instruction.operation == core::BeginClosure::id) {
+      const auto [arguments, locals, captures] = core::BeginClosure::operands.Read(instruction.operands);
+      CheckSignature(arguments, ClosureEntry{captures});
+    } else {
+      throw diagnostics::Error("function must start with BEGIN or BEGIN_CLOSURE");
     }
-    const auto [argument_count, local_count] = core::Begin::operands.Read(instruction.operands);
-    if (Arity::Exact(argument_count) != arity_) {
-      throw diagnostics::Error("BEGIN declares fixed arity {}, registered arity is {}", argument_count,
-                               arity_.Describe());
-    }
-  } else if (instruction.operation == core::Begin::id) {
-    throw diagnostics::Error("BEGIN is only valid at entry");
+  } else if (instruction.operation == core::Begin::id || instruction.operation == core::BeginClosure::id) {
+    throw diagnostics::Error("function prologue is only valid at entry");
   }
+
   last_offset_ = instruction.Site();
   ends_with_end_ = instruction.operation == core::End::id;
   if (ends_with_end_ && instruction.next_offset != byte_size_) {

@@ -12,10 +12,10 @@
 
 namespace lama::bytecode_translator::detail {
 
-ModuleTranslator::ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker,
+ModuleTranslator::ModuleTranslator(code::ProgramContext context, CallLinker& linker,
                                    const ModuleTranslationInput& input, std::size_t module_index,
                                    std::uint32_t literal_base, TranslatedModules& result) noexcept
-    : operations_(operations),
+    : context_(context),
       linker_(linker),
       name_(input.name),
       strings_(input.module.strings),

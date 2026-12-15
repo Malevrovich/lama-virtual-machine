@@ -47,6 +47,12 @@ struct LiteralId {
   auto operator<=>(const LiteralId&) const = default;
 };
 
+/// @brief Index of an immutable list of sources in @ref lama::code::CapturePlanPool.
+struct CapturePlanId {
+  std::uint32_t value{};
+  auto operator<=>(const CapturePlanId&) const = default;
+};
+
 /// @brief Constructor name encoded by LtagHash, including the Lama integer tag bit.
 struct SexpTag {
   std::int64_t value{};

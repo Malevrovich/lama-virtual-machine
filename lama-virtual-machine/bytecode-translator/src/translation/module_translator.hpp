@@ -14,13 +14,11 @@
 #include "bytecode_format/operands.hpp"
 #include "bytecode_loader/string_table.hpp"
 #include "code/functions/function_builder.hpp"
+#include "code/functions/function_signature.hpp"
 #include "code/operations/core_operations.hpp"
+#include "code/program_context.hpp"
 #include "diagnostics/error.hpp"
 #include "distribution_bytecode/instruction.hpp"
-
-namespace lama::code {
-class OperationRegistry;
-}  // namespace lama::code
 
 namespace lama::bytecode_translator {
 struct ModuleTranslationInput;
@@ -36,7 +34,7 @@ class CallLinker;
 
 class ModuleTranslator {
  public:
-  ModuleTranslator(const code::OperationRegistry& operations, CallLinker& linker, const ModuleTranslationInput& input,
+  ModuleTranslator(code::ProgramContext context, CallLinker& linker, const ModuleTranslationInput& input,
                    std::size_t module_index, std::uint32_t literal_base, TranslatedModules& result) noexcept;
 
   void Translate(std::span<const std::byte> code);
@@ -63,6 +61,8 @@ class ModuleTranslator {
   static auto DirectTarget(const file::JumpZero&) -> core::JumpZero;
   static auto DirectTarget(const file::JumpNonzero&) -> core::JumpNonzero;
   static auto DirectTarget(const file::Call&) -> core::Call;
+  static auto DirectTarget(const file::Closure&) -> core::Closure;
+  static auto DirectTarget(const file::CallClosure&) -> core::CallClosure;
   static auto DirectTarget(const file::Add&) -> core::Add;
   static auto DirectTarget(const file::Sub&) -> core::Sub;
   static auto DirectTarget(const file::Mul&) -> core::Mul;
@@ -85,10 +85,13 @@ class ModuleTranslator {
   static auto DirectTarget(const file::StoreLocal&) -> core::StoreFrame;
   static auto DirectTarget(const file::LoadArgument&) -> core::LoadFrame;
   static auto DirectTarget(const file::StoreArgument&) -> core::StoreFrame;
+  static auto DirectTarget(const file::LoadCapture&) -> core::LoadCapture;
+  static auto DirectTarget(const file::StoreCapture&) -> core::StoreCapture;
 
   // Dedicated handlers for operations that do not map directly to one fixed opcode.
   void Translate(const file::StringLiteral& operation, std::uint32_t offset);
   void Translate(const file::Begin& operation, std::uint32_t offset);
+  void Translate(const file::BeginClosure& operation, std::uint32_t offset);
   void Translate(const file::End& operation, std::uint32_t offset);
   void Translate(const file::Line& operation, std::uint32_t offset);
   void Translate(const file::Eof&, std::uint32_t offset);
@@ -112,7 +115,10 @@ class ModuleTranslator {
   auto ConvertOperand(const distribution_bytecode::GlobalRef&, Site) const -> std::uint32_t;
   auto ConvertOperand(distribution_bytecode::LocalSlot, Site) const -> std::uint32_t;
   auto ConvertOperand(distribution_bytecode::ArgumentSlot, Site) const -> std::uint32_t;
+  static auto ConvertOperand(distribution_bytecode::CaptureSlot slot, Site) noexcept { return slot.index; }
+  auto ConvertOperand(const distribution_bytecode::CaptureList&, Site) -> code::CapturePlanId;
 
+  void BeginFunction(std::uint32_t offset, std::uint32_t arguments, std::uint32_t locals, code::EntryKind entry);
   code::FunctionBuilder& RequireBody(std::string_view mnemonic);
   code::SourcePosition SourceAt(std::size_t offset) const;
 
@@ -120,7 +126,7 @@ class ModuleTranslator {
   void AddDecodingFrame(diagnostics::Error& error, std::size_t offset, std::size_t code_size) const;
   void AddTranslationFrame(diagnostics::Error& error, std::size_t offset) const;
 
-  const code::OperationRegistry& operations_;
+  const code::ProgramContext context_;
   CallLinker& linker_;
   std::string_view name_;
   const bytecode_loader::StringTable& strings_;

@@ -34,11 +34,12 @@ struct TranslatedModules {
 };
 
 /// @brief Translates and links modules into a batch of function updates.
-/// External calls see public functions from the caller's imports. Std provides native adapters from
+/// CALL and CLOSURE resolve external functions from the caller's imports. Std provides native adapters from
 /// @ref lama::stdlib::StdFunctions, each registered once for the supplied set of modules.
 /// Each module with globals must have its own allocated range.
 /// On success, moves all string table entries into the program's literal pool in input order.
-/// Translation and linking failures leave the string tables and pool intact. Reserved function IDs are retained.
+/// Translation and linking failures leave the string tables and literal pool intact.
+/// Reserved function IDs and capture plans already appended to @ref lama::code::CapturePlanPool are retained.
 /// @throws lama::diagnostics::Error For invalid inputs, unresolved targets or insufficient literal capacity,
 /// with the module, file code offset and source line when known.
 TranslatedModules TranslateModules(code::ProgramContext context, std::span<ModuleTranslationInput> modules);

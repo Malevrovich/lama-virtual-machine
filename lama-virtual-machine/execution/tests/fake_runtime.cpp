@@ -47,6 +47,7 @@ void* Bstring(aint* args) {
 }
 
 // Only string allocation is supported by this moving-GC fixture.
+void* Bclosure(aint*, aint) { std::abort(); }
 void* Barray(aint*, aint) { std::abort(); }
 void* Bsexp(aint*, aint) { std::abort(); }
 aint LkindOf(void*) { std::abort(); }

@@ -29,12 +29,11 @@ std::uint32_t CheckLiteralRange(const ModuleTranslationInput& input, std::uint32
 TranslatedModules TranslateModules(code::ProgramContext context, std::span<ModuleTranslationInput> modules) {
   TranslatedModules result;
   detail::CallLinker linker(context.functions, modules, result.updates);
-  const auto& operations = context.Operations();
   auto literal_base = context.literals.Size();
   for (std::size_t module = 0; module < modules.size(); ++module) {
     const auto& input = modules[module];
     const auto count = CheckLiteralRange(input, context.literals.Capacity() - literal_base);
-    detail::ModuleTranslator(operations, linker, input, module, literal_base, result).Translate(input.module.code);
+    detail::ModuleTranslator(context, linker, input, module, literal_base, result).Translate(input.module.code);
     linker.VerifyTargets(module);
     literal_base += count;
   }

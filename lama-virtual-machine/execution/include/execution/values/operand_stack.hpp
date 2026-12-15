@@ -61,9 +61,6 @@ class OperandStack {
 
   void Reset() noexcept { storage_.SetOperandBegin(Origin()); }
 
-  /// @brief Requires count temporary operands above the current frame's base.
-  void RequireArguments(std::uint32_t count, StackIndex base) const;
-
   /// @brief Invokes an adapter on live argument slots and replaces them with its result.
   /// The adapter receives a mutable span in memory order, starting at the top of the stack.
   /// Checks argument availability and result space before invoking the adapter.
@@ -78,10 +75,16 @@ class OperandStack {
   StackIndex Origin() const noexcept { return storage_.Origin(); }
 
  private:
+  friend class Vm;
+
+  std::span<Value> Arguments(std::size_t count, StackIndex base);
+  template <typename Operation>
+  void ApplyRuntimeToSlots(std::span<Value> slots, const Operation& adapter);
+
   [[noreturn]] static void ThrowExhausted();
   [[noreturn]] static void ThrowEmpty();
   [[noreturn]] static void ThrowMissingPair();
-  [[noreturn]] static void ThrowMissingArguments(std::uint32_t count, std::size_t available);
+  [[noreturn]] static void ThrowMissingArguments(std::size_t count, std::size_t available);
 
   std::size_t TopIndex(StackIndex base) const;
   std::size_t RequirePair(StackIndex base) const;
@@ -159,23 +162,28 @@ inline void OperandStack::Restore(StackIndex position) {
   storage_.SetOperandBegin(position);
 }
 
-inline void OperandStack::RequireArguments(std::uint32_t count, StackIndex base) const {
-  const auto available = base.value - Pointer().value;
+inline std::span<Value> OperandStack::Arguments(std::size_t count, StackIndex base) {
+  const auto sp = Pointer().value;
+  const auto available = base.value - sp;
   if (count > available) [[unlikely]]
     ThrowMissingArguments(count, available);
+  return std::span(storage_.words_).subspan(sp, count);
 }
 
 template <typename Operation>
 void OperandStack::ApplyRuntime(std::uint32_t count, StackIndex base, const Operation& adapter) {
+  ApplyRuntimeToSlots(Arguments(count, base), adapter);
+}
+
+template <typename Operation>
+void OperandStack::ApplyRuntimeToSlots(std::span<Value> slots, const Operation& adapter) {
   const auto sp = Pointer().value;
-  RequireArguments(count, base);
-  if (count == 0 && sp == 1) [[unlikely]]
+  if (slots.empty() && sp == 1) [[unlikely]]
     ThrowExhausted();
 
-  const auto slots = std::span(storage_.words_).subspan(sp, count);
   storage_.PublishRoots();
   const auto result = adapter(slots);
-  const auto result_slot = sp + count - 1;
+  const auto result_slot = sp + slots.size() - 1;
   storage_.words_[result_slot] = result;
   storage_.SetOperandBegin(StackIndex{result_slot});
 }

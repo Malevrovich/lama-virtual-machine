@@ -14,6 +14,7 @@
 
 namespace lama::code {
 class FunctionTable;
+struct FunctionSignature;
 struct FunctionUpdate;
 }  // namespace lama::code
 
@@ -37,7 +38,7 @@ class CallLinker {
   CallLinker(code::FunctionTable& functions, std::span<const ModuleTranslationInput> modules,
              std::vector<code::FunctionUpdate>& updates);
 
-  code::FunctionId DefineFunction(std::size_t module, std::uint32_t offset, std::uint32_t argument_count);
+  code::FunctionId DefineFunction(std::size_t module, std::uint32_t offset, code::FunctionSignature signature);
   code::FunctionId ResolveFunction(std::size_t module, const distribution_bytecode::FunctionRef& target,
                                    ReferenceSite site);
 

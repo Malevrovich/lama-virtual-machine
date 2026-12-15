@@ -12,14 +12,27 @@
 #include "code/functions/native_scratch.hpp"
 #include "code/instructions/instruction_encoding.hpp"
 #include "code/storage/instruction_map.hpp"
+#include "code/values/runtime_abi.hpp"
 #include "diagnostics/error.hpp"
 
 namespace lama::execution {
+namespace {
+
+std::size_t CheckClosureCapacity(std::uint32_t capacity) {
+  // Bclosure registers one extra root per capture, excluding the function ID.
+  if (capacity > MAX_EXTRA_ROOTS_NUMBER + 1) {
+    throw diagnostics::Error("closure buffer exceeds the runtime limit of {} captures", MAX_EXTRA_ROOTS_NUMBER);
+  }
+  return capacity;
+}
+
+}  // namespace
 
 Vm::Vm(VmLimits limits)
     : functions_(limits.function_capacity),
       code_(operations_, limits.code_capacity),
       literals_(limits.literal_capacity),
+      closure_buffer_(CheckClosureCapacity(limits.closure_buffer_capacity)),
       values_(limits.value_stack_capacity, limits.global_capacity, runtime_),
       operands_(values_),
       globals_(values_),
@@ -32,12 +45,11 @@ code::CodeIndex Vm::CheckModuleEntry(code::FunctionId function, std::optional<st
   std::optional<code::CodeIndex> entry;
   try {
     entry = functions_.GetEntry(function);
-    if (argument_count) {
-      const auto arity = functions_.GetArity(function);
-      if (!arity.Accepts(*argument_count)) {
-        throw diagnostics::Error("entry function has the wrong argument count (expected {}, got {})", arity.Describe(),
-                                 *argument_count);
-      }
+    const auto& signature = functions_.GetSignature(function);
+    if (!signature.AllowsDirectCall()) throw diagnostics::Error("module entry requires a closure");
+    if (argument_count && !signature.arity.Accepts(*argument_count)) {
+      throw diagnostics::Error("entry function has the wrong argument count (expected {}, got {})",
+                               signature.arity.Describe(), *argument_count);
     }
     return *entry;
   } catch (diagnostics::Error& error) {

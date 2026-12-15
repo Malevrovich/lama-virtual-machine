@@ -4,17 +4,20 @@
 
 namespace lama::code {
 
+class CapturePlanPool;
 class CodeStore;
 class FunctionTable;
 class LiteralPool;
 class OperationRegistry;
 
-/// @brief Borrows a program's code, functions and literals with its current allocated global count.
+/// @brief Borrows a program's code and tables with the current storage limits.
 struct ProgramContext {
   CodeStore& code;
   FunctionTable& functions;
   LiteralPool& literals;
+  CapturePlanPool& capture_plans;
   std::uint32_t allocated_global_count;
+  std::uint32_t closure_buffer_capacity;
 
   /// @brief Returns the operation registry used by this code store.
   const OperationRegistry& Operations() const noexcept;

@@ -34,7 +34,9 @@ class NativeArguments {
 namespace lama::code {
 
 /// @brief Synchronous adapter returning one Lama value.
-/// Arguments remain rooted until return; adapters use Lama's runtime for heap objects.
+/// Arguments remain rooted until return. Adapters use Lama's runtime for heap objects.
+/// Closures returned or stored by the adapter must originate in the calling VM.
+/// Preserve each closure's function ID and capture count, including when copying it.
 using NativeAdapter = execution::Value (*)(execution::NativeArguments);
 
 struct NativeFunction {

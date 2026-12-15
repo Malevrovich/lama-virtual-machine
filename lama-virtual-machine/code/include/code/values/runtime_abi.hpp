@@ -21,6 +21,7 @@ void* Bsprintf(char* format, ...);
 [[noreturn]] void failure(char* format, ...);
 
 void* Bstring(aint* args);
+void* Bclosure(aint* args, aint count);
 void* Barray(aint* args, aint count);
 void* Bsexp(aint* args, aint count);
 aint LkindOf(void* object);

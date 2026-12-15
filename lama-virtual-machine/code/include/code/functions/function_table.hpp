@@ -10,7 +10,7 @@
 #include <variant>
 #include <vector>
 
-#include "code/functions/arity.hpp"
+#include "code/functions/function_signature.hpp"
 #include "code/functions/native_function.hpp"
 #include "code/identifiers.hpp"
 #include "diagnostics/error.hpp"
@@ -27,7 +27,7 @@ struct BytecodeFunction {
 struct FunctionEntry {
   using Target = std::variant<BytecodeFunction, NativeAdapter>;
 
-  std::optional<Arity> arity;
+  std::optional<FunctionSignature> signature;
   Target target;
 };
 
@@ -41,15 +41,16 @@ class FunctionTable {
   /// @brief Allocates space for function records.
   explicit FunctionTable(std::size_t capacity);
 
-  /// @brief Reserves an unpublished function ID, optionally supplying its arity.
-  FunctionId Register(std::optional<Arity> arity);
+  /// @brief Reserves an ID. A forward reference can leave the signature unknown until definition.
+  FunctionId Register(std::optional<FunctionSignature> signature);
+  /// @brief Registers a plain entry with the specified argument count rule.
+  FunctionId Register(Arity arity) { return Register(FunctionSignature{arity}); }
 
-  /// @brief Supplies the arity of a reserved ID. An existing arity must match.
-  void SetArity(FunctionId function, Arity arity);
+  /// @brief Defines the signature of a reserved ID. An existing signature must match.
+  void SetSignature(FunctionId function, FunctionSignature signature);
 
-  /// @brief Gets the declared arity of a function.
-  /// @throws lama::diagnostics::Error If the function or its arity is unknown.
-  Arity GetArity(FunctionId function) const;
+  /// @brief Returns the declared signature or throws @ref lama::diagnostics::Error if unknown.
+  const FunctionSignature& GetSignature(FunctionId function) const;
 
   /// @brief Registers a native target; its signature counts Lama value arguments.
   /// @throws lama::diagnostics::Error For a null adapter or a full table.

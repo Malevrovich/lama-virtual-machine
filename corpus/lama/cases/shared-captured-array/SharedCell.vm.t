@@ -1,5 +1,5 @@
   $ "$LAMA_VM" "$BYTECODE_DIR/lama/cases/shared-captured-array/SharedCell.bc" 2>stderr
-  [1]
+  41
+  42
+  42
   $ cat stderr
-  At SharedCell.bc 0x00000055, in SharedCell.__entry_point
-  Translation error: unsupported instruction CALLC

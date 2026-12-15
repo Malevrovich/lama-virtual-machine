@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <tuple>
+#include <vector>
 
 #include "code/functions/function_table.hpp"
 #include "code/functions/native_function.hpp"
@@ -13,6 +14,7 @@
 #include "code/operations/operands.hpp"
 #include "code/operations/operation_registry.hpp"
 #include "code/program_context.hpp"
+#include "code/storage/capture_plan_pool.hpp"
 #include "code/storage/code_store.hpp"
 #include "code/storage/literal_pool.hpp"
 #include "code/values/value.hpp"
@@ -34,6 +36,7 @@ struct VmLimits {
   std::size_t function_capacity;
   std::uint32_t global_capacity{};
   std::uint32_t literal_capacity{};
+  std::uint32_t closure_buffer_capacity{};
 };
 
 /// @brief Iterative executor of the internal byte stream, independent of the distribution format.
@@ -43,7 +46,7 @@ struct VmLimits {
 /// Ordinary instruction execution neither allocates temporary containers nor grows the stacks.
 class Vm {
  public:
-  /// @brief Allocates function, code, literal, value and activation storage.
+  /// @brief Allocates function, code, literal, closure buffer, value and activation storage.
   /// @throws lama::diagnostics::Error For invalid capacities or overflow in the storage size.
   /// @throws std::length_error If a container cannot hold the requested number of elements.
   explicit Vm(VmLimits limits);
@@ -59,6 +62,12 @@ class Vm {
   const code::CodeStore& Code() const noexcept { return code_; }
   code::LiteralPool& Literals() noexcept { return literals_; }
   const code::LiteralPool& Literals() const noexcept { return literals_; }
+
+  code::CapturePlanPool& CapturePlans() noexcept { return capture_plans_; }
+  const code::CapturePlanPool& CapturePlans() const noexcept { return capture_plans_; }
+
+  /// @brief Scratch words for a single synchronous Bclosure call. The constructor roots the captures.
+  std::span<Value> ClosureBuffer() noexcept { return closure_buffer_; }
 
   /// @brief Returns the program's code and tables with the current allocated global count.
   code::ProgramContext GetContext() & noexcept;
@@ -92,6 +101,8 @@ class Vm {
   /// @brief Executes a published module indefinitely, invoking on_finished at EOF after each root return.
   ///
   /// Provide arguments in source order. Their count must match the entry's BEGIN.
+  /// Any closures reachable from host values must originate in this VM and retain their function ID
+  /// and capture count. The VM resolves their IDs directly in its own function table.
   /// The VM copies them into the root frame using the CALL layout. The argument slots remain GC roots
   /// through the callback and are reused on restart.
   /// The callback receives a live const reference to the result slot, which remains a GC root during the call.
@@ -117,9 +128,13 @@ class Vm {
   T Take() noexcept;
 
   /// @brief Calls the current bytecode or native target; bytecode calls add an activation and return through END.
-  /// Requires a published target and matching arity. @ref lama::code::PublishFunctions checks core CALLs.
+  /// Requires a published plain target and matching arity. @ref lama::code::PublishFunctions checks core CALLs.
   /// Extension handlers must ensure these preconditions themselves.
   void Call(code::FunctionId function, std::uint32_t argument_count);
+
+  /// @brief Resolves the closure below the arguments, checks its arity and consumes both.
+  /// Extension handlers must preserve the closure invariants of @ref lama::execution::Vm::RunModule.
+  void CallClosure(std::uint32_t argument_count);
 
   std::span<const Value> Values() const noexcept { return values_.Values(); }
   std::span<const Activation> Activations() const noexcept { return frames_.Frames(); }
@@ -131,7 +146,7 @@ class Vm {
                                   CompletionHandler on_finished);
   void CleanupExecution() noexcept;
 
-  void CallBytecode(const code::BytecodeFunction& function, std::uint32_t argument_count);
+  void Invoke(const code::FunctionEntry::Target& target, std::span<Value> slots, std::uint32_t argument_count);
   code::OpId TakeOpcode() noexcept;
   void AddEntryFrame(diagnostics::Error& error, diagnostics::Stage stage, code::FunctionId function,
                      std::optional<code::CodeIndex> entry) const;
@@ -142,6 +157,8 @@ class Vm {
   code::FunctionTable functions_;
   code::CodeStore code_;
   code::LiteralPool literals_;
+  code::CapturePlanPool capture_plans_;
+  std::vector<Value> closure_buffer_;
   RuntimeContext runtime_;
   ValueStorage values_;
   OperandStack operands_;
@@ -154,22 +171,26 @@ class Vm {
   CompletionHandler on_finished_{};
 };
 
-inline code::ProgramContext Vm::GetContext() & noexcept { return {code_, functions_, literals_, globals_.Size()}; }
-
-inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
-  const auto& target = functions_.GetUnsafe(function).target;
-  if (const auto* native = std::get_if<code::NativeAdapter>(&target)) {
-    operands_.ApplyRuntime(argument_count, frames_.Current().base, [this, adapter = *native](std::span<Value> slots) {
-      return adapter(NativeArguments{slots, native_scratch_.get()});
-    });
-  } else {
-    CallBytecode(*std::get_if<code::BytecodeFunction>(&target), argument_count);
-  }
+inline code::ProgramContext Vm::GetContext() & noexcept {
+  return {code_,          functions_,      literals_,
+          capture_plans_, globals_.Size(), static_cast<std::uint32_t>(closure_buffer_.size())};
 }
 
-inline void Vm::CallBytecode(const code::BytecodeFunction& function, std::uint32_t argument_count) {
-  const auto entry = *function.entry_ip;
-  frames_.Enter(entry, argument_count, ip_);
+inline void Vm::Call(code::FunctionId function, std::uint32_t argument_count) {
+  const auto slots = operands_.Arguments(argument_count, frames_.Current().base);
+  Invoke(functions_.GetUnsafe(function).target, slots, argument_count);
+}
+
+inline void Vm::Invoke(const code::FunctionEntry::Target& target, std::span<Value> slots,
+                       std::uint32_t argument_count) {
+  if (const auto* native = std::get_if<code::NativeAdapter>(&target)) {
+    operands_.ApplyRuntimeToSlots(slots, [this, adapter = *native, argument_count](std::span<Value> inputs) {
+      return adapter(NativeArguments{inputs.first(argument_count), native_scratch_.get()});
+    });
+    return;
+  }
+  const auto entry = *std::get_if<code::BytecodeFunction>(&target)->entry_ip;
+  frames_.Enter(entry, slots.size(), ip_);
   ip_ = entry;
 }
 

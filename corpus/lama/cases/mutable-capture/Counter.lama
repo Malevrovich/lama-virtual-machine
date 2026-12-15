@@ -1,0 +1,14 @@
+fun counter (n) {
+  fun next () { n := n + 1 }
+  next
+}
+
+var a = counter (40), b = counter (40), same = a;
+write (a ());
+write (same ());
+write (b ());
+write (a[0] == b[0]);
+a[1] := 90;
+write (same[1]);
+write (same ());
+write (length (a))

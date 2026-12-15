@@ -6,7 +6,7 @@
 #include <string>
 #include <unordered_map>
 
-#include "code/functions/arity.hpp"
+#include "code/functions/function_signature.hpp"
 #include "code/identifiers.hpp"
 #include "code/program_context.hpp"
 #include "code/storage/instruction_map.hpp"
@@ -27,9 +27,10 @@ class FunctionVerifier {
 
  private:
   struct CallVerifier;
+  struct ClosureVerifier;
 
-  struct Signature {
-    Arity arity;
+  struct Target {
+    FunctionSignature signature;
     const FunctionBody* pending_body{};
     std::optional<CodeIndex> published_entry;
   };
@@ -39,9 +40,9 @@ class FunctionVerifier {
 
   void CheckInstructions(const FunctionBody& body) const;
 
-  std::optional<Signature> FindTarget(FunctionId target) const;
-  std::optional<SourcePosition> EntrySource(const Signature& signature) const;
-  std::string DescribeTarget(FunctionId target, const Signature& signature) const;
+  Target RequireTarget(FunctionId target) const;
+  std::optional<SourcePosition> EntrySource(const Target& resolved) const;
+  std::string DescribeTarget(FunctionId target, const Target& resolved) const;
 
   const ProgramContext context_;
   std::unordered_map<std::uint32_t, const FunctionBody*> pending_;

@@ -18,28 +18,27 @@ FunctionTable::FunctionTable(std::size_t capacity) {
   functions_.resize(capacity);
 }
 
-FunctionId FunctionTable::Register(std::optional<Arity> arity) { return Add({arity, BytecodeFunction{}}); }
-
-void FunctionTable::SetArity(FunctionId function, Arity arity) {
-  const auto current = Get(function).arity;
-  if (current && *current != arity) {
-    throw diagnostics::Error("cannot change arity of FunctionId {} from {} to {}", function.value, current->Describe(),
-                             arity.Describe());
-  }
-  functions_[function.value].arity = arity;
+FunctionId FunctionTable::Register(std::optional<FunctionSignature> signature) {
+  return Add({signature, BytecodeFunction{}});
 }
 
-Arity FunctionTable::GetArity(FunctionId function) const {
-  const auto arity = Get(function).arity;
-  if (!arity) {
-    throw diagnostics::Error("arity of FunctionId {} is unknown", function.value);
+void FunctionTable::SetSignature(FunctionId function, FunctionSignature signature) {
+  const auto& current = Get(function).signature;
+  if (current && *current != signature) {
+    throw diagnostics::Error("cannot change the signature of FunctionId {}", function.value);
   }
-  return *arity;
+  functions_[function.value].signature = signature;
+}
+
+const FunctionSignature& FunctionTable::GetSignature(FunctionId function) const {
+  const auto& signature = Get(function).signature;
+  if (!signature) throw diagnostics::Error("signature of FunctionId {} is unknown", function.value);
+  return *signature;
 }
 
 FunctionId FunctionTable::RegisterNative(NativeFunction function, std::string diagnostic_name) {
   if (function.adapter == nullptr) throw diagnostics::Error("native function requires an adapter");
-  return Add({function.arity, function.adapter}, std::move(diagnostic_name));
+  return Add({FunctionSignature{function.arity}, function.adapter}, std::move(diagnostic_name));
 }
 
 void FunctionTable::Publish(FunctionId function, FunctionEntry::Target target) noexcept {

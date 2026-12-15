@@ -15,7 +15,7 @@ namespace lama::execution {
   throw diagnostics::Error("temporary value stack needs two operands");
 }
 
-[[noreturn]] void OperandStack::ThrowMissingArguments(std::uint32_t count, std::size_t available) {
+[[noreturn]] void OperandStack::ThrowMissingArguments(std::size_t count, std::size_t available) {
   throw diagnostics::Error("not enough temporary values (required {}, available {})", count, available);
 }
 

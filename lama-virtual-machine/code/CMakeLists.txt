@@ -5,12 +5,14 @@ add_library(lama-code STATIC
     src/instructions/instruction_encoding.cpp
     src/operations/operation_registry.cpp
     src/operations/operation_validation.hpp
+    src/storage/capture_plan_pool.cpp
     src/storage/code_store.cpp
     src/storage/instruction_map.cpp
     src/storage/literal_pool.cpp
     include/code/functions/arity.hpp
     include/code/functions/function_body.hpp
     include/code/functions/function_builder.hpp
+    include/code/functions/function_signature.hpp
     include/code/functions/function_table.hpp
     include/code/functions/function_update.hpp
     include/code/functions/native_function.hpp
@@ -20,6 +22,7 @@ add_library(lama-code STATIC
     include/code/instructions/instruction_traversal.hpp
     include/code/operations/core/arithmetic.hpp
     include/code/operations/core/catalog.hpp
+    include/code/operations/core/closures.hpp
     include/code/operations/core/control_flow.hpp
     include/code/operations/core/patterns.hpp
     include/code/operations/core/values.hpp
@@ -30,6 +33,7 @@ add_library(lama-code STATIC
     include/code/operations/operation.hpp
     include/code/operations/operation_registry.hpp
     include/code/program_context.hpp
+    include/code/storage/capture_plan_pool.hpp
     include/code/storage/code_store.hpp
     include/code/storage/instruction_map.hpp
     include/code/storage/literal_pool.hpp

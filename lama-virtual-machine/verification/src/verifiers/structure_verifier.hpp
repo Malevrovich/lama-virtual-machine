@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-#include "code/functions/arity.hpp"
+#include "code/functions/function_signature.hpp"
 #include "diagnostics/error.hpp"
 
 namespace lama::code {
@@ -12,17 +12,19 @@ struct InstructionView;
 
 namespace detail {
 
-/// @brief Checks BEGIN and END boundaries in a function body.
+/// @brief Checks the prologue against the registered signature and enforces function boundaries.
 class StructureVerifier {
  public:
-  StructureVerifier(std::size_t byte_size, Arity arity) noexcept;
+  StructureVerifier(std::size_t byte_size, FunctionSignature signature) noexcept;
 
   void Visit(const InstructionView& instruction);
   void Finish() const;
 
  private:
+  void CheckSignature(std::uint32_t arguments, EntryKind entry) const;
+
   std::size_t byte_size_;
-  Arity arity_;
+  FunctionSignature signature_;
   diagnostics::BodyOffset last_offset_{};
   bool ends_with_end_{};
 };

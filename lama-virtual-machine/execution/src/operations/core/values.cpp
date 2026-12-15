@@ -38,6 +38,8 @@ Value StoreElement(Value object, Value index, Value value) {
 
   auto* data = reinterpret_cast<void*>(object);
   const auto kind = LkindOf(data);
+  if (kind == CLOSURE_TAG && index == execution::BoxInteger(0))
+    throw diagnostics::Error("cannot overwrite closure field 0");
   if (kind == STRING_TAG && !IsInteger(value)) throw diagnostics::Error("expected an integer for a string element");
   return reinterpret_cast<Value>(Bsta(data, index, reinterpret_cast<void*>(value)));
 }

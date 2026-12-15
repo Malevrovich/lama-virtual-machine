@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstdint>
+#include "verifiers/slot_bounds.hpp"
 
 namespace lama::code {
 
@@ -8,10 +8,9 @@ struct InstructionView;
 
 namespace detail {
 
-/// @brief Checks whether variable instructions address slots in the frame or allocated globals.
+/// @brief Checks slot operands of loads and stores in the current function.
 struct SlotVerifier {
-  std::uint32_t allocated_global_count;
-  std::uint64_t frame_slot_count{};
+  SlotBounds slots;
 
   void Visit(const InstructionView& instruction);
 };

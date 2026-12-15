@@ -25,6 +25,8 @@ struct Catalog : impl::OperationCatalog<
     struct Tag, struct Array, struct IsString, struct IsStrCmp, struct IsArray, struct IsSexp,
     struct IsBoxed, struct IsUnboxed, struct IsClosure, struct Fail, struct FailKeep,
 
+    struct BeginClosure, struct Closure, struct CallClosure, struct LoadCapture, struct StoreCapture,
+
     impl::Extended,
 
     struct Eof
